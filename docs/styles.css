@@ -2690,3 +2690,12 @@ html:not(.js) .pill-btn {
     opacity: 0;
   }
 }
+
+/* ---- theme switch ---------------------------------------------------------------------------
+ * main.js reveals the new theme as a circle growing from the theme button, inside a view
+ * transition: the browser's default crossfade is turned off so only the circle moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

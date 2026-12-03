@@ -735,6 +735,35 @@
     }
   }
 
+  /*
+   * The new theme grows out of the button as a circle until it covers the page.
+   * A view transition snapshots the old page; the new one is revealed with a
+   * clip-path animated through the Web Animations API (no inline styles, so
+   * the CSP holds). Without view transitions, or with reduced motion, the
+   * theme simply changes.
+   */
+  function switchTheme(next, from, apply) {
+    if (!document.startViewTransition || reducedMotion() || !from || !from.getBoundingClientRect) {
+      apply();
+      return;
+    }
+    var box = from.getBoundingClientRect();
+    var x = box.left + box.width / 2;
+    var y = box.top + box.height / 2;
+    var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    var transition = document.startViewTransition(apply);
+    transition.ready
+      .then(function () {
+        document.documentElement.animate(
+          { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
+          { duration: 560, easing: "cubic-bezier(.45,0,.25,1)", pseudoElement: "::view-transition-new(root)" }
+        );
+      })
+      .catch(function () {
+        // the transition was skipped: the theme is already applied
+      });
+  }
+
   function init() {
     collect();
     applyLang(lang);
@@ -750,11 +779,13 @@
     });
 
     each(document.querySelectorAll("[data-theme-toggle]"), function (toggle) {
-      toggle.addEventListener("click", function () {
+      toggle.addEventListener("click", function (event) {
         var next = currentTheme() === "dark" ? "light" : "dark";
-        root.setAttribute("data-theme", next);
-        save(THEME_KEY, next);
-        syncTheme();
+        switchTheme(next, event.currentTarget, function () {
+          root.setAttribute("data-theme", next);
+          save(THEME_KEY, next);
+          syncTheme();
+        });
       });
     });
 
