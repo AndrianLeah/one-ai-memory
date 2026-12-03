@@ -764,6 +764,24 @@
       });
   }
 
+  /* The top bar's brand appears once the hero's title has slid under the bar. */
+  function setupTopbar() {
+    var bar = document.querySelector(".topbar");
+    var title = document.getElementById("title");
+    if (!bar) return;
+    if (!title || !("IntersectionObserver" in window)) {
+      bar.classList.add("is-past-hero");
+      return;
+    }
+    new IntersectionObserver(
+      function (entries) {
+        var entry = entries[entries.length - 1];
+        bar.classList.toggle("is-past-hero", !entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { rootMargin: "-" + bar.offsetHeight + "px 0px 0px 0px" }
+    ).observe(title);
+  }
+
   function init() {
     collect();
     applyLang(lang);
@@ -788,6 +806,8 @@
         });
       });
     });
+
+    setupTopbar();
 
     if (darkQuery) {
       var onSystemChange = function () {

@@ -21,6 +21,15 @@
 }
 
 @font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations"),
+    url("fonts/geist-mono-latin-wght-normal.woff2") format("woff2");
+}
+
+@font-face {
   font-family: "Newsreader Variable";
   font-style: normal;
   font-display: swap;
@@ -138,7 +147,7 @@
 :root {
   --font-ui: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Newsreader Variable", ui-serif, Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
   --gutter: clamp(20px, 5vw, 40px);
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
@@ -154,6 +163,7 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scroll-padding-top: 84px; /* anchors land below the sticky top bar */
 }
 
 /* While main.js switches the page to Italian, before the first paint. */
@@ -297,17 +307,6 @@ code {
   text-transform: uppercase;
 }
 
-/* Newsreader at its default optical size, as in the design: left to follow the font size, the
-   large headings come out wider and heavier. */
-h1,
-h2,
-.brand,
-.doc-title,
-.rule-n,
-.closing-motto {
-  font-optical-sizing: none;
-}
-
 h2 {
   font-family: var(--font-serif);
   font-size: clamp(32px, 9.2vw, 48px);
@@ -410,12 +409,38 @@ h2 {
 
 /* ---- 1. top bar ------------------------------------------------------------------------------- */
 
+/* The bar stays at the top while scrolling, on a solid background (no blur). Its brand repeats
+   the hero's title, so main.js shows it only once the title has scrolled away (.is-past-hero),
+   together with a hairline under the bar. Without JavaScript the brand is always shown. */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid transparent;
+  background: var(--bg-canvas);
+  transition: border-color 200ms var(--ease-out);
+}
+
+.topbar.is-past-hero {
+  border-bottom-color: var(--line-hairline);
+}
+
+.topbar-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-block: 24px;
+  padding-block: 14px;
+}
+
+.topbar .brand {
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out), visibility 200ms;
+}
+
+html.js .topbar:not(.is-past-hero) .brand {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
 }
 
 .brand {
@@ -426,7 +451,7 @@ h2 {
   min-height: 44px;
   color: var(--text-primary);
   font-family: var(--font-serif);
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -607,7 +632,7 @@ html:not(.js) .controls {
 /* ---- 2. hero ----------------------------------------------------------------------------------- */
 
 .hero {
-  padding: clamp(16px, 3vw, 44px) 0 clamp(72px, 9vw, 112px);
+  padding: clamp(22px, calc(3vw + 10px), 54px) 0 clamp(72px, 9vw, 112px);
 }
 
 .hero-grid {
@@ -631,7 +656,7 @@ html:not(.js) .controls {
 h1 {
   margin-top: 28px;
   font-family: var(--font-serif);
-  font-size: clamp(40px, calc(15vw - 6.5px), 72px); /* 52 px at 390, one line down to 320 */
+  font-size: clamp(36px, calc(13.7vw - 5.5px), 68px); /* one line from 320 up, with Newsreader's optical sizes as in the app */
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.06;
@@ -1016,8 +1041,8 @@ html:not(.js) .pill-btn {
 
 /* Phones: the avatars in a row above the card, the wires vertical. */
 @media (max-width: 599px) {
-  .topbar {
-    padding-block: 16px; /* the brand and the controls already give a 44 px tap height */
+  .topbar-inner {
+    padding-block: 10px; /* the brand and the controls already give a 44 px tap height */
   }
 
   .hero .btn-install {
@@ -2698,4 +2723,11 @@ html:not(.js) .pill-btn {
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .topbar .brand {
+    transition: none;
+  }
 }
