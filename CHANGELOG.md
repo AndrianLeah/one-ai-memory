@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.2.1 - 2026-12-03
+
+### English
+
 - Connections: rename a connection with Rename. The new name shows right away and goes into its next changes; changes already saved keep the old name.
 - Install: the Install button now opens a short guide to Cloudflare's form first, and Continue opens the form in a new tab.
 
