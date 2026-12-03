@@ -2099,6 +2099,274 @@ pre,
   color: var(--text-primary);
 }
 
+/* ---- version and updates ----------------------------------------------------------------------- */
+
+/* In the tab's right padding, out of the flow: the navigation keeps its width, so the top bar doesn't reflow. */
+.nav-pill a:has(.nav-dot) {
+  position: relative;
+}
+
+.nav-dot {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.nav-dot-security {
+  background: var(--warning);
+}
+
+.link-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+  text-decoration: none;
+}
+
+/* The security notice above every page (except Settings, which says it in the Version card). */
+.update-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 10px 10px 10px 18px;
+  border-radius: 16px;
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.update-banner-icon {
+  color: var(--warning);
+}
+
+.update-banner-text strong {
+  font-weight: 600;
+}
+
+.btn.update-banner-action {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.version-code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* On the sunken box, a command stands out on the panel's colour. */
+.version-box .version-code {
+  background: var(--surface-panel);
+}
+
+.version-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  align-self: stretch;
+}
+
+.version-action .client-snippet {
+  align-self: stretch;
+}
+
+/* The one-time step that turns one-click updates on. */
+.version-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  align-self: stretch;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+
+.version-box-title {
+  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.version-box strong {
+  color: var(--text-primary);
+}
+
+.version-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.version-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  align-self: stretch;
+}
+
+.version-note-title {
+  font-weight: 600;
+}
+
+.version-note a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* GitHub has the new version, Cloudflare is publishing it. */
+.version-progress {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  align-self: stretch;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+}
+
+.version-progress.is-done {
+  background: var(--success-soft);
+}
+
+.version-progress-icon {
+  flex: none;
+  color: var(--success);
+}
+
+.version-dots {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  padding-top: 8px;
+}
+
+.version-dots .loading-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--accent-text);
+}
+
+.version-progress-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+.version-progress-title {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.version-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary);
+}
+
+/* What's new: one block per release, newest first. */
+.releases {
+  display: flex;
+  flex-direction: column;
+}
+
+.release {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line-hairline);
+}
+
+.release:first-child {
+  padding-top: 2px;
+}
+
+.release:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.release-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.release-version {
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.release-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 20px;
+  color: var(--text-primary);
+}
+
+.release-notes li::marker {
+  color: var(--text-tertiary);
+}
+
+.release-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* The update's confirmation: what changes, what stays. */
+.update-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
+
+.update-facts li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.update-facts svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent-text);
+}
+
 /* ---- sign-in ----------------------------------------------------------------------------------- */
 
 .login {
@@ -2357,6 +2625,21 @@ pre,
     padding: 22px 20px;
   }
 
+  .update-banner {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-left: 14px;
+  }
+
+  .update-banner-action {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .version-box {
+    padding: 18px;
+  }
+
   .login-lang {
     top: 16px;
     right: 16px;
@@ -2375,4 +2658,63 @@ pre,
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Theme switch: theme.ts reveals the new theme as a circle growing from the control pressed,
+   inside a view transition; the browser's default crossfade is turned off so only the circle moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ---- credits and the star invitation (components/credits.tsx) ---------------------------- */
+
+.credits {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-hairline);
+}
+
+.credits-line {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.credits-line a {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.credits-arrow {
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+
+.star-btn {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.star-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 20px;
+}
+
+.star-invite-text {
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.5;
 }

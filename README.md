@@ -6,7 +6,9 @@
 
 One shared memory for all your AI assistants: a remote MCP server on your own Cloudflare Workers account, keeping Markdown notes in your private GitHub repository.
 
-**[Website](https://andrianleah.github.io/one-ai-memory/)** · [Install](#install) · [Connect your assistants](#connect-your-assistants) · [The web interface](#the-web-interface)
+By [Andrian Leah](https://github.com/AndrianLeah). The original project is [github.com/AndrianLeah/one-ai-memory](https://github.com/AndrianLeah/one-ai-memory): if it helps you, [give it a star](https://github.com/AndrianLeah/one-ai-memory) so others can find it.
+
+**[Website](https://andrianleah.github.io/one-ai-memory/)** · [Install](#install) · [Updates](#updates) · [Connect your assistants](#connect-your-assistants) · [The web interface](#the-web-interface)
 
 ![The Memory page in the light theme: the note library beside an open project note](docs/screenshots/memory.webp)
 
@@ -62,6 +64,34 @@ Use your own OAuth App and fine-grained token instead of the GitHub App. When `G
 
 </details>
 
+## Updates
+
+When you open the interface, **Settings → Version** shows the version you run, what's new in each newer one, and how to update. A dot on Settings means a new version is out; a security fix also shows a notice on the other pages. To get an email as well, open this repository on GitHub and choose **Watch → Custom → Releases**.
+
+Updating keeps your memory, the connected assistants and your settings as they are.
+
+- **Installed with the Deploy button:** once, turn on one-click updates. On GitHub, open the memory's app (Settings → Applications → Installed GitHub Apps → Configure), add your copy of the project under *Repository access* (usually called `one-ai-memory`, like your Worker), and save; Settings → Version shows the same steps. Then each new version is one click: **Update** puts it into your copy on GitHub, and Cloudflare publishes it in 1 to 3 minutes. Files you changed in your copy are replaced (GitHub keeps the old versions); `wrangler.jsonc` keeps your Worker's name and owner.
+- **Installed from a terminal:** run `npm run update` in the project folder. It moves to the newest release, installs the exact dependencies and deploys again.
+
+### Update by hand
+
+For a version marked *steps by hand*, an update too large for one click, or coming from 0.1.0: get the new files as below, then do any steps the release notes give. A terminal install runs `npm run update`. For a copy made by the Deploy button:
+
+- **In the browser:** on the [releases page](https://github.com/AndrianLeah/one-ai-memory/releases), download `one-ai-memory-<version>.tar.gz` and extract it. In your copy on GitHub, choose **Add file → Upload files**, drag in everything you extracted except `one-ai-memory-release.json` and `wrangler.jsonc`, and commit to the main branch. If the release notes say `wrangler.jsonc` changed, make the same change in yours by hand.
+- **With git**, in a clone of your copy (replace `0.2.0` with the version):
+
+  ```sh
+  git fetch https://github.com/AndrianLeah/one-ai-memory.git tag v0.2.0
+  git checkout v0.2.0 -- . ":(exclude)wrangler.jsonc" ":(exclude)docs" ":(exclude)design" ":(exclude).github"
+  git commit -m "Update One AI Memory to 0.2.0" && git push
+  ```
+
+Cloudflare publishes the commit in a few minutes. Files an update removed may stay in your copy: they do no harm, and the next one-click update deletes them.
+
+### Coming from 0.1.0
+
+0.1.0 has no Update button, so update by hand once: the browser or git steps above for a Deploy-button copy, or `git pull` then `npm run update` for a terminal install (answer yes when it offers to deploy). From 0.2.0 on, Settings tells you when and how to update.
+
 ## Connect your assistants
 
 In the interface, **Connections → Connect an assistant** shows the quickest way to connect each app, plus an optional line for its preferences so the assistant loads the memory at the start of every chat. The first time, a consent page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
@@ -79,7 +109,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 - **Memory**: browse, read, edit, create and delete notes. Rules show as cards; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
 - **Proposals**: approve, reword or discard the rules the assistants propose in `proposals.md`.
 - **Connections**: each connected assistant, its permissions, last use and two weeks of activity. Revoke any of them.
-- **Settings**: protected files, the sensitive-data check, theme and language.
+- **Settings**: protected files, the sensitive-data check, theme and language, and the version (with one-click updates).
 
 <table>
   <tr>
@@ -116,7 +146,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 ## Security
 
 - **One user.** Only the GitHub account named at deploy time can set up, sign in or connect assistants. It's checked by numeric ID, so renaming the account changes nothing.
-- **Minimal access to GitHub.** A private GitHub App installed on the memory repository only, using one-hour tokens that can read and write its files and nothing else. Public repositories are refused. The app's key and a cache of your notes live in your Cloudflare KV, so keep that account safe.
+- **Minimal access to GitHub.** A private GitHub App installed on the memory repository only (and, for one-click updates, your copy of the project), using one-hour tokens that can read and write one repository's files and nothing else. Public repositories are refused as the memory, and your copy of the project is never used as one. The app's key and a cache of your notes live in your Cloudflare KV, so keep that account safe.
 - **Standard OAuth.** Cloudflare's official library, with PKCE; tokens are stored only as hashes.
 - **Sensitive data refused.** Passwords, API keys, tokens, private keys, card numbers, IBANs and Italian tax codes are blocked, using checksums to avoid false alarms. You can allow a single write on purpose, and the commit records it. Free-form personal data (health, details about others) can't be detected, so the rules forbid it instead, and the filter doesn't clean what is already in the git history.
 - **A locked-down interface.** A strict session cookie, and notes never run code: no raw HTML, a strict Content Security Policy.
@@ -144,4 +174,4 @@ Project layout, local setup and limits are in [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE) © Andrian Leah. Copies must keep the copyright notice and the license.

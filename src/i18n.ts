@@ -46,6 +46,27 @@ const it = {
   settingsInvalid: "Impostazioni non valide.",
   settingsTooMany: "Al massimo {max} percorsi protetti.",
   settingsBadPath: "Percorso non valido: «{path}». Usa per esempio context.md oppure regole/.",
+  // updates
+  updateNotLinked: "Per aggiornare con un clic, aggiungi all'app GitHub la tua copia del progetto.",
+  updateUnknown: "La versione {version} non è tra quelle pubblicate.",
+  updateCheckFailed: "Non riesco a leggere l'elenco delle versioni. Riprova tra poco.",
+  updateManual: "La versione {version} richiede alcuni passaggi a mano: segui le istruzioni nelle sue note.",
+  updateBundle:
+    "Il pacchetto dell'aggiornamento non è stato scaricato o non ha superato i controlli: non è cambiato nulla. Riprova più tardi.",
+  updateRefused:
+    "GitHub ha rifiutato di aggiornare la tua copia del progetto ({repo}): controlla che l'app GitHub vi abbia ancora accesso e che il ramo principale non sia protetto.",
+  updateProtected:
+    "Nella tua copia del progetto ({repo}) il ramo {branch} è protetto: GitHub accetta modifiche solo tramite pull request. Togli la regola nelle impostazioni del repository su GitHub (Branches o Rules), poi riprova.",
+  updateBranchGone:
+    "Il ramo {branch} non esiste più nella tua copia del progetto ({repo}). Premi di nuovo Aggiorna: il prossimo tentativo usa il ramo principale attuale della copia.",
+  updateMoved: "La tua copia del progetto è cambiata due volte durante l'aggiornamento. Riprova tra poco.",
+  updateTimeout: "GitHub ci ha messo troppo a rispondere e l'aggiornamento si è fermato. Riprova tra poco.",
+  updateWrangler:
+    "Il wrangler.jsonc della tua copia non si può unire alla nuova versione senza cambiare il nome del Worker: non è cambiato nulla. Aggiorna a mano, come spiega «Update by hand» nel README del progetto.",
+  updateTooLarge:
+    "Questa versione cambia troppi file non di testo ({count}) per installarla con un clic. Vedi «Update by hand» nel README del progetto.",
+  updateTreeTooBig:
+    "La tua copia del progetto ha troppi file per installare questo aggiornamento con un clic. Vedi «Update by hand» nel README del progetto.",
   // commit subjects
   create: "Crea",
   update: "Aggiorna",
@@ -103,6 +124,23 @@ const en: Messages = {
   settingsInvalid: "Invalid settings.",
   settingsTooMany: "At most {max} protected paths.",
   settingsBadPath: "Invalid path: “{path}”. Use for example context.md or rules/.",
+  updateNotLinked: "To update with one click, add your copy of the project to the GitHub App.",
+  updateUnknown: "Version {version} is not among the published ones.",
+  updateCheckFailed: "I can't read the list of versions. Try again shortly.",
+  updateManual: "Version {version} needs a few manual steps: follow the instructions in its notes.",
+  updateBundle: "The update package could not be downloaded or did not pass its checks: nothing was changed. Try again later.",
+  updateRefused:
+    "GitHub refused to update your copy of the project ({repo}): check that the GitHub App still has access to it and that its main branch isn't protected.",
+  updateProtected:
+    "Your copy of the project ({repo}) protects its branch {branch}: GitHub only accepts changes there through pull requests. Remove that rule in the repository's settings on GitHub (Branches or Rules), then try again.",
+  updateBranchGone:
+    "The branch {branch} no longer exists in your copy of the project ({repo}). Press Update again: the next try uses the copy's current main branch.",
+  updateMoved: "Your copy of the project changed twice during the update. Try again shortly.",
+  updateTimeout: "GitHub took too long to answer, so the update stopped. Try again shortly.",
+  updateWrangler:
+    "Your copy's wrangler.jsonc can't be merged with the new version without changing the Worker's name: nothing was changed. Update by hand, as “Update by hand” in the project's README explains.",
+  updateTooLarge: "This version changes too many files that aren't text ({count}) to install it with one click. See “Update by hand” in the project's README.",
+  updateTreeTooBig: "Your copy of the project has too many files to install this update with one click. See “Update by hand” in the project's README.",
   create: "Create",
   update: "Update",
   delete: "Delete",

@@ -31,11 +31,11 @@ You need Node 22.18 or newer: the tests run the TypeScript files directly.
 
 ```sh
 npm install
-npm run check   # type checks, every test, the interface build and a dry-run deploy
+npm run check   # type checks (generating worker-configuration.d.ts), every test, the interface build and a dry-run deploy
 npm run demo    # the real Worker with sample notes, no account: http://localhost:8790/login
 ```
 
-The tests cover the server, the MCP protocol, the web API and the setup wizard, all against an in-memory GitHub that also plays the GitHub App. The demo has sample notes, proposals and connections. Each step of the setup wizard can be previewed at `http://localhost:8790/api/demo/setup/<step>` (`github`, `owner-missing`, `gone`, `wrong`, `failed`, `signin`, `repo`, `all`, `public`, `choose`, `profile`, `connect`); `http://localhost:8790/api/demo/app` goes back to the app. Everything lives in memory and resets on restart.
+The tests cover the server, the MCP protocol, the web API and the setup wizard, all against an in-memory GitHub that also plays the GitHub App. The demo has sample notes, proposals and connections. Each step of the setup wizard can be previewed at `http://localhost:8790/api/demo/setup/<step>` (`github`, `owner-missing`, `gone`, `wrong`, `failed`, `signin`, `repo`, `all`, `public`, `choose`, `profile`, `connect`); `http://localhost:8790/api/demo/app` goes back to the app. Two newer versions are announced, and what Settings shows about them can be previewed at `http://localhost:8790/api/demo/version/<state>`: `current` (up to date), `available` (two releases with notes; "Update" pretends to push and the demo "deploys" it 20 seconds later), `security` (a security fix: the banner and the warning dot), `manual` (a release that needs steps by hand), `updating` (pushed, Cloudflare is publishing it), `slow` (the same after 11 minutes), `enable` (the GitHub App doesn't see the copy of the project yet; "Done, check" links it), `terminal` (the demo's own: a manual setup, `npm run update`) and `failed` (the list of versions can't be read). Everything lives in memory and resets on restart.
 
 - **The MCP server in Cloudflare's runtime**, still with no account: `npm run smoke:worker` in one terminal, `npm run smoke:client` in another.
 - **The real setup, locally:** put `OWNER_GITHUB_LOGIN=<your-username>` in a `.dev.vars` file and run `npm run dev` (Worker at `http://localhost:8787`). The wizard creates a separate GitHub App for the local address, `one-ai-memory-local-<your-username>`.
@@ -69,6 +69,8 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/i18n.ts` | The server's texts (consent page, errors, commits) |
 | `web/` | The interface (React and Vite): translations in `web/src/i18n/`, per-app instructions in `web/src/clients.ts` |
 | `scripts/setup.mjs` | `npm run setup`: Cloudflare sign-in, build, deploy, then the guided setup |
+| `scripts/update.mjs`, `scripts/local-changes.mjs` | `npm run update`, for terminal installs: the newest release tag, `npm ci`, deploy (Wrangler's KV id in `wrangler.jsonc` and npm's rewrites of `package-lock.json` are put back first) |
+| `scripts/release.mjs`, `scripts/bundle.mjs`, `scripts/changelog.mjs` | `npm run release` (maintainers): the release notes, the update bundle and `docs/version.json` |
 | `test/` | Unit and end-to-end tests, against an in-memory GitHub and KV (`helpers.ts`); `smoke/` has the demo and the runtime smoke test |
 
 ## Limits
@@ -80,6 +82,25 @@ The memory is meant for a few thousand Markdown files. On the Workers free plan 
 - last use: at most once every 10 minutes per active connection;
 - the OAuth library: when an assistant connects and when it renews its token (about hourly while in use);
 - the web interface: two per sign-in, one per settings save, a few during setup.
+
+## Releasing
+
+For the maintainer. Every installation reads `docs/version.json` on the website when its owner opens the interface, and one-click updates install the release's bundle into the owner's copy of the project. Terminal installs move to the newest `v<x.y.z>` tag with `npm run update`.
+
+1. **Write the notes** under `## Unreleased` in `CHANGELOG.md`: the same short, plain-text bullets under `### English` and `### Italiano`, one change each (at most 50 per language, 1000 characters each). Right below `## Unreleased`, add `Security: yes` for a security fix (shown prominently, with a notice on the other pages), or `Manual: <English text> | <Italian text>` when the update needs steps by hand.
+2. **Preview it:** `npm run release -- 0.2.0 --dry-run` builds the bundle under the system's temp folder and prints the `docs/version.json` entry, without committing anything. It also stops on what installations would refuse: notes too long, a `wrangler.jsonc` whose format one-click updates can't merge, more than 30 changed files that aren't text.
+3. **Release it,** on `main` with a clean tree and the GitHub CLI signed in: `npm run release -- 0.2.0`. It commits "Release 0.2.0" and tags `v0.2.0`, builds the bundle from the tag, then asks before pushing, creating the GitHub release and committing "Announce 0.2.0". If a step fails, run the same command again: it picks up where it stopped, and refuses a bundle online that isn't the one built from the tag.
+4. **Try it** before people do: run one real one-click update on a Worker on the Free plan and read its CPU time in Workers Logs (observability is on). The bundle is inflated whole on every update; `test/bundle.test.ts` keeps its size under a budget.
+
+Keep in mind:
+
+- **Keep `main` equal to the latest release.** The Deploy button copies whatever `main` is, under the last release's version number: work on branches and merge when you release.
+- **Never require a new secret or variable in a release.** One-click updates change files only, and Workers Builds keeps the old secrets and variables: a new setting needs a default that works without it.
+- **The manual flag is a last resort.** A `Manual:` release turns one-click updates off for it and for every later version until the owner is past it, so its text must give everyone, Deploy-button copies included, a complete way through: point to "Update by hand" in the README.
+- **`docs/version.json` stays at `"schema": 1`.** Old servers refuse any other schema and would never hear of an update again: only add fields (they ignore unknown ones), and if a new format is ever needed, publish it in a second file next to this one.
+- **The repository is what every installation trusts.** Whoever can push to `main` or edit a release can ship code to every one-click install: keep two-factor authentication on, protect `main`, turn on immutable releases, and give GitHub Actions no `contents: write`.
+
+The bundle (`one-ai-memory-<version>.tar.gz`) holds every tracked file except `docs/`, `design/` and `.github/`, exactly as git stores them, plus `one-ai-memory-release.json`: each file's blob sha and mode, and the managed files that are gone (from earlier releases and from any commit of `main`, since the Deploy button may have copied one). Updates never write to those three folders in a copy.
 
 ## Ground rules
 

@@ -2,7 +2,9 @@
 export const appIt = {
   // ---- shared ----
   "app.common.cancel": "Annulla",
+  "app.common.close": "Chiudi",
   "app.common.done": "Fatto",
+  "app.common.newTab": "(si apre in una nuova scheda)",
   "app.common.edit": "Modifica",
   "app.you": "Tu",
   "app.youFromApp": "Tu, dall'app",
@@ -20,6 +22,7 @@ export const appIt = {
   "app.nav.label": "Sezioni",
   "app.nav.waiting.one": "{n} in attesa",
   "app.nav.waiting.other": "{n} in attesa",
+  "app.nav.updateAvailable": "nuova versione disponibile",
   "app.theme.toLight": "Passa al tema chiaro",
   "app.theme.toDark": "Passa al tema scuro",
   "app.account.label": "Account {login}",
@@ -200,7 +203,7 @@ export const appIt = {
   "app.connections.revokeText": "L'assistente perde subito l'accesso alla memoria. Per ricollegarlo dovrà rifare il consenso e il login con GitHub.",
 
   // ---- settings ----
-  "app.settings.lede": "Come la memoria si protegge, dove vive e come si presenta.",
+  "app.settings.lede": "Come la memoria si protegge, dove vive, come si presenta e quale versione è in uso.",
   "app.settings.protected.title": "Regole protette",
   "app.settings.protected.text": "Solo tu puoi modificare questi file e cartelle. Le AI propongono le modifiche, e tu le approvi.",
   "app.settings.protected.remove": "Togli la protezione a {path}",
@@ -270,6 +273,101 @@ export const appIt = {
   "app.settings.renew.step3": "Ricarica questa pagina: la nuova scadenza compare qui.",
   "app.settings.renew.note": "Finché il token è valido le connessioni continuano a funzionare: non serve ricollegare gli assistenti.",
 
+  // ---- version and updates ----
+  "app.version.title": "Versione",
+  "app.version.tag.upToDate": "Aggiornata",
+  "app.version.tag.available": "{version} disponibile",
+  "app.version.tag.security": "Correzione di sicurezza",
+  "app.version.tag.updating": "In aggiornamento",
+  "app.version.upToDate": "Hai l'ultima versione di One AI Memory.",
+  "app.version.available": "È uscita la versione {version}.",
+  "app.version.availableSecurity": "È uscita la versione {version}, con una correzione di sicurezza: conviene aggiornare presto.",
+  "app.version.checkFailedText": "Non riesco a raggiungere l'elenco delle versioni. Riprova più tardi.",
+  "app.version.installed": "Versione installata",
+  "app.version.latest": "Ultima versione",
+  "app.version.whatsNew": "Novità",
+  "app.version.updates": "Aggiornamenti",
+  "app.version.mode.app": "Con un clic",
+  "app.version.mode.appRepo": "Con un clic · la tua copia: {repo}",
+  "app.version.mode.enable": "Non attivi: serve un passaggio, una volta sola",
+  "app.version.mode.enableHow": "Attiva",
+  "app.version.mode.terminal": "Dal terminale",
+  "app.version.lastCheck": "Ultimo controllo",
+  "app.version.never": "mai",
+  "app.version.checkFailed": "non riuscito",
+  "app.version.checkNow": "Controlla ora",
+  "app.version.checking": "Controllo…",
+  "app.version.nothingNew": "Nessuna nuova versione: hai l'ultima.",
+  "app.update.button": "Aggiorna alla {version}",
+  "app.update.hint": "Di solito ci vogliono da 1 a 3 minuti. Memoria, connessioni e impostazioni restano come sono.",
+  "app.update.confirm.title": "Aggiornare alla {version}?",
+  "app.update.confirm.text":
+    "La nuova versione va nella tua copia del progetto su GitHub, {repo}. Poi Cloudflare la pubblica da sola: di solito ci vogliono da 1 a 3 minuti.",
+  "app.update.confirm.textNoRepo":
+    "La nuova versione va nella tua copia del progetto su GitHub. Poi Cloudflare la pubblica da sola: di solito ci vogliono da 1 a 3 minuti.",
+  "app.update.confirm.changesLabel": "Cambia:",
+  "app.update.confirm.changes": "il codice dell'app, dalla {current} alla {target}.",
+  "app.update.confirm.keptLabel": "Resta com'è:",
+  "app.update.confirm.kept": "la memoria, gli assistenti collegati e le impostazioni.",
+  "app.update.confirm.replaced":
+    "I file che hai cambiato nella tua copia del progetto vengono sostituiti (wrangler.jsonc tiene nome del Worker, proprietario, route e variabili aggiunte); GitHub conserva le versioni precedenti.",
+  "app.update.confirm.start": "Aggiorna",
+  "app.update.alreadyThere":
+    "La tua copia del progetto ha già questa versione. Se l'app mostra ancora quella vecchia, guarda nella dashboard di Cloudflare: Workers & Pages → {worker} → Deployments.",
+  "app.update.yourWorker": "il tuo Worker",
+  "app.update.progress.title": "Aggiornamento alla {version}",
+  "app.update.progress.text":
+    "GitHub ha la nuova versione; Cloudflare la sta pubblicando: di solito ci vogliono da 1 a 3 minuti. La pagina si ricarica da sola. Puoi anche lasciarla: l'aggiornamento prosegue e al ritorno vedrai un avviso.",
+  "app.update.progress.commit": "commit {sha}",
+  "app.update.progress.slow":
+    "Ci sta mettendo più del solito. Nella dashboard di Cloudflare apri Workers & Pages → {worker} → Deployments: ogni build ha il suo log, e «Retry build» la fa ripartire. Intanto la memoria continua a funzionare con la versione {current}.",
+  "app.update.progress.stopped": "Dopo un'ora ho smesso di controllare da solo.",
+  "app.update.progress.checkAgain": "Controlla di nuovo",
+  "app.update.progress.dashboard": "Apri la dashboard di Cloudflare",
+  "app.update.progress.done": "Aggiornata alla {version}",
+  "app.update.progress.reloading": "Ricarico la pagina…",
+  "app.update.done": "Aggiornata alla versione {version}",
+  "app.update.enable.title": "Attiva gli aggiornamenti con un clic",
+  "app.update.enable.text":
+    "Una volta sola: dai all'app GitHub {app} l'accesso alla tua copia del progetto, il repository che il pulsante Deploy ha creato nel tuo account (di solito si chiama {name}, come il Worker).",
+  "app.update.enable.textNoApp":
+    "Una volta sola: dai all'app GitHub della memoria l'accesso alla tua copia del progetto, il repository che il pulsante Deploy ha creato nel tuo account (di solito si chiama {name}, come il Worker).",
+  "app.update.enable.step1": "Apri le impostazioni dell'app su GitHub.",
+  "app.update.enable.step2": "In «Repository access» aggiungi la tua copia del progetto, accanto al repository della memoria, e salva.",
+  "app.update.enable.step3": "Dopo il salvataggio GitHub riapre One AI Memory in quella scheda: da lì in poi aggiorni con un clic.",
+  "app.update.enable.open": "Apri su GitHub",
+  "app.update.enable.recheck": "Fatto, controlla",
+  "app.update.enable.note":
+    "Gli aggiornamenti sostituiscono solo i file di One AI Memory nella tua copia del progetto: la memoria sta in un altro repository e non viene toccata.",
+  "app.update.linked": "Aggiornamenti con un clic attivi: l'app GitHub vede la tua copia del progetto.",
+  "app.update.notLinked":
+    "Non trovo la tua copia del progetto tra i repository che l'app GitHub vede. Aggiungila su GitHub, poi controlla di nuovo.",
+  "app.update.link.checkFailed": "GitHub non ha risposto mentre cercavo la tua copia del progetto. Riprova tra poco.",
+  "app.update.link.tooMany":
+    "L'app GitHub vede troppi repository perché io trovi la tua copia del progetto: lasciale solo la memoria e la tua copia, poi controlla di nuovo.",
+  "app.update.link.allRepos":
+    "Ora l'app GitHub vede tutti i tuoi repository. Su GitHub scegli di nuovo «Only select repositories», spunta il repository della memoria e la tua copia del progetto, e salva.",
+  "app.update.link.memoryMissing":
+    "L'app GitHub non vede più il repository della memoria {repo} come repository privato. Su GitHub ridalle l'accesso: fino ad allora la memoria non funziona.",
+  "app.update.link.wrongInstall":
+    "Quell'installazione dell'app GitHub appartiene a un altro account: aggiungi la tua copia del progetto all'installazione sul tuo account.",
+  "app.update.terminal.text": "Nella cartella del progetto, sul tuo computer, esegui:",
+  "app.update.terminal.note": "Scarica la nuova versione e la pubblica su Cloudflare. Memoria, connessioni e impostazioni restano come sono.",
+  "app.update.manual.title": "La {version} richiede dei passaggi a mano",
+  "app.update.manual.release": "Istruzioni su GitHub",
+  "app.update.manual.note": "Per questo l'aggiornamento con un clic non è disponibile, per questa versione e per le successive.",
+  "app.whatsNew.title": "Novità",
+  "app.whatsNew.version": "Versione {version}",
+  "app.whatsNew.security": "Correzione di sicurezza",
+  "app.whatsNew.manual": "Passaggi a mano",
+  "app.whatsNew.noNotes": "Nessuna nota per questa versione.",
+  "app.whatsNew.release": "Le note complete su GitHub",
+  "app.banner.security.label": "Aggiornamento di sicurezza",
+  "app.banner.security.title": "Aggiornamento di sicurezza.",
+  "app.banner.security.text": "La versione {version} corregge un problema di sicurezza: aggiorna appena puoi.",
+  "app.banner.security.action": "Aggiorna",
+  "app.banner.security.dismiss": "Nascondi l'avviso",
+
   // ---- sign-in ----
   "app.login.language": "Lingua",
   "app.login.lede": "La memoria condivisa dei tuoi assistenti AI.",
@@ -280,4 +378,13 @@ export const appIt = {
   "app.login.reason.expired": "L'accesso è scaduto o è stato aperto da un'altra scheda. Riprova.",
   "app.login.reason.canceled": "Hai annullato l'accesso su GitHub.",
   "app.error.status": "Errore {status}. Riprova tra poco.",
+
+  // ---- credits ----
+  "app.credits.invite": "Se One AI Memory ti è utile, metti una stella su GitHub: aiuta altre persone a trovarlo.",
+  "app.credits.star": "Metti una stella su GitHub",
+  "app.credits.starShort": "Metti una stella",
+  "app.credits.by": "Creato da {author}",
+  "app.credits.openSource": "open source, licenza MIT",
+  "app.credits.license": "Licenza MIT",
+  "app.credits.code": "Codice su GitHub",
 } as const;

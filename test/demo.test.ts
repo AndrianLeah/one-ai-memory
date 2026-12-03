@@ -1,7 +1,7 @@
 /**
  * The local demo (npm run demo, test/smoke/demo.ts) shows the English memory
- * of the README's screenshots: notes, proposals, history, connections and the
- * setup wizard's preview.
+ * of the README's screenshots: notes, proposals, history, connections, the
+ * setup wizard's preview and the previews of new versions and updates.
  */
 
 import assert from "node:assert/strict";
@@ -77,5 +77,63 @@ describe("local demo", () => {
     assert.match(status.newRepoUrl, /[?&]name=ai-memory&/);
     const profile = await get("/api/setup", "demo-setup=profile");
     assert.equal(profile.repo, "andrea/ai-memory");
+  });
+
+  it("announces newer versions, and previews every state of Settings' Version card", async () => {
+    const login = await demo.fetch(new Request(`${BASE}/login`), noAssets);
+    const session = login.headers.get("Set-Cookie")!.split(";")[0]!;
+    const post = (path: string, cookie: string, body?: unknown) =>
+      demo.fetch(
+        new Request(`${BASE}${path}`, {
+          method: "POST",
+          headers: { Cookie: cookie, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+        noAssets,
+      );
+    const preview = async (state: string) => {
+      const chosen = await demo.fetch(new Request(`${BASE}/api/demo/version/${state}`), noAssets);
+      assert.deepEqual([chosen.status, chosen.headers.get("Location")], [302, "/settings"], state);
+      const cookie = chosen.headers.get("Set-Cookie")!.split(";")[0]!;
+      return cookie.endsWith("=") ? session : `${session}; ${cookie}`;
+    };
+    const summary = (v: Record<string, any>) => [v.updates.mode, v.behind, v.releases.length, v.security, v.checkFailed, v.pending?.target ?? null];
+
+    // The demo's own answer: a manual setup, two newer releases with notes.
+    const terminal = await get("/api/version", await preview("terminal"));
+    assert.deepEqual(summary(terminal), ["terminal", true, 2, false, false, null]);
+    assert.ok(terminal.releases.every((r: { notes: string[]; date: string }) => r.notes.length > 0 && r.date <= new Date().toISOString().slice(0, 10)));
+    const [patch] = terminal.releases.map((r: { version: string }) => r.version);
+    assert.equal(terminal.latest, patch);
+    assert.match((await get("/api/version", `${session}; oam-lang=it`)).releases[1].notes[0], /impostazioni/);
+
+    assert.deepEqual(summary(await get("/api/version", await preview("current"))), ["app", false, 0, false, false, null]);
+    assert.deepEqual(summary(await get("/api/version", await preview("security"))), ["app", true, 2, true, false, null]);
+    assert.deepEqual(summary(await get("/api/version", await preview("updating"))), ["app", true, 2, false, false, patch]);
+    assert.deepEqual(summary(await get("/api/version", await preview("slow"))), ["app", true, 2, false, false, patch]);
+    const failed = await get("/api/version", await preview("failed"));
+    assert.deepEqual([...summary(failed), failed.latest], ["app", false, 0, false, true, null, null]);
+    const manual = await get("/api/version", await preview("manual"));
+    assert.deepEqual(manual.releases.map((r: { manual: string | null }) => !!r.manual), [false, true]);
+    assert.equal((await post("/api/update", await preview("manual"), { version: patch })).status, 409);
+
+    // Enable: GitHub's return after the copy was added links it, and one-click updates are on.
+    const enable = await preview("enable");
+    assert.deepEqual(summary(await get("/api/version", enable)), ["enable", true, 2, false, false, null]);
+    const back = await demo.fetch(new Request(`${BASE}/setup/installed?installation_id=7&setup_action=update`, { headers: { Cookie: enable } }), noAssets);
+    assert.equal(back.headers.get("Location"), "/?installation_id=7&setup_action=update");
+    const linked = await post("/api/setup/recheck", enable, { installationId: 7 });
+    assert.equal(linked.status, 200);
+    const available = `${session}; ${linked.headers.get("Set-Cookie")!.split(";")[0]!}`;
+    const app = await get("/api/version", available);
+    assert.deepEqual(summary(app), ["app", true, 2, false, false, null]);
+
+    // One click: pushed, then "deployed" by the demo's Cloudflare.
+    const pushed = await post("/api/update", available, { version: app.latest });
+    assert.equal(pushed.status, 200);
+    const result = (await pushed.json()) as Record<string, any>;
+    assert.deepEqual([result.ok, result.target], [true, patch]);
+    assert.equal((await get("/api/version", available)).pending.commit, result.commit);
+    assert.equal((await post("/api/update", available, { version: "9.9.9" })).status, 404);
   });
 });

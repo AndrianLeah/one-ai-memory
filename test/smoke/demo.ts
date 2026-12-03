@@ -8,12 +8,22 @@
  *   http://localhost:8790/api/demo/setup/<step>   github, owner-missing, gone, wrong, failed,
  *                                             signin, repo, all, public, choose, profile, connect
  *   http://localhost:8790/api/demo/app        back to the configured app
+ *
+ * Two newer versions are announced. What Settings (and the other pages) show about them:
+ *   http://localhost:8790/api/demo/version/<state>   current, available, security, manual,
+ *                                             updating, slow, enable, terminal (the demo's own: a
+ *                                             manual setup), failed
+ * With available or security, "Update" pretends to push the release, and the demo
+ * "deploys" it 20 seconds later. With enable, "Done, check" (or GitHub's return,
+ * /setup/installed?installation_id=7&setup_action=update) links the copy of the project.
  */
 
 import type { Env } from "../../src/env.ts";
+import { type MessageKey, pickLang, t } from "../../src/i18n.ts";
 import { handleMcp } from "../../src/mcp.ts";
 import { handleSetup, isSetupRoute } from "../../src/setup.ts";
-import { createSession, handleWeb, isWebRoute, type WebEnv } from "../../src/web.ts";
+import { compareVersions, parseVersion, VERSION, VERSION_URL, type VersionState } from "../../src/version.ts";
+import { createSession, handleWeb, isWebRoute, json, type WebEnv } from "../../src/web.ts";
 import { FakeGitHub, FakeKV } from "../helpers.ts";
 
 const HOUR = 3_600_000;
@@ -131,6 +141,7 @@ function seed(): void {
   commit("proposals.md", proposals(TYPESCRIPT(), CONCISE()), 3 * HOUR, via("Propose a rule about TypeScript", "ChatGPT", "ChatGPT"), "ChatGPT");
   commit("projects/string-tuner.md", TUNER, 2 * HOUR, via("Update the status after the tests", "Claude work", "Claude"), "Claude work");
   github.now = at(0);
+  announce();
   grants = [
     ["g1", "Claude work", "Claude", true, 2 * 60_000, [1, 0, 2, 3, 1, 2, 4, 1, 2, 5, 6, 3, 7, 8]],
     ["g2", "Claude personal", "Claude", true, DAY, [0, 1, 2, 0, 1, 2, 0, 0, 1, 2, 0, 1, 0, 0]],
@@ -178,6 +189,8 @@ export default {
     // While a wizard step is previewed, the wizard's requests (sign-in included) are answered by the preview.
     const wizard = demoWizard(request, url);
     if (wizard) return wizard;
+    const version = await demoVersion(request, url, demoEnv);
+    if (version) return version;
     if (url.pathname === "/login") {
       // The demo skips GitHub: one click signs in as the allowed account.
       const headers = new Headers({ Location: "/" });
@@ -261,3 +274,155 @@ function demoWizard(request: Request, url: URL): Response | null {
   }
   return null;
 }
+
+// ---- versions and updates preview ----------------------------------------------------------
+
+const [MAJOR, MINOR] = parseVersion(VERSION)!;
+/** Two releases newer than the running one, so Settings has something to show. */
+const NEXT = `${MAJOR}.${MINOR + 1}.0`;
+const PATCH = `${MAJOR}.${MINOR + 1}.1`;
+/** The owner's copy of the project, in the previews where the GitHub App sees it. */
+const COPY = "andrea/one-ai-memory";
+
+const demoRelease = (version: string, msAgo: number, en: string[], it: string[]) => ({
+  version,
+  date: at(msAgo).slice(0, 10),
+  url: `https://github.com/AndrianLeah/one-ai-memory/releases/tag/v${version}`,
+  bundle: `https://github.com/AndrianLeah/one-ai-memory/releases/download/v${version}/one-ai-memory-${version}.tar.gz`,
+  sha256: "0".repeat(64),
+  security: false,
+  manual: null,
+  notes: { en, it },
+});
+
+/** The project's version.json, on the demo's GitHub Pages (written on the first request: the clock is frozen before). */
+function announce(): void {
+  github.web.set(VERSION_URL, {
+    body: JSON.stringify({
+      schema: 1,
+      latest: PATCH,
+      releases: [
+        demoRelease(
+          PATCH,
+          2 * DAY,
+          ["History shows renamed notes under their new name.", "Fixes the search box losing focus on phones."],
+          ["La cronologia mostra le note rinominate con il nuovo nome.", "Corregge la ricerca che perdeva il fuoco sui telefoni."],
+        ),
+        demoRelease(
+          NEXT,
+          9 * DAY,
+          ["Settings show the running version, and update it with one click.", "Faster search in long notes."],
+          ["Le impostazioni mostrano la versione in uso e la aggiornano con un clic.", "Ricerca più veloce nelle note lunghe."],
+        ),
+      ],
+    }),
+  });
+}
+
+/**
+ * What Settings can show about versions (cookie demo-version):
+ * - current: up to date;
+ * - available: two newer releases, one click away ("Update" pretends to push, Cloudflare "deploys" it 20 seconds later);
+ * - security: the newest one is a security fix (the banner on the other pages, the warning dot);
+ * - manual: one of them needs steps by hand (no one-click update);
+ * - updating: an update was pushed a minute ago and Cloudflare is publishing it;
+ * - slow: the same, 11 minutes later (the note about Cloudflare's Builds);
+ * - enable: the GitHub App doesn't see the copy of the project yet ("Done, check" links it);
+ * - terminal: the demo's own answer, a manual setup (npm run update);
+ * - failed: version.json could not be read.
+ */
+const VERSION_STATES = ["current", "available", "security", "manual", "updating", "slow", "enable", "terminal", "failed"] as const;
+type VersionPreview = (typeof VERSION_STATES)[number];
+/** How long the demo's Cloudflare takes to "deploy" an update. */
+const DEPLOY_MS = 20_000;
+const DEMO_COMMIT = "4f6c2a9e1b7d3c8f0a5e6b2d9c1f7a3e8b4d0c6a";
+/** The update "pushed" from the demo's Settings. */
+let pushed: { target: string; commit: string; since: number } | null = null;
+
+const randomSha = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), (b) => b.toString(16).padStart(2, "0")).join("");
+const demoCookie = (value: string) => `demo-version=${value}; Path=/; SameSite=Lax${value ? "" : "; Max-Age=0"}`;
+
+/**
+ * Answers the version requests of the chosen preview: the real answer (the demo's own
+ * mode, a manual setup) with what the preview changes. "terminal" is the real answer as it is.
+ */
+async function demoVersion(request: Request, url: URL, env: WebEnv): Promise<Response | null> {
+  const chosen = /^\/api\/demo\/version\/([\w-]+)$/.exec(url.pathname)?.[1] as VersionPreview | undefined;
+  if (chosen && VERSION_STATES.includes(chosen)) {
+    pushed = null;
+    return new Response(null, { status: 302, headers: { Location: "/settings", "Set-Cookie": demoCookie(chosen === "terminal" ? "" : chosen) } });
+  }
+  const state = /(?:^|;\s*)demo-version=([\w-]+)/.exec(request.headers.get("Cookie") ?? "")?.[1] as VersionPreview | undefined;
+  if (!state || state === "terminal" || !VERSION_STATES.includes(state)) return null;
+  const lang = pickLang(request);
+  const route = `${request.method} ${url.pathname}`;
+
+  if (state === "enable") {
+    // GitHub sends the owner back here after they add the copy to the app's installation.
+    if (route === "GET /setup/installed") {
+      return new Response(null, { status: 302, headers: { Location: "/?installation_id=7&setup_action=update" } });
+    }
+    // The server finds the copy: one-click updates are on from now on.
+    if (route === "POST /api/setup/recheck") {
+      return Response.json({ mode: "wizard", step: "done", codeRepo: COPY }, { headers: { "Set-Cookie": demoCookie("available") } });
+    }
+  }
+
+  if (route === "POST /api/update") {
+    const version = String(((await request.json().catch(() => ({}))) as { version?: unknown }).version ?? "");
+    const error = (status: number, key: MessageKey, extra: Record<string, string> = {}) =>
+      json({ error: t(lang, key, extra), code: key, ...extra }, status);
+    if (state === "enable") return error(409, "updateNotLinked");
+    if (state === "manual") return error(409, "updateManual", { version: NEXT });
+    if (state === "failed") return error(503, "updateCheckFailed");
+    // Already on its way, or nothing newer: the copy has nothing to change.
+    if (state === "current" || state === "updating" || state === "slow") return json({ ok: true, upToDate: true });
+    if (version !== NEXT && version !== PATCH) return error(404, "updateUnknown", { version });
+    pushed = { target: version, commit: randomSha(), since: Date.now() };
+    return json({ ok: true, target: version, commit: pushed.commit, changed: 12, removed: 1 });
+  }
+  if (route !== "GET /api/version" && route !== "POST /api/version/check") return null;
+
+  const real = await handleWeb(request, env, { fetch: github.fetch });
+  if (!real.ok) return real;
+  const status = (await real.json()) as VersionState;
+  const worker = status.updates.worker;
+  status.updates =
+    state === "enable"
+      ? { mode: "enable", repo: null, enableUrl: "https://github.com/settings/installations/7", worker }
+      : { mode: "app", repo: COPY, enableUrl: null, worker };
+  if (state === "security") status.releases = status.releases.map((r) => (r.version === PATCH ? { ...r, security: true } : r));
+  if (state === "manual") {
+    // A manual release turns one-click updates off until the owner is past it: its text gives everyone a full way through.
+    const steps =
+      lang === "it"
+        ? "Questa versione cambia il nome di due segreti, quindi si installa a mano una volta: segui «Update by hand» nel README del progetto (vale per le copie fatte con il pulsante Deploy e per chi ha installato dal terminale), poi rinomina i segreti come spiega la pagina della versione. Dopo, gli aggiornamenti con un clic tornano a funzionare."
+        : "This version renames two secrets, so it is installed by hand once: follow “Update by hand” in the project's README (it covers copies made with the Deploy button and terminal installs), then rename the secrets as the release page explains. One-click updates work again after it.";
+    status.releases = status.releases.map((r) => (r.version === NEXT ? { ...r, manual: steps } : r));
+  }
+  if (state === "current") {
+    status.latest = status.current;
+    status.releases = [];
+  }
+  if (state === "failed") {
+    // Nothing read yet, and the list can't be read now.
+    status.latest = null;
+    status.releases = [];
+    status.checkFailed = true;
+  }
+  if (state === "updating" || state === "slow") {
+    const since = Date.now() - (state === "slow" ? 11 * 60_000 : 70_000);
+    status.pending = { target: PATCH, commit: DEMO_COMMIT, since: new Date(since).toISOString() };
+  } else if (pushed && Date.now() - pushed.since < DEPLOY_MS) {
+    status.pending = { target: pushed.target, commit: pushed.commit, since: new Date(pushed.since).toISOString() };
+  } else if (pushed) {
+    // "Deployed": the Worker now runs the new version.
+    status.current = pushed.target;
+    status.pending = null;
+  }
+  status.releases = status.releases.filter((r) => compareVersions(r.version, status.current) > 0);
+  status.behind = status.releases.length > 0;
+  status.security = status.releases.some((r) => r.security);
+  return json(status);
+}
+

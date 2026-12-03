@@ -267,9 +267,11 @@ describe("setup wizard", () => {
     app.installations.get(7)!.selection = "selected";
     const again = await call("POST", "/api/setup/recheck", { cookie: session });
     assert.deepEqual([again.data.step, again.data.error], ["profile", null]);
-    // Listing the repositories needs no access to their content; everything else is limited to the memory.
+    // Listing the repositories needs no access to their content; looking for a copy of the project
+    // only reads; everything else is limited to the memory.
     assert.deepEqual(app.scopes, [
       { repositories: null, permissions: { metadata: "read" } },
+      { repositories: ["memory"], permissions: { contents: "read", metadata: "read" } },
       { repositories: ["memory"], permissions: { contents: "write", metadata: "read" } },
     ]);
   });

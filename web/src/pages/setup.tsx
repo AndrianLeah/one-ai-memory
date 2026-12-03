@@ -8,10 +8,12 @@ import { ArrowUpRight, Check, ChevronDown, Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ApiError, request, type SetupStatus } from "../api.ts";
 import squirrelSmall from "../assets/squirrel-small.svg";
+import { StarInvite } from "../components/credits.tsx";
 import { Button, ErrorNote, IconButton, Segmented, Tag, Toasts, withNodes } from "../components/ui.tsx";
 import { LANGUAGES, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
 import { setupEn } from "../i18n/messages/setup.en.ts";
 import { setupIt } from "../i18n/messages/setup.it.ts";
+import { dropParams } from "../router.ts";
 import { ClientPicker } from "./connect.tsx";
 import "../styles/setup.css";
 
@@ -69,10 +71,13 @@ export function SetupPage({ status, reload }: { status: SetupStatus; reload: () 
 
       <div className="setup-main">
         <Rail status={status} />
-        <main id="main" className="card setup-card">
-          {notice && notice.kind !== "wrongAccount" && <NoticeBar notice={notice.kind} login={status.ownerLogin} onDismiss={dismissNotice} />}
-          <StepBody status={status} reload={reload} wrongAccount={wrongAccount} installation={installation} />
-        </main>
+        <div className="setup-column">
+          <main id="main" className="card setup-card">
+            {notice && notice.kind !== "wrongAccount" && <NoticeBar notice={notice.kind} login={status.ownerLogin} onDismiss={dismissNotice} />}
+            <StepBody status={status} reload={reload} wrongAccount={wrongAccount} installation={installation} />
+          </main>
+          {(status.step === "connect" || status.step === "done") && <StarInvite />}
+        </div>
       </div>
       <Toasts />
     </div>
@@ -194,14 +199,6 @@ function readNotice(): Notice | null {
       return { kind: "cancelled" };
   }
   return null;
-}
-
-/** Removes query parameters from the address, without a reload or a new history entry. */
-function dropParams(names: readonly string[]): void {
-  const url = new URL(location.href);
-  if (!names.some((name) => url.searchParams.has(name))) return;
-  for (const name of names) url.searchParams.delete(name);
-  history.replaceState(history.state, "", url.pathname + url.search + url.hash);
 }
 
 function NoticeBar({ notice, login, onDismiss }: { notice: SimpleNotice; login: string | null; onDismiss: () => void }) {
@@ -588,6 +585,16 @@ function RepoStep({ status, reload, installation }: StepProps & { installation: 
       {status.error === "wrong_install" && (
         <Alert tone="danger" title={t("setup.repo.wrongInstall.title")}>
           <p>{login ? t("setup.repo.wrongInstall.text", { login }) : t("setup.repo.wrongInstall.textAny")}</p>
+        </Alert>
+      )}
+      {status.error === "copy_check_failed" && (
+        <Alert tone="warning" title={t("setup.repo.checkFailed.title")}>
+          <p>{t("setup.repo.checkFailed.text")}</p>
+        </Alert>
+      )}
+      {status.error === "too_many_repos" && (
+        <Alert tone="warning" title={t("setup.repo.tooMany.title")}>
+          <p>{t("setup.repo.tooMany.text")}</p>
         </Alert>
       )}
 

@@ -14,9 +14,11 @@ import { GitHubStore, type StoreOptions } from "./store.ts";
 import { LAYOUTS, memoryLangOf } from "./templates.ts";
 import { registerMemoryTools, SERVER_INSTRUCTIONS } from "./tools.ts";
 import { recordUse } from "./usage.ts";
+import { VERSION } from "./version.ts";
 
 export const SERVER_NAME = "one-ai-memory";
-export const SERVER_VERSION = "0.1.0";
+/** From package.json, like everything that names this server's version. */
+export const SERVER_VERSION = VERSION;
 
 export type McpEnv = ConfigEnv & Pick<Env, "PROTECTED_PATHS">;
 

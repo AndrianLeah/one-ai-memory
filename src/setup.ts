@@ -19,6 +19,14 @@
  * The app sees only the repositories the owner picks ("All repositories" is
  * refused), the memory must be private, and tokens are scoped to it.
  *
+ * One-click updates: the owner may also give the app their copy of the project
+ * (the repository the Deploy button made), from GitHub's installation settings.
+ * GitHub then sends the browser back here, and the recheck recognises the copy
+ * (package.json named "one-ai-memory" and a wrangler.jsonc): it is kept as the
+ * installation's code repository, never offered as the memory, and may be public.
+ * A repository that couldn't be checked is never offered as the memory either, and
+ * once the setup is done the memory is never swapped for another repository.
+ *
  * Starting over: if the owner deletes the app on GitHub, the wizard notices and
  * offers step 1 again; the new app must belong to the same account.
  */
@@ -41,6 +49,7 @@ import { HttpError, pickLang, t } from "./i18n.ts";
 import { randomToken } from "./signin.ts";
 import { GitHubStore } from "./store.ts";
 import { buildContext, LAYOUTS, memoryLangOf, starterFiles } from "./templates.ts";
+import { detectCopy, pickCopy } from "./update.ts";
 import { assertSameOrigin, cookie, errorResponse, json, readCookie, readJson, readSession, startLogin, text, type WebEnv } from "./web.ts";
 
 export type SetupStep = "github" | "signin" | "repo" | "profile" | "connect" | "done";
@@ -89,7 +98,7 @@ export async function handleSetup(request: Request, env: WebEnv, options: SetupO
         if (!inst.app || !inst.owner) throw new HttpError(409, "notReady");
         const body = await optionalJson(request);
         const wanted = Number(body.installationId);
-        await applyInstallation(inst, Number.isSafeInteger(wanted) && wanted > 0 ? wanted : null, env, fetchImpl);
+        await applyInstallation(inst, Number.isSafeInteger(wanted) && wanted > 0 ? wanted : null, env, fetchImpl, url.hostname);
         return json(await status(request, env, await loadRuntime(env, request.url, { fetch: fetchImpl }), fetchImpl));
       }
       case "POST /api/setup/repo": {
@@ -171,6 +180,8 @@ export interface SetupStatus {
   repo: string | null;
   repoCandidates: string[];
   publicRepos: string[];
+  /** The owner's copy of the project, linked for one-click updates (owner only). */
+  codeRepo: string | null;
   error: string | null;
 }
 
@@ -205,6 +216,7 @@ async function status(request: Request, env: WebEnv, rt: Runtime, fetchImpl: Git
     repo: owner ? (inst?.repo ?? null) : null,
     repoCandidates: owner ? (inst?.repoCandidates ?? []) : [],
     publicRepos: owner ? (inst?.publicRepos ?? []) : [],
+    codeRepo: owner ? (inst?.codeRepo ?? null) : null,
     error: gone ? "app_gone" : signedIn ? (inst?.error ?? null) : null,
   };
 }
@@ -334,8 +346,11 @@ async function ownerInstallation(inst: Installation, wanted: number | null, fetc
   return found ?? (refused ? "wrong" : null);
 }
 
-/** Checks the owner's installation, then picks the memory repository among the ones it covers. */
-async function applyInstallation(inst: Installation, wanted: number | null, env: WebEnv, fetchImpl: GithubFetch): Promise<void> {
+/**
+ * Checks the owner's installation, recognises the owner's copy of the project among
+ * the repositories it covers, then picks the memory among the others.
+ */
+async function applyInstallation(inst: Installation, wanted: number | null, env: WebEnv, fetchImpl: GithubFetch, hostname: string): Promise<void> {
   const app = inst.app!;
   const info = await ownerInstallation(inst, wanted, fetchImpl);
   inst.publicRepos = [];
@@ -356,10 +371,35 @@ async function applyInstallation(inst: Installation, wanted: number | null, env:
   await writeInstallation(env.OAUTH_KV, inst);
 
   const listing = await installationToken(env.OAUTH_KV, app, info.id, fetchImpl);
-  const repos = await installationRepos(listing, fetchImpl);
+  const given = await installationRepos(listing, fetchImpl);
+  const { copies, undetermined, skipped } = await findCopies(inst, given, env, fetchImpl);
+  // Never the memory, even if it looked like a copy: an update would write the project's code into it.
+  const code = pickCopy(
+    copies.filter((c) => c.repo.fullName.toLowerCase() !== inst.repo?.toLowerCase()),
+    hostname,
+  );
+  inst.codeRepo = code?.repo.fullName;
+  inst.codeBranch = code?.repo.defaultBranch;
+  inst.codeWorker = code?.workerName || undefined;
+  // A copy of the project is never the memory, and may be public: it is not counted below. Nor is a
+  // repository that couldn't be checked: it may be a copy, so it can't become the memory.
+  const unknown = [...undetermined, ...skipped];
+  const repos = given.filter((r) => !copies.some((c) => c.repo.fullName === r.fullName) && !unknown.includes(r));
   const privateRepos = repos.filter((r) => r.private);
   const current = privateRepos.find((r) => r.fullName === inst.repo);
+  // Set up and in use: the memory is never swapped for another repository behind the owner's back.
+  const settled = !!inst.completedAt && !!inst.repo && !!inst.seeded;
   if (current && inst.seeded) {
+    inst.repoCandidates = [];
+    // No copy found, and some repositories couldn't be looked at: the owner may be waiting for one.
+    if (!code && unknown.length) inst.error = undetermined.length ? "copy_check_failed" : "too_many_repos";
+  } else if (settled) {
+    // The app no longer sees the memory (or it became public): say so, and keep it as it is.
+    inst.error = "memory_missing";
+    inst.repoCandidates = [];
+  } else if (unknown.length) {
+    // Fail closed: no memory is chosen (or seeded) while a repository may be a copy of the project.
+    inst.error = undetermined.length ? "copy_check_failed" : "too_many_repos";
     inst.repoCandidates = [];
   } else if (repos.length === 0) {
     inst.error = "no_repo";
@@ -377,6 +417,46 @@ async function applyInstallation(inst: Installation, wanted: number | null, env:
   await writeInstallation(env.OAUTH_KV, inst);
 }
 
+/** At most this many repositories are opened to recognise a copy of the project (each costs two or three requests). */
+const MAX_COPY_CHECKS = 8;
+
+interface CopyCheck {
+  copies: Array<{ repo: InstalledRepo; workerName: string }>;
+  /** GitHub didn't answer for these: they may be copies. */
+  undetermined: InstalledRepo[];
+  /** Past MAX_COPY_CHECKS: not opened, so they may be copies too. */
+  skipped: InstalledRepo[];
+}
+
+/**
+ * The copies of the project among the repositories the owner gave the app (the memory,
+ * once set up, is not opened). The linked copy is looked at first, then the private
+ * repositories (those that could become the memory), then the public ones. Tokens
+ * used here can only read.
+ */
+async function findCopies(inst: Installation, repos: InstalledRepo[], env: WebEnv, fetchImpl: GithubFetch): Promise<CopyCheck> {
+  const memory = inst.seeded ? inst.repo : undefined;
+  const rank = (r: InstalledRepo) => (r.fullName === inst.codeRepo ? 0 : r.private ? 1 : 2);
+  const toCheck = repos.filter((r) => r.fullName !== memory).sort((a, b) => rank(a) - rank(b));
+  const result: CopyCheck = { copies: [], undetermined: [], skipped: toCheck.slice(MAX_COPY_CHECKS) };
+  for (const repo of toCheck.slice(0, MAX_COPY_CHECKS)) {
+    try {
+      const token = await installationToken(env.OAUTH_KV, inst.app!, inst.installationId!, fetchImpl, repo.fullName, "read");
+      const copy = await detectCopy(repo, token, fetchImpl);
+      if (copy) result.copies.push({ repo, workerName: copy.workerName });
+    } catch (error) {
+      if (error instanceof GithubAccessError && error.status === 401) throw error; // the app itself is gone
+      // GitHub didn't answer for this one: the copy already linked stays linked; any other is looked at next time.
+      console.warn(`Setup: could not tell whether ${repo.fullName} is a copy of the project`, error);
+      if (repo.fullName === inst.codeRepo) result.copies.push({ repo, workerName: inst.codeWorker ?? "" });
+      else result.undetermined.push(repo);
+    }
+  }
+  // Back in GitHub's order: among several copies, "the first" is the first GitHub lists.
+  result.copies.sort((a, b) => repos.indexOf(a.repo) - repos.indexOf(b.repo));
+  return result;
+}
+
 /**
  * Uses a repository as the memory: the starter notes go in, and nothing that is
  * there is overwritten. An existing memory keeps its language and its rules.
@@ -384,10 +464,12 @@ async function applyInstallation(inst: Installation, wanted: number | null, env:
 async function chooseRepo(inst: Installation, repo: InstalledRepo, env: WebEnv, fetchImpl: GithubFetch): Promise<void> {
   const app = inst.app as AppCredentials;
   const owner = inst.owner!;
+  const token = await installationToken(env.OAUTH_KV, app, inst.installationId!, fetchImpl, repo.fullName);
+  // Never a copy of the project, whatever the checks before said: its code is not a memory.
+  if (await detectCopy(repo, token, fetchImpl)) throw new HttpError(409, "badRequest", { code: "copy_not_memory" });
   inst.repo = repo.fullName;
   inst.branch = repo.defaultBranch;
   inst.repoCandidates = [];
-  const token = await installationToken(env.OAUTH_KV, app, inst.installationId!, fetchImpl, repo.fullName);
   const store = new GitHubStore({ repo: repo.fullName, branch: repo.defaultBranch, token, cache: env.OAUTH_KV, fetch: fetchImpl });
   const author = { name: owner.login, email: `${owner.id}+${owner.login}@users.noreply.github.com` };
 

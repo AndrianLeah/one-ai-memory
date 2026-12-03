@@ -25,7 +25,18 @@ export type SetupStep = "github" | "signin" | "repo" | "profile" | "connect" | "
  * An app created under the wrong account is not in the status: the server redirects to
  * /?setup=wrong_account&app=…&account=…&type=… instead (pages/setup.tsx).
  */
-export type SetupError = "app_gone" | "wrong_install" | "no_repo" | "repo_public" | "all_repos";
+export type SetupError =
+  | "app_gone"
+  | "wrong_install"
+  | "no_repo"
+  | "repo_public"
+  | "all_repos"
+  /** GitHub didn't answer about a repository that could be the copy of the project: no memory is chosen meanwhile. */
+  | "copy_check_failed"
+  /** More repositories than the server opens to tell the memory from the copy of the project. */
+  | "too_many_repos"
+  /** After the setup: the app no longer sees the memory repository as a private one (it is kept as it is). */
+  | "memory_missing";
 
 export type SetupStatus =
   | { mode: "manual"; step: "done" }
@@ -57,6 +68,8 @@ export type SetupStatus =
       repoCandidates: string[];
       /** Public repositories the app was given: refused, the memory must be private. */
       publicRepos: string[];
+      /** The owner's copy of the project, linked for one-click updates ("owner/name"). */
+      codeRepo: string | null;
       error: SetupError | null;
     };
 
@@ -156,6 +169,59 @@ export interface Settings {
   sensitiveExceptions: Change[];
 }
 
+/** A release newer than the running version (GET /api/version). */
+export interface Release {
+  version: string;
+  /** Release day, YYYY-MM-DD. */
+  date: string;
+  /** The release page on GitHub. */
+  url: string;
+  /** What changed, in the interface language (English when it has no translation). */
+  notes: string[];
+  /** A security fix: shown prominently. */
+  security: boolean;
+  /** Steps to do by hand: when set, neither this release nor a later one can be installed with one click. */
+  manual: string | null;
+}
+
+/**
+ * How this installation updates:
+ * - "app": the GitHub App sees the owner's copy of the project, one click updates it;
+ * - "enable": it doesn't yet, a one-time step on GitHub (enableUrl) adds the copy to the app;
+ * - "terminal": manual setup (no GitHub App), updates run with `npm run update`.
+ */
+export type UpdateMode = "app" | "enable" | "terminal";
+
+/** GET /api/version and POST /api/version/check: the running version and the newer ones. */
+export interface VersionStatus {
+  current: string;
+  latest: string | null;
+  behind: boolean;
+  /** Only releases newer than the running one, newest first. */
+  releases: Release[];
+  /** One of those releases is a security fix. */
+  security: boolean;
+  checkedAt: string | null;
+  /** The last look at the list of versions failed. */
+  checkFailed: boolean;
+  updates: {
+    mode: UpdateMode;
+    /** The owner's copy of the project ("owner/name"), when the app sees it. */
+    repo: string | null;
+    /** GitHub's page for the app's installation (mode "enable"). */
+    enableUrl: string | null;
+    /** The Worker's name, to find it in Cloudflare's dashboard (null when unknown). */
+    worker: string | null;
+  };
+  /** An update was pushed to the copy and the running version is still older. */
+  pending: { target: string; commit: string; since: string } | null;
+}
+
+/** POST /api/update: the commit pushed to the copy, or nothing to change. */
+export type UpdateResult =
+  | { ok: true; upToDate: true }
+  | { ok: true; upToDate?: undefined; target: string; commit: string; changed: number; removed: number };
+
 export class ApiError extends Error {
   readonly status: number;
   readonly data: Record<string, unknown>;
@@ -235,6 +301,16 @@ function load(url: string): void {
   notify();
 }
 
+/** Puts a fresh answer in the cache, for a POST that returns what the GET of `url` would. */
+export function setCached(url: string, data: unknown): void {
+  const entry = cache.get(url) ?? { loading: false, stale: false };
+  entry.data = data;
+  entry.error = undefined;
+  entry.stale = false;
+  cache.set(url, entry);
+  notify();
+}
+
 /** Marks cached answers as stale (all, or those whose URL starts with a prefix) and reloads those in use. */
 export function invalidate(...prefixes: string[]): void {
   for (const [url, entry] of cache) {
@@ -288,4 +364,32 @@ function signedOut(): void {
   if (isSignedOut) return;
   isSignedOut = true;
   onSignedOut?.();
+}
+
+// ---- version and updates ------------------------------------------------------------
+
+export const VERSION_URL = "/api/version";
+
+/** POST /api/version/check: looks for a new version now (the server allows it once a minute) and caches the answer. */
+export async function checkVersion(): Promise<VersionStatus> {
+  const data = await request<VersionStatus>("POST", "/api/version/check");
+  setCached(VERSION_URL, data);
+  return data;
+}
+
+/** GET /api/version, bypassing the cache, then cached. */
+export async function refreshVersion(): Promise<VersionStatus> {
+  const data = await request<VersionStatus>("GET", VERSION_URL);
+  setCached(VERSION_URL, data);
+  return data;
+}
+
+/** POST /api/update: writes that release into the owner's copy of the project; Cloudflare then publishes it. */
+export function startUpdate(version: string): Promise<UpdateResult> {
+  return request<UpdateResult>("POST", "/api/update", { version });
+}
+
+/** POST /api/setup/recheck: the server looks at the GitHub App's installation (and the repositories it sees) again. */
+export function recheckInstallation(installationId: number | null): Promise<SetupStatus> {
+  return request<SetupStatus>("POST", "/api/setup/recheck", installationId === null ? undefined : { installationId });
 }

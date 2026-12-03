@@ -12,6 +12,12 @@ export interface Env {
   PROTECTED_PATHS?: string;
   /** Optional: this server's public address. Unset: the address it is reached at. */
   PUBLIC_URL?: string;
+  /**
+   * "terminal" when deployed by `npm run setup` or `npm run update` (they pass it with
+   * --var): there is no copy of the project on GitHub to update with one click. Never in
+   * wrangler.jsonc, so a copy made by the Deploy button doesn't have it.
+   */
+  INSTALL_SOURCE?: string;
   // Manual setup only (an OAuth App and a fine-grained token instead of the wizard's GitHub App):
   MEMORY_REPO?: string;
   MEMORY_BRANCH?: string;

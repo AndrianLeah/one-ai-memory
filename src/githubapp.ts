@@ -253,20 +253,25 @@ export interface InstallationToken {
   expiresAt: string;
 }
 
+/** What a token scoped to one repository may do with its files. */
+export type ContentsAccess = "write" | "read";
+
 /**
  * An installation token. With `repo` (the name without the owner), it can read
- * and write that repository only; without, it can only list the repositories
- * the owner gave the app (to choose the memory during setup).
+ * and write that repository only (only read it with `access` "read"); without,
+ * it can only list the repositories the owner gave the app (to choose the memory
+ * during setup).
  */
 export async function createInstallationToken(
   app: AppCredentials,
   installationId: number,
   fetchImpl: GithubFetch,
   repo?: string,
+  access: ContentsAccess = "write",
 ): Promise<InstallationToken> {
   const jwt = await appJwt(app);
   const scope = repo
-    ? { repositories: [repo], permissions: { contents: "write", metadata: "read" } }
+    ? { repositories: [repo], permissions: { contents: access, metadata: "read" } }
     : { permissions: { metadata: "read" } };
   const response = await fetchImpl(`${API}/app/installations/${installationId}/access_tokens`, {
     method: "POST",

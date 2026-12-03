@@ -30,3 +30,38 @@ export function fromBase64(text: string): Uint8Array {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
+
+/** A body over its size limit: reading stopped as soon as it passed it. */
+export class TooLargeError extends Error {
+  override name = "TooLargeError";
+}
+
+/** Reads a stream to its end, refusing more than `max` bytes (a large answer never sits in memory whole). */
+export async function readAtMost(stream: ReadableStream<Uint8Array> | null, max: number): Promise<Uint8Array> {
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      throw new TooLargeError(`More than ${max} bytes.`);
+    }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
+/** Inflates gzip, refusing more than `max` bytes once inflated. */
+export function gunzipAtMost(bytes: Uint8Array, max: number): Promise<Uint8Array> {
+  return readAtMost(new Response(bytes).body!.pipeThrough(new DecompressionStream("gzip")), max);
+}

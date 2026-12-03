@@ -53,6 +53,14 @@ export function navigate(href: string, options: { replace?: boolean } = {}): voi
   window.scrollTo({ top: 0 });
 }
 
+/** Removes query parameters from the address, without a reload or a new history entry. */
+export function dropParams(names: readonly string[]): void {
+  const url = new URL(location.href);
+  if (!names.some((name) => url.searchParams.has(name))) return;
+  for (const name of names) url.searchParams.delete(name);
+  history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+}
+
 export function useRoute(): Route {
   const pathname = useSyncExternalStore(subscribe, () => location.pathname);
   return parseRoute(pathname);

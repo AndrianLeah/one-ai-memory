@@ -857,3 +857,11 @@
     display: none;
   }
 }
+
+/* The card, and under it on the last step the invitation to star the project (components/credits.tsx). */
+.setup-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}

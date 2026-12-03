@@ -4,7 +4,8 @@
  *   GET  /login          sign in with GitHub (only the owner's account)
  *   GET  /callback       back from GitHub: start a session (shared with the
  *                        assistants' sign-in: the web's state starts with "w.")
- *   /api/*               the JSON API the single-page app calls
+ *   /api/*               the JSON API the single-page app calls (versions and
+ *                        updates: src/version.ts, src/update.ts)
  *
  * The app itself (web/, built into dist/web) is served as static assets.
  * A session is a random id in an HttpOnly, Secure, SameSite=Strict cookie;
@@ -36,10 +37,12 @@ import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, ra
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
 import { memoryLangOf, proposalsFileOf } from "./templates.ts";
 import { CONTEXT_FILE, isProtected } from "./tools.ts";
+import { runUpdate } from "./update.ts";
 import { forgetUsage, readUsage } from "./usage.ts";
+import { versionState } from "./version.ts";
 
 export type WebEnv = ConfigEnv &
-  Pick<Env, "PROTECTED_PATHS"> & {
+  Pick<Env, "PROTECTED_PATHS" | "INSTALL_SOURCE"> & {
     OAUTH_KV: AppKV;
     OAUTH_PROVIDER: Pick<OAuthHelpers, "listUserGrants" | "revokeGrant">;
   };
@@ -329,6 +332,7 @@ async function api(
   const message = (reason: string, trailer?: string) =>
     `${oneLine(reason, 100)}\n\nvia: ${session.login} · web` + (trailer ? `\n${trailer}` : "");
   const query = url.searchParams;
+  const githubFetch = options.fetch ?? ((input: string, init?: RequestInit) => fetch(input, init));
   const proposalsFile = async () => proposalsFileOf(await memoryPaths(), await memoryLang());
 
   /** The owner gets the same guardrail as assistants, with the same way out. */
@@ -411,6 +415,25 @@ async function api(
     case "PUT /api/settings": {
       const body = await readJson(request);
       return json(await saveSettings(env.OAUTH_KV, body));
+    }
+
+    // Versions and updates don't need the memory: they work even when GitHub refuses its token.
+    case "GET /api/version":
+    case "POST /api/version/check":
+      return json(
+        await versionState(env.OAUTH_KV, rt, lang, githubFetch, {
+          force: route === "POST /api/version/check",
+          terminal: env.INSTALL_SOURCE?.trim() === "terminal",
+          hostname: url.hostname,
+        }),
+      );
+
+    case "POST /api/update": {
+      const body = await readJson(request);
+      if (!rt.installation) throw new HttpError(409, "updateNotLinked");
+      return json(
+        await runUpdate({ kv: env.OAUTH_KV, installation: rt.installation, fetch: githubFetch, author, login: session.login }, text(body.version)),
+      );
     }
   }
 

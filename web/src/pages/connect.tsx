@@ -301,7 +301,7 @@ function RichText({ value }: { value: Text }) {
 }
 
 /** A block to copy: code (Geist Mono) or, with `prose`, a sentence to paste. */
-function Snippet({ value, prose = false, primary = false }: { value: string; prose?: boolean; primary?: boolean }) {
+export function Snippet({ value, prose = false, primary = false }: { value: string; prose?: boolean; primary?: boolean }) {
   const textId = useId();
   const selectText = () => {
     const text = document.getElementById(textId);

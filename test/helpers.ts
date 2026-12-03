@@ -1,6 +1,10 @@
-/** Test doubles: a tar builder, an in-memory GitHub repository and a Map-backed KV. */
+/**
+ * Test doubles: a tar builder, an in-memory GitHub (the memory repository, the
+ * GitHub App, the owner's copies of the project with the git data API, and any
+ * other address such as version.json and release bundles) and a Map-backed KV.
+ */
 
-import { fromBase64, fromUtf8, gitBlobSha, utf8 } from "../src/bytes.ts";
+import { fromBase64, fromUtf8, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
 import type { AppKV } from "../src/store.ts";
 
 // ---- tar ----------------------------------------------------------------------
@@ -74,14 +78,17 @@ export async function gzip(data: Uint8Array): Promise<Uint8Array> {
 
 export class FakeKV implements AppKV {
   readonly data = new Map<string, string>();
+  /** The expirationTtl of each key's last write. */
+  readonly ttls = new Map<string, number | undefined>();
   puts = 0;
   async get(key: string, _type: "json"): Promise<unknown> {
     const value = this.data.get(key);
     return value === undefined ? null : JSON.parse(value);
   }
-  async put(key: string, value: string): Promise<void> {
+  async put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
     this.puts++;
     this.data.set(key, value);
+    this.ttls.set(key, options?.expirationTtl);
   }
   async delete(key: string): Promise<void> {
     this.data.delete(key);
@@ -152,6 +159,17 @@ export class FakeGitHub {
   tokenExpiration: string | undefined;
   /** Set by tests of the setup wizard. */
   app: FakeApp | undefined;
+  /** The owner's copies of the project, by full name ("me/one-ai-memory"). */
+  readonly copies = new Map<string, FakeCodeRepo>();
+  /** Any other address (version.json, release bundles): what it answers. */
+  readonly web = new Map<string, { status?: number; body: string | Uint8Array }>();
+  /** Requests to those addresses, in order. */
+  readonly webCalls: string[] = [];
+
+  addCopy(copy: FakeCodeRepo): FakeCodeRepo {
+    this.copies.set(copy.fullName, copy);
+    return copy;
+  }
 
   async #checkJwt(request: Request): Promise<boolean> {
     const app = this.app;
@@ -283,9 +301,19 @@ export class FakeGitHub {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const base = `/repos/${this.repo}`;
+    const page = this.web.get(url.href);
+    if (page) {
+      this.webCalls.push(`${request.method} ${url.href}`);
+      return new Response(page.body, { status: page.status ?? 200 });
+    }
     if (url.origin === "https://api.github.com") {
       const answer = await this.#handleApp(request, url);
       if (answer) return answer;
+      const copy = [...this.copies.values()].find((c) => url.pathname === `/repos/${c.fullName}` || url.pathname.startsWith(`/repos/${c.fullName}/`));
+      if (copy) {
+        if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
+        return copy.handle(request, url, url.pathname.slice(`/repos/${copy.fullName}`.length));
+      }
     }
     if (url.href === "https://api.github.com/graphql" && request.method === "POST") {
       if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
@@ -355,5 +383,214 @@ export class FakeGitHub {
       });
     }
     return json(404, { message: `No fake for ${request.method} ${route}` });
+  }
+}
+
+// ---- the owner's copy of the project ---------------------------------------------------
+
+async function sha1Hex(text: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-1", utf8(text)));
+  return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+type Tree = Map<string, { mode: string; sha: string }>;
+
+export interface FakeGitCommit {
+  sha: string;
+  tree: string;
+  parents: string[];
+  message: string;
+  author: { name: string; email: string } | null;
+}
+
+/**
+ * A repository behind GitHub's git data API (branches, recursive trees, blobs,
+ * new trees, commits, fast-forward ref updates) and the contents API: the copy
+ * of the project the Deploy button makes, that one-click updates commit to.
+ */
+export class FakeCodeRepo {
+  readonly blobs = new Map<string, Uint8Array>();
+  readonly trees = new Map<string, Tree>();
+  readonly commits = new Map<string, FakeGitCommit>();
+  readonly branches = new Map<string, string>();
+  readonly calls: string[] = [];
+  /** The entries of every POST /git/trees, in order. */
+  readonly treeWrites: Array<Array<{ path: string; mode: string; content?: string; sha?: string | null }>> = [];
+  /** Runs before each ref update is applied: someone else may push in between. */
+  beforeRefUpdate: (() => Promise<void>) | undefined;
+  /** Recursive tree listings say they were truncated (a huge repository). */
+  truncated = false;
+  /** The branch only takes pull requests: ref updates are refused, as GitHub does for a protected branch. */
+  protectedBranch = false;
+  #counter = 0;
+
+  readonly fullName: string;
+  readonly branch: string;
+
+  constructor(fullName: string, branch = "main") {
+    this.fullName = fullName;
+    this.branch = branch;
+  }
+
+  /** A copy with these files in one commit, like the Deploy button's "source repo import". */
+  static async create(fullName: string, files: Record<string, string | Uint8Array>, modes: Record<string, string> = {}): Promise<FakeCodeRepo> {
+    const repo = new FakeCodeRepo(fullName);
+    const tree: Tree = new Map();
+    for (const [path, content] of Object.entries(files)) {
+      tree.set(path, { mode: modes[path] ?? "100644", sha: await repo.#blob(typeof content === "string" ? utf8(content) : content) });
+    }
+    const commit = await repo.#commit(await repo.#tree(tree), [], "source repo import", null);
+    repo.branches.set(repo.branch, commit);
+    return repo;
+  }
+
+  get head(): string {
+    return this.branches.get(this.branch)!;
+  }
+
+  headCommit(): FakeGitCommit {
+    return this.commits.get(this.head)!;
+  }
+
+  /** The files at the branch's head. */
+  files(): Map<string, Uint8Array> {
+    const tree = this.trees.get(this.headCommit().tree)!;
+    return new Map([...tree].map(([path, entry]) => [path, this.blobs.get(entry.sha)!]));
+  }
+
+  text(path: string): string | undefined {
+    const bytes = this.files().get(path);
+    return bytes && fromUtf8(bytes);
+  }
+
+  mode(path: string): string | undefined {
+    return this.trees.get(this.headCommit().tree)!.get(path)?.mode;
+  }
+
+  /** Someone else pushes to the branch (null deletes a file). */
+  async push(changes: Record<string, string | Uint8Array | null>, message = "Someone else's change"): Promise<string> {
+    const tree: Tree = new Map(this.trees.get(this.headCommit().tree)!);
+    for (const [path, content] of Object.entries(changes)) {
+      if (content === null) tree.delete(path);
+      else tree.set(path, { mode: tree.get(path)?.mode ?? "100644", sha: await this.#blob(typeof content === "string" ? utf8(content) : content) });
+    }
+    const commit = await this.#commit(await this.#tree(tree), [this.head], message, { name: "someone", email: "someone@example.com" });
+    this.branches.set(this.branch, commit);
+    return commit;
+  }
+
+  async #blob(bytes: Uint8Array): Promise<string> {
+    const sha = await gitBlobSha(bytes);
+    this.blobs.set(sha, bytes);
+    return sha;
+  }
+
+  async #tree(tree: Tree): Promise<string> {
+    const listing = [...tree].sort(([a], [b]) => a.localeCompare(b)).map(([path, e]) => `${e.mode} ${path} ${e.sha}`);
+    const sha = await sha1Hex(listing.join("\n"));
+    this.trees.set(sha, tree);
+    return sha;
+  }
+
+  async #commit(tree: string, parents: string[], message: string, author: FakeGitCommit["author"]): Promise<string> {
+    const sha = await sha1Hex(JSON.stringify({ tree, parents, message, n: ++this.#counter }));
+    this.commits.set(sha, { sha, tree, parents, message, author });
+    return sha;
+  }
+
+  #descends(sha: string, ancestor: string): boolean {
+    const queue = [sha];
+    for (let seen = 0; queue.length && seen < 10_000; seen++) {
+      const next = queue.shift()!;
+      if (next === ancestor) return true;
+      queue.push(...(this.commits.get(next)?.parents ?? []));
+    }
+    return false;
+  }
+
+  async handle(request: Request, url: URL, route: string): Promise<Response> {
+    this.calls.push(`${request.method} ${route}`);
+    const method = request.method;
+    if (method === "GET" && route === "") return json(200, { full_name: this.fullName, private: true, default_branch: this.branch });
+    if (method === "GET" && route.startsWith("/contents/")) {
+      const path = route.slice("/contents/".length).split("/").map(decodeURIComponent).join("/");
+      const ref = url.searchParams.get("ref") ?? this.branch;
+      const commit = this.commits.get(this.branches.get(ref) ?? ref);
+      const entry = commit && this.trees.get(commit.tree)!.get(path);
+      if (!entry) return json(404, { message: "Not Found" });
+      const bytes = this.blobs.get(entry.sha)!;
+      if ((request.headers.get("accept") ?? "").includes("raw")) return new Response(bytes, { status: 200 });
+      return json(200, { type: "file", path, sha: entry.sha, encoding: "base64", content: toBase64(bytes) });
+    }
+    const branch = /^\/branches\/(.+)$/.exec(route);
+    if (method === "GET" && branch) {
+      const sha = this.branches.get(decodeURIComponent(branch[1]!));
+      if (!sha) return json(404, { message: "Branch not found" });
+      return json(200, { name: branch[1], commit: { sha, commit: { tree: { sha: this.commits.get(sha)!.tree } } } });
+    }
+    const treeRead = /^\/git\/trees\/([0-9a-f]{40})$/.exec(route);
+    if (method === "GET" && treeRead) {
+      const tree = this.trees.get(treeRead[1]!);
+      if (!tree) return json(404, { message: "Not Found" });
+      const folders = new Set<string>();
+      for (const path of tree.keys()) {
+        const parts = path.split("/");
+        for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/"));
+      }
+      const entries = [
+        ...[...folders].map((path) => ({ path, mode: "040000", type: "tree", sha: "f".repeat(40) })),
+        ...[...tree].map(([path, e]) => ({ path, mode: e.mode, type: "blob", sha: e.sha, size: this.blobs.get(e.sha)!.length })),
+      ];
+      return json(200, { sha: treeRead[1], tree: entries, truncated: this.truncated });
+    }
+    const blobRead = /^\/git\/blobs\/([0-9a-f]{40})$/.exec(route);
+    if (method === "GET" && blobRead) {
+      const bytes = this.blobs.get(blobRead[1]!);
+      if (!bytes) return json(404, { message: "Not Found" });
+      // GitHub wraps the base64 every 60 characters.
+      const content = toBase64(bytes).replace(/.{60}/g, "$&\n");
+      return json(200, { sha: blobRead[1], size: bytes.length, encoding: "base64", content });
+    }
+    if (method === "POST" && route === "/git/blobs") {
+      const body = (await request.json()) as { content: string; encoding: string };
+      if (body.encoding !== "base64") return json(422, { message: "Unsupported encoding" });
+      return json(201, { sha: await this.#blob(fromBase64(body.content)) });
+    }
+    if (method === "POST" && route === "/git/trees") {
+      const body = (await request.json()) as {
+        base_tree?: string;
+        tree: Array<{ path: string; mode: string; type: string; content?: string; sha?: string | null }>;
+      };
+      const base = body.base_tree ? this.trees.get(body.base_tree) : new Map();
+      if (!base) return json(422, { message: "base_tree is not a valid tree" });
+      this.treeWrites.push(body.tree);
+      const tree: Tree = new Map(base);
+      for (const entry of body.tree) {
+        if (entry.type !== "blob" || !["100644", "100755"].includes(entry.mode)) return json(422, { message: `Invalid entry ${entry.path}` });
+        if (entry.sha === null) tree.delete(entry.path);
+        else if (entry.content !== undefined) tree.set(entry.path, { mode: entry.mode, sha: await this.#blob(utf8(entry.content)) });
+        else if (entry.sha && this.blobs.has(entry.sha)) tree.set(entry.path, { mode: entry.mode, sha: entry.sha });
+        else return json(422, { message: `tree.sha ${entry.sha} is not a valid blob` });
+      }
+      return json(201, { sha: await this.#tree(tree) });
+    }
+    if (method === "POST" && route === "/git/commits") {
+      const body = (await request.json()) as { message: string; tree: string; parents: string[]; author?: { name: string; email: string } };
+      if (!this.trees.has(body.tree) || body.parents.some((p) => !this.commits.has(p))) return json(422, { message: "Invalid tree or parents" });
+      return json(201, { sha: await this.#commit(body.tree, body.parents, body.message, body.author ?? null) });
+    }
+    const ref = /^\/git\/refs\/heads\/(.+)$/.exec(route);
+    if (method === "PATCH" && ref) {
+      const name = decodeURIComponent(ref[1]!);
+      const body = (await request.json()) as { sha: string; force?: boolean };
+      await this.beforeRefUpdate?.();
+      if (this.protectedBranch) return json(422, { message: `Protected branch update failed for refs/heads/${name}.` });
+      const current = this.branches.get(name);
+      if (!current || !this.commits.has(body.sha)) return json(422, { message: "Reference does not exist" });
+      if (!body.force && !this.#descends(body.sha, current)) return json(422, { message: "Update is not a fast forward" });
+      this.branches.set(name, body.sha);
+      return json(200, { ref: `refs/heads/${name}`, object: { sha: body.sha, type: "commit" } });
+    }
+    return json(404, { message: `No fake for ${method} ${route}` });
   }
 }

@@ -78,7 +78,8 @@ export const setupIt = {
   "setup.repo.create.hint": "GitHub si apre con nome e visibilità già compilati: premi «Create repository». Se hai già un repository privato per la memoria, passa al punto 2.",
   "setup.repo.create.done": "{name} · privato",
   "setup.repo.install.title": "Dai accesso all'app",
-  "setup.repo.install.hint": "Su GitHub scegli «Only select repositories», spunta il repository della memoria e premi «Install».",
+  "setup.repo.install.hint":
+    "Su GitHub scegli «Only select repositories», spunta il repository della memoria e, se hai usato il pulsante Deploy, la tua copia del progetto (one-ai-memory), per aggiornare con un clic; poi premi «Install».",
   "setup.repo.whatTitle": "Cosa ci metto dentro",
   "setup.repo.whatText":
     "Quattro file di partenza: chi sei e le tue regole, le proposte degli assistenti, le lezioni imparate e il modello per i progetti. Li cambi quando vuoi.",
@@ -91,16 +92,25 @@ export const setupIt = {
     "Rendi privato il repository su GitHub (Settings → General → Danger Zone → Change visibility → Private), oppure {create} e dai accesso all'app solo a quello. Poi premi «Controlla di nuovo».",
   "setup.repo.public.create": "creane uno nuovo privato",
   "setup.repo.noRepo.title": "Nessun repository selezionato",
-  "setup.repo.noRepo.text": "Hai installato l'app senza darle accesso a un repository. Riapri GitHub, scegli «Only select repositories» e spunta quello della memoria.",
+  "setup.repo.noRepo.text":
+    "Hai installato l'app senza darle accesso a un repository. Riapri GitHub, scegli «Only select repositories» e spunta quello della memoria e, se hai usato il pulsante Deploy, la tua copia del progetto (one-ai-memory), per aggiornare con un clic.",
   "setup.repo.allRepos.title": "L'app vede tutti i tuoi repository",
-  "setup.repo.allRepos.text": "Hai installato l'app con «All repositories». Per sicurezza deve vedere solo il repository della memoria: ecco come fare.",
+  "setup.repo.allRepos.text":
+    "Hai installato l'app con «All repositories». Per sicurezza deve vedere solo il repository della memoria e, se hai usato il pulsante Deploy, la tua copia del progetto: ecco come fare.",
   "setup.repo.allRepos.step1": "{open} su GitHub.",
   "setup.repo.allRepos.open": "Apri le impostazioni dell'app",
-  "setup.repo.allRepos.step2": "Scegli «Only select repositories» e spunta il repository della memoria.",
+  "setup.repo.allRepos.step2":
+    "Scegli «Only select repositories» e spunta il repository della memoria e, se hai usato il pulsante Deploy, la tua copia del progetto (one-ai-memory), per aggiornare con un clic.",
   "setup.repo.allRepos.step3": "Premi «Save», poi torna qui e premi «Controlla di nuovo».",
   "setup.repo.wrongInstall.title": "App installata sull'account sbagliato",
   "setup.repo.wrongInstall.text": "L'app è stata installata su un account diverso da «{login}». Riapri GitHub e installala sul tuo account personale, sul repository della memoria.",
   "setup.repo.wrongInstall.textAny": "L'app è stata installata su un account diverso dal tuo. Riapri GitHub e installala sul tuo account personale, sul repository della memoria.",
+  "setup.repo.checkFailed.title": "GitHub non ha risposto",
+  "setup.repo.checkFailed.text":
+    "Non sono riuscito a controllare tutti i repository che l'app vede, quindi non ho ancora scelto la memoria: uno potrebbe essere la tua copia del progetto. Tra poco premi «Controlla di nuovo».",
+  "setup.repo.tooMany.title": "L'app vede troppi repository",
+  "setup.repo.tooMany.text":
+    "Ne guardo al massimo 8 per distinguere la memoria dalla tua copia del progetto. Su GitHub lascia all'app solo il repository della memoria e, se hai usato il pulsante Deploy, la tua copia del progetto, poi premi «Controlla di nuovo».",
   "setup.repo.choose.title": "Quale repository è la memoria?",
   "setup.repo.choose.text": "L'app vede più repository privati: scegli quello in cui tenere la memoria.",
   "setup.repo.choose.button": "Usa questo repository",

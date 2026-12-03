@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "description": "One shared memory for all your AI assistants (Claude, ChatGPT, Gemini CLI, Codex) as a remote MCP server on Cloudflare Workers, stored as Markdown in a private GitHub repo.",
+  "author": "Andrian Leah (https://github.com/AndrianLeah)",
+  "homepage": "https://andrianleah.github.io/one-ai-memory/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndrianLeah/one-ai-memory.git"
+  },
+  "bugs": "https://github.com/AndrianLeah/one-ai-memory/issues",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -10,14 +17,16 @@
     "dev:web": "vite",
     "build": "vite build",
     "deploy": "vite build && wrangler deploy",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
+    "typecheck": "wrangler types --include-env=false && tsc --noEmit && tsc --noEmit -p web",
     "test": "node --test \"test/**/*.test.ts\"",
     "types": "wrangler types --include-env=false",
     "smoke:worker": "vite build && wrangler dev test/smoke/worker.ts --port 8788",
     "smoke:client": "node test/smoke/client.ts http://localhost:8788/mcp",
     "demo": "vite build && wrangler dev test/smoke/demo.ts --port 8790",
     "check": "npm run typecheck && npm test && vite build && wrangler deploy --dry-run --outdir dist/worker",
-    "setup": "node scripts/setup.mjs"
+    "setup": "node scripts/setup.mjs",
+    "update": "node scripts/update.mjs",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.6",

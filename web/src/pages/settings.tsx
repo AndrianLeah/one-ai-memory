@@ -1,13 +1,15 @@
-/** Settings: what assistants may change, the sensitive-data check, the look and language, where the memory lives. */
+/** Settings: what assistants may change, the sensitive-data check, the look and language, where the memory lives, the version. */
 
 import { ArrowRight, ExternalLink, Lock, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { invalidate, request, type Settings, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
 import { Button, Dialog, ErrorNote, Loading, Segmented, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
+import { VersionCard } from "../components/updates.tsx";
 import { LANGUAGES, type Lang, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
-import { setTheme, type ThemeChoice, useTheme } from "../theme.ts";
+import { changeTheme, type ThemeChoice, useTheme } from "../theme.ts";
 import { ago, daysUntil, dayAndTime, longDate } from "../time.ts";
+import { useProgress, useVersion } from "../version.ts";
 
 /** What the sensitive-data check looks for (src/guard.ts), grouped for people. */
 const CATEGORIES: MessageKey[] = [
@@ -22,6 +24,19 @@ export function SettingsPage() {
   const t = useT();
   const settings = useApi<Settings>("/api/settings");
   const data = settings.data;
+  const version = useVersion();
+  const progress = useProgress(version.data);
+  // A new version (or one on its way) comes first; otherwise the card closes the page. The
+  // place is kept once known, so "Check now" finding a version doesn't move the card away,
+  // and the card waits for the answer (or an error) to appear in its place, not to jump there.
+  const urgent = !!version.data?.behind || !!version.data?.pending || !!progress;
+  const [pinnedFirst, setPinnedFirst] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (pinnedFirst === null && version.data) setPinnedFirst(urgent);
+  }, [pinnedFirst, version.data, urgent]);
+  const versionFirst = pinnedFirst ?? (version.data ? urgent : version.error ? false : null);
+
+  const appName = data?.access.kind === "app" ? data.access.name : null;
 
   const save = async (next: Pick<Settings, "protectedPaths" | "blockSensitive">, done: string) => {
     try {
@@ -47,12 +62,14 @@ export function SettingsPage() {
       {data && (
         <div className="settings-grid">
           <div className="stack">
+            {versionFirst === true && <VersionCard appName={appName} />}
             <ProtectedPaths settings={data} save={save} />
             <SensitiveCard settings={data} save={save} />
           </div>
           <div className="stack">
             <AppearanceCard />
             <WhereCard settings={data} />
+            {versionFirst === false && <VersionCard appName={appName} />}
           </div>
         </div>
       )}
@@ -205,7 +222,7 @@ function AppearanceCard() {
           label={t("app.settings.appearance.theme")}
           labelledBy="setting-theme"
           value={choice}
-          onChange={setTheme}
+          onChange={(value) => changeTheme(value, document.activeElement)}
           options={[
             { value: "light", label: t("app.settings.appearance.light") },
             { value: "dark", label: t("app.settings.appearance.dark") },

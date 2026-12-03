@@ -12,7 +12,7 @@
  */
 
 import type { Env } from "./env.ts";
-import { type AppCredentials, type AppOwner, createInstallationToken, type GithubFetch, type InstallationToken } from "./githubapp.ts";
+import { type AppCredentials, type AppOwner, type ContentsAccess, createInstallationToken, type GithubFetch, type InstallationToken } from "./githubapp.ts";
 import type { CacheKV } from "./store.ts";
 
 export type Lang = "it" | "en";
@@ -36,6 +36,15 @@ export interface Installation {
   error?: string | null;
   /** Public repositories the app was given, refused because the memory must be private. */
   publicRepos?: string[];
+  /**
+   * The owner's copy of the project ("owner/name", the repository the Deploy button made),
+   * when the owner added it to the app's installation: one-click updates commit to it.
+   */
+  codeRepo?: string;
+  /** The copy's default branch, the one Workers Builds deploys. */
+  codeBranch?: string;
+  /** The Worker name in the copy's wrangler.jsonc (to point the owner to it in Cloudflare's dashboard). */
+  codeWorker?: string;
   createdAt: string;
   updatedAt?: number;
 }
@@ -119,7 +128,9 @@ const MARGIN_MS = 5 * 60_000;
 /**
  * An installation token, reused while it has more than five minutes left
  * (memory, then KV). With `repo` ("owner/name") it reads and writes that
- * repository only; without, it can only list the app's repositories.
+ * repository only (only reads it with `access` "read"); without, it can only
+ * list the app's repositories. A read token is cached apart: it is never handed
+ * out where a write token is expected.
  */
 export async function installationToken(
   kv: CacheKV | undefined,
@@ -127,11 +138,12 @@ export async function installationToken(
   installationId: number,
   fetchImpl: GithubFetch,
   repo?: string,
-  now = Date.now(),
+  access: ContentsAccess = "write",
 ): Promise<string> {
+  const now = Date.now();
   const fresh = (t: InstallationToken | null | undefined): t is InstallationToken =>
     !!t && Date.parse(t.expiresAt) - now > MARGIN_MS;
-  const scope = repo ? repo.toLowerCase() : "list";
+  const scope = repo ? `${repo.toLowerCase()}${access === "read" ? ":read" : ""}` : "list";
   const memoKey = `${app.id}:${installationId}:${scope}`;
   const memo = tokens.get(memoKey);
   if (fresh(memo)) return memo.token;
@@ -145,7 +157,7 @@ export async function installationToken(
   } catch {
     // mint a new one below
   }
-  const minted = await createInstallationToken(app, installationId, fetchImpl, repo?.split("/")[1]);
+  const minted = await createInstallationToken(app, installationId, fetchImpl, repo?.split("/")[1], access);
   tokens.set(memoKey, minted);
   const ttl = Math.floor((Date.parse(minted.expiresAt) - now - MARGIN_MS) / 1000);
   if (ttl >= 60) {

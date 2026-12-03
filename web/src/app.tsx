@@ -1,4 +1,4 @@
-/** The frame around every page: top bar, navigation, search, account. */
+/** The frame around every page: top bar, navigation, search, account, the notices about new versions. */
 
 import { LogOut, Moon, Search, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -7,6 +7,7 @@ import { type MessageKey, tn, useLang, useT } from "./i18n/index.ts";
 import squirrelSmall from "./assets/squirrel-small.svg";
 import { SearchDialog } from "./components/search.tsx";
 import { ErrorNote, IconButton, Kbd, Loading, Toasts, withNodes } from "./components/ui.tsx";
+import { SecurityBanner, updateAvailable, useInstallationReturn, useUpdatedToast } from "./components/updates.tsx";
 import { ConnectPage } from "./pages/connect.tsx";
 import { ConnectionsPage } from "./pages/connections.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -15,7 +16,8 @@ import { ProposalsPage } from "./pages/proposals.tsx";
 import { SettingsPage } from "./pages/settings.tsx";
 import { SetupPage } from "./pages/setup.tsx";
 import { hrefOf, onLinkClick, type Route, useRoute } from "./router.ts";
-import { setTheme, useTheme } from "./theme.ts";
+import { changeTheme, useTheme } from "./theme.ts";
+import { useProgress, useVersion } from "./version.ts";
 
 /*
  * No remount on a language change: every component re-renders through useT(),
@@ -74,6 +76,12 @@ function Shell({ session }: { session: Session }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const { dark } = useTheme();
   const proposals = index.data?.proposals ?? 0;
+  // Asked when the owner opens the interface: the server looks for new versions at most twice a day.
+  const version = useVersion();
+  const progress = useProgress(version.data);
+  const newVersion = updateAvailable(version.data, progress);
+  useUpdatedToast(version.data);
+  useInstallationReturn();
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -120,6 +128,12 @@ function Shell({ session }: { session: Session }) {
           </NavItem>
           <NavItem route={{ page: "settings" }} active={route.page === "settings"}>
             {t("app.title.settings")}
+            {newVersion && (
+              <>
+                <span className={`nav-dot${version.data?.security ? " nav-dot-security" : ""}`} aria-hidden />
+                <span className="sr-only"> {t("app.nav.updateAvailable")}</span>
+              </>
+            )}
           </NavItem>
         </nav>
         <div className="topbar-actions">
@@ -134,13 +148,14 @@ function Shell({ session }: { session: Session }) {
             <span className="search-trigger-label">{t("app.search.title")}</span>
             <Kbd>{isMac ? "⌘ K" : "Ctrl K"}</Kbd>
           </button>
-          <IconButton label={dark ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={() => setTheme(dark ? "light" : "dark")}>
+          <IconButton label={dark ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={(event) => changeTheme(dark ? "light" : "dark", event.currentTarget)}>
             {dark ? <Sun size={18} /> : <Moon size={18} />}
           </IconButton>
           <AccountMenu session={session} />
         </div>
       </header>
       <main id="main" className="page">
+        <SecurityBanner status={version.data} />
         {route.page === "memory" && <MemoryPage path={route.path} index={index} />}
         {route.page === "proposals" && <ProposalsPage />}
         {route.page === "connections" && <ConnectionsPage />}
