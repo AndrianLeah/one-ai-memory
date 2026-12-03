@@ -8,6 +8,7 @@ import type { Heading, List, ListItem, Paragraph, PhrasingContent, Root, RootCon
 import { type ComponentProps, memo } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { t, useT } from "./i18n/index.ts";
 import { noteHref, onLinkClick } from "./router.ts";
 
 export function slug(text: string): string {
@@ -42,14 +43,14 @@ function splitRuleTags(paragraph: Paragraph): void {
     const head = child.value.slice(0, match.index).replace(/\s+$/, "");
     const kept: PhrasingContent[] = [...children.slice(0, i)];
     if (head) kept.push({ type: "text", value: head });
-    const tags: Array<{ label: string; value: string }> = [];
+    const tags: Array<{ label: string }> = [];
     const parts = [...tail.matchAll(new RegExp(TAG_SOURCE, "giu"))];
     parts.forEach((part, k) => {
       const start = part.index! + part[0].length;
       const end = k + 1 < parts.length ? parts[k + 1]!.index! : tail.length;
       const value = tail.slice(start, end).trim().replace(/[.;,]$/, "");
-      const label = /^quando/i.test(part[1]!) || /^when/i.test(part[1]!) ? "Quando" : "Perché";
-      if (value) tags.push({ label, value });
+      const when = /^(quando|when)/i.test(part[1]!);
+      if (value) tags.push({ label: t(when ? "app.markdown.when" : "app.markdown.why", { value }) });
     });
     kept.push({
       type: "ruleTags",
@@ -57,7 +58,7 @@ function splitRuleTags(paragraph: Paragraph): void {
       children: tags.map((tag) => ({
         type: "ruleTag",
         data: { hName: "span", hProperties: { className: ["tag"] } },
-        children: [{ type: "text", value: `${tag.label}: ${tag.value}` }],
+        children: [{ type: "text", value: tag.label }],
       })),
     } as unknown as PhrasingContent);
     paragraph.children = kept;
@@ -65,7 +66,10 @@ function splitRuleTags(paragraph: Paragraph): void {
   }
 }
 
-/** Heading ids for the outline, and rule cards for lists under a "Regole …" heading. */
+/** A heading that introduces rules: "Regole globali", "Regole del progetto", "Global rules", "Project rules". */
+const RULES_HEADING = /^(?:regole|rules)\b|\brules$/i;
+
+/** Heading ids for the outline, and rule cards for lists under a rules heading. */
 function remarkMemory() {
   return (tree: Root) => {
     const used = new Map<string, number>();
@@ -80,7 +84,7 @@ function remarkMemory() {
           used.set(id, seen + 1);
           if (seen) id = `${id}-${seen + 1}`;
           heading.data = { ...heading.data, hProperties: { ...(heading.data?.hProperties ?? {}), id } };
-          if (heading.depth <= 3) inRules = /^regole\b/i.test(text.trim());
+          if (heading.depth <= 3) inRules = RULES_HEADING.test(text.trim());
         } else if (node.type === "list" && inRules) {
           const list = node as List;
           list.data = { ...list.data, hProperties: { className: ["rules"] } };
@@ -117,7 +121,7 @@ function Link({ href = "", children, node: _node, ...rest }: ComponentProps<"a">
 /** Remote images are blocked by the page's security policy: say so instead of a broken image. */
 function Image({ src, alt }: ComponentProps<"img"> & { node?: unknown }) {
   if (typeof src === "string" && /^https?:/i.test(src)) {
-    return <span className="img-blocked">Immagine esterna non caricata{alt ? `: ${alt}` : ""}</span>;
+    return <span className="img-blocked">{alt ? t("app.markdown.imageBlockedAlt", { alt }) : t("app.markdown.imageBlocked")}</span>;
   }
   return <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} />;
 }
@@ -134,6 +138,7 @@ const components = { a: Link, img: Image, table: Table };
 const remarkPlugins = [remarkGfm, remarkMemory];
 
 export const MarkdownView = memo(function MarkdownView({ content }: { content: string }) {
+  useT(); // the rule tags and blocked-image notes are in the interface language
   return (
     <Markdown remarkPlugins={remarkPlugins} components={components}>
       {content}

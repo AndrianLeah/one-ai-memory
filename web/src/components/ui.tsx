@@ -1,6 +1,7 @@
 /** Small building blocks shared by every page. */
 
-import { type ButtonHTMLAttributes, type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { type ButtonHTMLAttributes, Fragment, type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { useT } from "../i18n/index.ts";
 
 type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
 
@@ -55,14 +56,24 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  labelledBy,
+  small = false,
 }: {
   value: T;
   options: Array<{ value: T; label: ReactNode }>;
   onChange: (value: T) => void;
   label: string;
+  /** Id of a visible label, when there is one. */
+  labelledBy?: string;
+  small?: boolean;
 }) {
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div
+      className={`segmented${small ? " segmented-small" : ""}`}
+      role="radiogroup"
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+    >
       {options.map((option) => (
         <button
           key={option.value}
@@ -126,24 +137,26 @@ export function Dialog({
   );
 }
 
-export function Loading({ label = "Carico…" }: { label?: string }) {
+export function Loading({ label }: { label?: string }) {
+  const t = useT();
   return (
     <div className="loading" role="status">
       <span className="loading-dot" />
       <span className="loading-dot" />
       <span className="loading-dot" />
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label ?? t("app.ui.loading")}</span>
     </div>
   );
 }
 
 export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+  const t = useT();
   return (
     <div className="error-note" role="alert">
       <p>{error.message}</p>
       {onRetry && (
         <Button kind="secondary" onClick={onRetry}>
-          Riprova
+          {t("app.ui.retry")}
         </Button>
       )}
     </div>
@@ -152,6 +165,16 @@ export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => vo
 
 export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="kbd">{children}</kbd>;
+}
+
+/**
+ * Puts elements into a translated text: withNodes(t("app.x"), { path: <code>{path}</code> })
+ * fills its {path}. Placeholders without a node stay as they are.
+ */
+export function withNodes(text: string, nodes: Record<string, ReactNode>): ReactNode {
+  return text.split(/\{(\w+)\}/).map((part, i) =>
+    i % 2 === 0 ? part : <Fragment key={i}>{part in nodes ? nodes[part] : `{${part}}`}</Fragment>,
+  );
 }
 
 // ---- toasts -------------------------------------------------------------------------

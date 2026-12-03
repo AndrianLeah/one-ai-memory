@@ -3,6 +3,7 @@
 import { FileText, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type MemoryIndex, type SearchHit, request, useApi } from "../api.ts";
+import { useT } from "../i18n/index.ts";
 import { navigate, noteHref } from "../router.ts";
 import { Dialog, Kbd } from "./ui.tsx";
 
@@ -15,6 +16,7 @@ interface Result {
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
 
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [active, setActive] = useState(0);
@@ -73,15 +75,15 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title={<span className="sr-only">Cerca nella memoria</span>} wide>
+    <Dialog open={open} onClose={onClose} title={<span className="sr-only">{t("app.search.title")}</span>} wide>
       <div className="search-box">
         <Search size={18} aria-hidden />
         <input
           ref={input}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cerca nella memoria"
-          aria-label="Cerca nella memoria"
+          placeholder={t("app.search.title")}
+          aria-label={t("app.search.title")}
           aria-controls="search-results"
           onKeyDown={(event) => {
             if (event.key === "ArrowDown") {
@@ -98,7 +100,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
         />
         <Kbd>Esc</Kbd>
       </div>
-      <p className="search-caption">{query.trim() ? "Risultati" : "Modificate di recente"}</p>
+      <p className="search-caption">{query.trim() ? t("app.search.results") : t("app.search.recent")}</p>
       <ul className="search-results" id="search-results" role="listbox">
         {results.map((result, i) => (
           <li key={result.path} role="option" aria-selected={i === active}>
@@ -111,7 +113,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             </button>
           </li>
         ))}
-        {query.trim().length >= 2 && results.length === 0 && <li className="search-empty">Nessuna nota contiene queste parole.</li>}
+        {query.trim().length >= 2 && results.length === 0 && <li className="search-empty">{t("app.search.empty")}</li>}
       </ul>
     </Dialog>
   );

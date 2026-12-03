@@ -16,88 +16,155 @@ import {
 } from "../api.ts";
 import { AssistantBadge, BadgeStack } from "../assistants.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
-import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast } from "../components/ui.tsx";
+import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
+import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
 import { MarkdownView, titleFromMarkdown } from "../markdown.tsx";
 import { navigate, noteHref, onLinkClick } from "../router.ts";
 import { ago, dayAndTime, monthOf } from "../time.ts";
 
+// ---- the memory's own files, in Italian or English (as in src/templates.ts) ---------------
+
+type MemoryLang = Session["memoryLang"];
+
 const CONTEXT = "context.md";
-const PROPOSALS = "proposte.md";
-const LESSONS = "lezioni.md";
+
+const LAYOUTS: Record<MemoryLang, { lessons: string; projects: string; journal: string; projectTemplate: string; journalHeading: (month: string) => string }> = {
+  it: {
+    lessons: "lezioni.md",
+    projects: "progetti/",
+    journal: "diario/",
+    projectTemplate: "progetti/_modello.md",
+    journalHeading: (month) => `# Diario di ${month}`,
+  },
+  en: {
+    lessons: "lessons.md",
+    projects: "projects/",
+    journal: "journal/",
+    projectTemplate: "projects/_template.md",
+    journalHeading: (month) => `# Journal, ${month}`,
+  },
+};
+
+const ALL_LAYOUTS = Object.values(LAYOUTS);
+const isLessons = (path: string) => ALL_LAYOUTS.some((layout) => layout.lessons === path);
+const isTemplate = (path: string) => ALL_LAYOUTS.some((layout) => layout.projectTemplate === path);
+const inProjects = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.projects));
+const inJournal = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.journal));
+const PROJECT_FOLDERS = new Set(ALL_LAYOUTS.map((layout) => layout.projects.slice(0, -1)));
 
 // ---- how files are shown in the library ------------------------------------------------
+
+/** Library groups: the fixed ones, then one per other folder ("folder:ricette"). */
+type Group = "pinned" | "projects" | "notebooks" | "other" | `folder:${string}`;
+
+const GROUP_ORDER: Group[] = ["pinned", "projects", "notebooks"];
+
+const GROUP_NAMES: Record<"pinned" | "projects" | "notebooks" | "other", MessageKey> = {
+  pinned: "app.memory.group.pinned",
+  projects: "app.memory.group.projects",
+  notebooks: "app.memory.group.notebooks",
+  other: "app.memory.group.other",
+};
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function groupName(group: Group): string {
+  return group.startsWith("folder:") ? capitalize(group.slice("folder:".length)) : t(GROUP_NAMES[group as keyof typeof GROUP_NAMES]);
+}
 
 interface Shown {
   title: string;
   sub: string;
   icon: ReactNode;
   kind: string;
-  group: string;
+  group: Group;
 }
 
-function show(file: MemoryEntry, proposals: number): Shown {
+function show(file: MemoryEntry, proposals: number, proposalsFile: string): Shown {
   const name = file.path.split("/").pop()!.replace(/\.md$/i, "");
-  const updated = file.updated ? `aggiornato ${ago(file.updated)}` : file.path;
+  const updated = file.updated ? t("app.memory.updated", { when: ago(file.updated) }) : file.path;
   if (file.path === CONTEXT) {
-    return { title: "Chi sono e regole globali", sub: `${file.path}${file.protected ? " · protetto" : ""}`, icon: <Lock size={16} />, kind: "Profilo e regole globali", group: "Fissati" };
+    return {
+      title: t("app.memory.context.title"),
+      sub: file.protected ? t("app.memory.context.protected", { path: file.path }) : file.path,
+      icon: <Lock size={16} />,
+      kind: t("app.memory.context.kind"),
+      group: "pinned",
+    };
   }
-  if (file.path === PROPOSALS) {
-    return { title: "Regole proposte", sub: proposals ? file.path : "nessuna in attesa", icon: <Inbox size={16} />, kind: "Proposte", group: "Fissati" };
+  if (file.path === proposalsFile) {
+    return {
+      title: t("app.memory.proposals.title"),
+      sub: proposals ? file.path : t("app.memory.proposals.none"),
+      icon: <Inbox size={16} />,
+      kind: t("app.memory.proposals.kind"),
+      group: "pinned",
+    };
   }
-  if (file.path === LESSONS) {
-    return { title: "Lezioni imparate", sub: `${file.entries} ${file.entries === 1 ? "voce" : "voci"}`, icon: <Sparkles size={16} />, kind: "Quaderno", group: "Quaderni" };
+  if (isLessons(file.path)) {
+    return {
+      title: t("app.memory.lessons.title"),
+      sub: tn("app.memory.lessons.entries", file.entries),
+      icon: <Sparkles size={16} />,
+      kind: t("app.memory.notebook"),
+      group: "notebooks",
+    };
   }
-  if (file.path.startsWith("diario/")) {
+  if (inJournal(file.path)) {
     const month = monthOf(name);
     const year = name.slice(0, 4);
     const thisYear = String(new Date().getFullYear());
     return {
-      title: month ? `Diario di ${month}${year !== thisYear ? ` ${year}` : ""}` : file.title ?? name,
+      title: month ? t("app.memory.journal.title", { month: year !== thisYear ? `${month} ${year}` : month }) : (file.title ?? name),
       sub: file.path,
       icon: <Clock size={16} />,
-      kind: "Diario",
-      group: "Quaderni",
+      kind: t("app.memory.journal.kind"),
+      group: "notebooks",
     };
   }
-  if (file.path === "progetti/_modello.md") {
-    return { title: "Modello di progetto", sub: "per le nuove note di progetto", icon: <FileText size={16} />, kind: "Modello", group: "Altre note" };
+  if (isTemplate(file.path)) {
+    return {
+      title: t("app.memory.template.title"),
+      sub: t("app.memory.template.sub"),
+      icon: <FileText size={16} />,
+      kind: t("app.memory.template.kind"),
+      group: "other",
+    };
   }
-  if (file.path.startsWith("progetti/") && !name.startsWith("_")) {
+  if (inProjects(file.path) && !name.startsWith("_")) {
     const title = file.title ?? name;
-    return { title, sub: updated, icon: <span className="letter">{title.slice(0, 1).toUpperCase()}</span>, kind: "Progetto", group: "Progetti" };
+    return { title, sub: updated, icon: <span className="letter">{title.slice(0, 1).toUpperCase()}</span>, kind: t("app.memory.project"), group: "projects" };
   }
   const folder = file.path.includes("/") ? file.path.split("/")[0]! : "";
   return {
     title: file.title ?? name,
     sub: file.updated ? updated : file.path,
     icon: <FileText size={16} />,
-    kind: folder ? folder.charAt(0).toUpperCase() + folder.slice(1) : "Nota",
-    group: folder && folder !== "progetti" ? folder.charAt(0).toUpperCase() + folder.slice(1) : "Altre note",
+    kind: folder ? capitalize(folder) : t("app.memory.note"),
+    group: folder && !PROJECT_FOLDERS.has(folder) ? `folder:${folder}` : "other",
   };
 }
 
-const GROUP_ORDER = ["Fissati", "Progetti", "Quaderni"];
-
-function groupFiles(files: MemoryEntry[], proposals: number) {
-  const groups = new Map<string, Array<{ file: MemoryEntry; shown: Shown }>>();
+function groupFiles(files: MemoryEntry[], proposals: number, proposalsFile: string) {
+  const groups = new Map<Group, Array<{ file: MemoryEntry; shown: Shown }>>();
   for (const file of files) {
-    const shown = show(file, proposals);
+    const shown = show(file, proposals, proposalsFile);
     groups.set(shown.group, [...(groups.get(shown.group) ?? []), { file, shown }]);
   }
   const byRecent = (a: { file: MemoryEntry }, b: { file: MemoryEntry }) =>
     (b.file.updated ?? "").localeCompare(a.file.updated ?? "") || a.file.path.localeCompare(b.file.path);
-  groups.get("Fissati")?.sort((a, b) => (a.file.path === CONTEXT ? -1 : b.file.path === CONTEXT ? 1 : 0));
-  groups.get("Progetti")?.sort(byRecent);
-  groups.get("Quaderni")?.sort((a, b) => (a.file.path === LESSONS ? -1 : b.file.path === LESSONS ? 1 : b.file.path.localeCompare(a.file.path)));
-  const names = [...groups.keys()].sort((a, b) => {
+  groups.get("pinned")?.sort((a, b) => (a.file.path === CONTEXT ? -1 : b.file.path === CONTEXT ? 1 : 0));
+  groups.get("projects")?.sort(byRecent);
+  groups.get("notebooks")?.sort((a, b) => (isLessons(a.file.path) ? -1 : isLessons(b.file.path) ? 1 : b.file.path.localeCompare(a.file.path)));
+  const ids = [...groups.keys()].sort((a, b) => {
     const ia = GROUP_ORDER.indexOf(a);
     const ib = GROUP_ORDER.indexOf(b);
     if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
-    if (a === "Altre note") return 1;
-    if (b === "Altre note") return -1;
+    if (a === "other") return 1;
+    if (b === "other") return -1;
     return a.localeCompare(b);
   });
-  return names.map((name) => ({ name, items: groups.get(name)! }));
+  return ids.map((id) => ({ id, name: groupName(id), items: groups.get(id)! }));
 }
 
 // ---- page ------------------------------------------------------------------------------
@@ -106,6 +173,7 @@ function groupFiles(files: MemoryEntry[], proposals: number) {
 let editOnOpen: string | null = null;
 
 export function MemoryPage({ path, index }: { path: string | null; index: Resource<MemoryIndex> }) {
+  const t = useT();
   const files = index.data?.files;
 
   useEffect(() => {
@@ -118,15 +186,21 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
     <div className="memory-layout">
       <Library index={index} current={path} />
       {path ? (
-        <Note key={path} path={path} entry={files?.find((f) => f.path === path)} proposals={index.data?.proposals ?? 0} />
+        <Note
+          key={path}
+          path={path}
+          entry={files?.find((f) => f.path === path)}
+          proposals={index.data?.proposals ?? 0}
+          proposalsFile={index.data?.proposalsFile ?? ""}
+        />
       ) : index.error ? (
         <section className="card note-card">
           <ErrorNote error={index.error} onRetry={index.reload} />
         </section>
       ) : files && files.length === 0 ? (
         <section className="card note-card empty-note">
-          <h1>La memoria è vuota</h1>
-          <p>Crea la prima nota con il pulsante + della libreria, oppure lascia che sia un assistente a scriverla.</p>
+          <h1>{t("app.memory.empty.title")}</h1>
+          <p>{t("app.memory.empty.text")}</p>
         </section>
       ) : (
         <section className="card note-card">
@@ -138,30 +212,35 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
 }
 
 function Library({ index, current }: { index: Resource<MemoryIndex>; current: string | null }) {
+  const t = useT();
+  const lang = useLang();
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);
-  const groups = useMemo(() => groupFiles(index.data?.files ?? [], index.data?.proposals ?? 0), [index.data]);
+  const proposals = index.data?.proposals ?? 0;
+  const proposalsFile = index.data?.proposalsFile ?? "";
+  // Titles and group names are in the interface language: computed again when it changes.
+  const groups = useMemo(() => groupFiles(index.data?.files ?? [], proposals, proposalsFile), [index.data, proposals, proposalsFile, lang]);
   const lastChange = index.data?.files.reduce<string | null>((max, f) => (f.updated && (!max || f.updated > max) ? f.updated : max), null);
   const count = index.data?.files.length ?? 0;
   const currentEntry = index.data?.files.find((f) => f.path === current);
 
   return (
-    <aside className={`card library${open ? " open" : ""}`} aria-label="Libreria">
+    <aside className={`card library${open ? " open" : ""}`} aria-label={t("app.library.title")}>
       <div className="library-head">
-        <h2>Libreria</h2>
-        <IconButton label="Nuova nota" className="soft" onClick={() => setCreating(true)}>
+        <h2>{t("app.library.title")}</h2>
+        <IconButton label={t("app.library.newNote")} className="soft" onClick={() => setCreating(true)}>
           <Plus size={18} />
         </IconButton>
       </div>
       <button type="button" className="library-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
         <BookOpen size={16} aria-hidden />
-        <span>{currentEntry ? show(currentEntry, index.data?.proposals ?? 0).title : "Tutte le note"}</span>
-        <span className="muted">{count} note</span>
+        <span>{currentEntry ? show(currentEntry, proposals, proposalsFile).title : t("app.library.allNotes")}</span>
+        <span className="muted">{tn("app.library.notes", count)}</span>
       </button>
       <nav className="library-groups" onClick={() => setOpen(false)}>
         {index.loading && !index.data && <Loading />}
         {groups.map((group) => (
-          <div key={group.name} className="library-group">
+          <div key={group.id} className="library-group">
             <h3 className="eyebrow">{group.name}</h3>
             <ul>
               {group.items.map(({ file, shown }) => (
@@ -179,9 +258,7 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
                       <span className="library-title">{shown.title}</span>
                       <span className="library-sub">{shown.sub}</span>
                     </span>
-                    {file.path === PROPOSALS && (index.data?.proposals ?? 0) > 0 && (
-                      <span className="pill-accent">{index.data!.proposals} {index.data!.proposals === 1 ? "nuova" : "nuove"}</span>
-                    )}
+                    {file.path === proposalsFile && proposals > 0 && <span className="pill-accent">{tn("app.library.newProposals", proposals)}</span>}
                   </a>
                 </li>
               ))}
@@ -191,18 +268,19 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
       </nav>
       {index.data && (
         <p className="library-foot">
-          <span className="dot-ok" aria-hidden /> {count} {count === 1 ? "nota" : "note"}
-          {lastChange && <> · aggiornata {ago(lastChange)}</>}
+          <span className="dot-ok" aria-hidden /> {tn("app.library.notes", count)}
+          {lastChange && <> · {t("app.library.updated", { when: ago(lastChange) })}</>}
         </p>
       )}
-      <NewNoteDialog open={creating} onClose={() => setCreating(false)} files={index.data?.files ?? []} />
+      <NewNoteDialog open={creating} onClose={() => setCreating(false)} files={index.data?.files ?? []} proposalsFile={proposalsFile} />
     </aside>
   );
 }
 
 // ---- one note -------------------------------------------------------------------------------
 
-function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | undefined; proposals: number }) {
+function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: MemoryEntry | undefined; proposals: number; proposalsFile: string }) {
+  const t = useT();
   const file = useApi<MemoryFile>(`/api/file?path=${encodeURIComponent(path)}`);
   const history = useApi<{ commits: Change[] }>(`/api/history?path=${encodeURIComponent(path)}&limit=30`);
   const session = useApi<Session>("/api/session");
@@ -215,21 +293,22 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
     if (editOnOpen === path) editOnOpen = null;
   }, [path]);
 
-  const shown = entry ? show(entry, proposals) : null;
+  const shown = entry ? show(entry, proposals, proposalsFile) : null;
   const title = (file.data && titleFromMarkdown(file.data.content)) ?? shown?.title ?? path;
   useEffect(() => {
     document.title = `${title} · One AI Memory`;
   }, [title]);
 
   const commits = history.data?.commits ?? [];
+  const you = t("app.you");
   const authors = useMemo(() => {
     const seen = new Map<string, { name: string; client?: string }>();
     for (const c of commits) {
       const key = c.client === "web" ? "web" : c.label;
-      if (!seen.has(key)) seen.set(key, { name: c.client === "web" ? "Tu" : c.label, client: c.client });
+      if (!seen.has(key)) seen.set(key, { name: c.client === "web" ? you : c.label, client: c.client });
     }
     return [...seen.values()];
-  }, [commits]);
+  }, [commits, you]);
   const updated = entry?.updated ?? commits[0]?.date ?? null;
   const notFound = file.error instanceof ApiError && file.error.status === 404;
 
@@ -237,26 +316,24 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
     <>
       <article className="card note-card" aria-labelledby="note-title">
         <div className="note-toolbar">
-          <nav className="crumbs" aria-label="Percorso">
-            {shown && shown.group !== "Fissati" && <span>{shown.group}</span>}
-            {shown && shown.group !== "Fissati" && <span aria-hidden>›</span>}
+          <nav className="crumbs" aria-label={t("app.note.breadcrumb")}>
+            {shown && shown.group !== "pinned" && <span>{groupName(shown.group)}</span>}
+            {shown && shown.group !== "pinned" && <span aria-hidden>›</span>}
             <span className="crumb-current">{title}</span>
           </nav>
           <div className="note-actions">
             {authors.length > 0 && (
               <span className="authors">
                 <BadgeStack people={authors.slice(0, 4)} size={28} />
-                <span className="muted">
-                  {authors.length} {authors.length === 1 ? "autore" : "autori"}
-                </span>
+                <span className="muted">{tn("app.note.authors", authors.length)}</span>
               </span>
             )}
             <Button kind="ghost" onClick={() => setHistoryOpen(true)} disabled={!commits.length}>
-              Cronologia
+              {t("app.note.history")}
             </Button>
             {!editing && (
               <Button kind="secondary" onClick={() => setEditing(true)} disabled={!file.data}>
-                Modifica
+                {t("app.common.edit")}
               </Button>
             )}
           </div>
@@ -264,10 +341,10 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
 
         {notFound ? (
           <div className="empty-note">
-            <h1>Questa nota non esiste</h1>
-            <p>Forse è stata spostata o eliminata da un assistente.</p>
+            <h1>{t("app.note.notFound.title")}</h1>
+            <p>{t("app.note.notFound.text")}</p>
             <Button kind="secondary" onClick={() => navigate("/")}>
-              Torna alla memoria
+              {t("app.note.notFound.back")}
             </Button>
           </div>
         ) : file.error ? (
@@ -279,9 +356,9 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
         ) : (
           <div className="note-body">
             <p className="eyebrow eyebrow-accent">
-              {shown?.kind ?? "Nota"}
-              {file.data.protected && " · protetta"}
-              {updated && ` · aggiornata ${ago(updated)}`}
+              {[shown?.kind ?? t("app.memory.note"), file.data.protected && t("app.note.protected"), updated && t("app.note.updated", { when: ago(updated) })]
+                .filter(Boolean)
+                .join(" · ")}
             </p>
             <div className="prose" ref={article} id="note-title">
               <MarkdownView content={file.data.content} />
@@ -290,10 +367,10 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
         )}
       </article>
 
-      <aside className="note-aside" aria-label="Dettagli della nota">
+      <aside className="note-aside" aria-label={t("app.note.details")}>
         {outline.items.length > 0 && !editing && (
           <section className="card side-card">
-            <h2 className="eyebrow">In questa nota</h2>
+            <h2 className="eyebrow">{t("app.note.outline")}</h2>
             <ul className="outline">
               {outline.items.map((item) => (
                 <li key={item.id}>
@@ -307,32 +384,32 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
         )}
         {commits.length > 0 && (
           <section className="card side-card">
-            <h2 className="eyebrow">Chi ha scritto</h2>
+            <h2 className="eyebrow">{t("app.note.writers")}</h2>
             <ul className="writers">
               {commits.slice(0, 3).map((c) => (
                 <li key={c.sha}>
-                  <AssistantBadge name={c.client === "web" ? "Tu" : c.label} client={c.client} size={32} />
+                  <AssistantBadge name={c.client === "web" ? you : c.label} client={c.client} size={32} />
                   <span>
                     <span className="writer-subject">{c.subject}</span>
                     <span className="writer-meta">
-                      {c.client === "web" ? "Tu" : c.label} · {ago(c.date)}
+                      {c.client === "web" ? you : c.label} · {ago(c.date)}
                     </span>
                   </span>
                 </li>
               ))}
             </ul>
             <button type="button" className="link-button" onClick={() => setHistoryOpen(true)}>
-              Tutta la cronologia <ArrowRight size={15} aria-hidden />
+              {t("app.note.fullHistory")} <ArrowRight size={15} aria-hidden />
             </button>
           </section>
         )}
         {file.data && session.data && (
           <section className="card side-card side-card-accent">
-            <h2 className="eyebrow eyebrow-accent">Il file</h2>
+            <h2 className="eyebrow eyebrow-accent">{t("app.note.file")}</h2>
             <p className="mono file-path">{path}</p>
             <p className="muted small">
-              {formatBytes(new TextEncoder().encode(file.data.content).byteLength)}
-              {file.data.protected ? " · gli assistenti possono solo proporre modifiche" : " · gli assistenti possono aggiornarlo"}
+              {formatBytes(new TextEncoder().encode(file.data.content).byteLength)} ·{" "}
+              {file.data.protected ? t("app.note.fileProtected") : t("app.note.fileOpen")}
             </p>
             <a
               className="link-button"
@@ -340,7 +417,7 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
               target="_blank"
               rel="noopener noreferrer"
             >
-              Apri su GitHub <ExternalLink size={14} aria-hidden />
+              {t("app.note.openOnGitHub")} <ExternalLink size={14} aria-hidden />
             </a>
           </section>
         )}
@@ -352,7 +429,9 @@ function Note({ path, entry, proposals }: { path: string; entry: MemoryEntry | u
 }
 
 function formatBytes(bytes: number): string {
-  return bytes < 1024 ? `${bytes} byte` : `${(bytes / 1024).toFixed(1).replace(".", ",")} KB`;
+  if (bytes < 1024) return tn("app.note.bytes", bytes);
+  const kilobytes = new Intl.NumberFormat(getLang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(bytes / 1024);
+  return t("app.note.kilobytes", { size: kilobytes });
 }
 
 /** The note's sections (its ## headings), and which one is being read. */
@@ -389,6 +468,7 @@ function useOutline(article: RefObject<HTMLDivElement | null>, content: string |
 // ---- editing --------------------------------------------------------------------------------
 
 function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
+  const t = useT();
   const [content, setContent] = useState(file.content);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -408,7 +488,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
         request("PUT", "/api/file", { path: file.path, content, version: file.version, reason: reason.trim(), allowSensitive }),
       );
       if (saved) {
-        toast("Nota salvata", "success");
+        toast(t("app.editor.saved"), "success");
         refresh();
         onDone();
       }
@@ -423,7 +503,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
     setSaving(true);
     try {
       await request("DELETE", `/api/file?path=${encodeURIComponent(file.path)}&version=${file.version}`);
-      toast("Nota eliminata: resta recuperabile dalla cronologia di GitHub");
+      toast(t("app.editor.deleted"));
       refresh();
       navigate("/");
     } catch (e) {
@@ -435,7 +515,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
   };
 
   const cancel = () => {
-    if (changed && !window.confirm("Scartare le modifiche non salvate?")) return;
+    if (changed && !window.confirm(t("app.editor.discardConfirm"))) return;
     onDone();
   };
 
@@ -455,7 +535,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
     >
       {file.protected && (
         <p className="editor-note">
-          <Lock size={15} aria-hidden /> File protetto: solo tu puoi modificarlo, gli assistenti possono solo proporre modifiche.
+          <Lock size={15} aria-hidden /> {t("app.editor.protected")}
         </p>
       )}
       <textarea
@@ -463,7 +543,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
         value={content}
         onChange={(e) => setContent(e.target.value)}
         spellCheck
-        aria-label={`Contenuto di ${file.path}`}
+        aria-label={t("app.editor.contentLabel", { path: file.path })}
         autoFocus
       />
       <div className="editor-bar">
@@ -471,19 +551,19 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
           className="input"
           value={reason}
           onChange={(e) => setReason(e.target.value)}
-          placeholder="Cosa hai cambiato? (facoltativo, finisce nella cronologia)"
-          aria-label="Motivo della modifica"
+          placeholder={t("app.editor.reasonPlaceholder")}
+          aria-label={t("app.editor.reasonLabel")}
           maxLength={100}
         />
         <div className="editor-buttons">
-          <IconButton label="Elimina la nota" className="danger" onClick={() => setDeleting(true)}>
+          <IconButton label={t("app.editor.delete")} className="danger" onClick={() => setDeleting(true)}>
             <Trash2 size={17} />
           </IconButton>
           <Button kind="ghost" onClick={cancel}>
-            Annulla
+            {t("app.common.cancel")}
           </Button>
           <Button kind="primary" type="submit" busy={saving}>
-            Salva
+            {t("app.editor.save")}
           </Button>
         </div>
       </div>
@@ -496,22 +576,19 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
       <Dialog
         open={deleting}
         onClose={() => setDeleting(false)}
-        title="Eliminare questa nota?"
+        title={t("app.editor.deleteTitle")}
         footer={
           <>
             <Button kind="ghost" onClick={() => setDeleting(false)}>
-              Annulla
+              {t("app.common.cancel")}
             </Button>
             <Button kind="danger" busy={saving} onClick={remove}>
-              Elimina
+              {t("app.editor.deleteConfirm")}
             </Button>
           </>
         }
       >
-        <p>
-          <span className="mono">{file.path}</span> sparirà dalla memoria di tutti gli assistenti. Resta recuperabile dalla cronologia del
-          repository su GitHub.
-        </p>
+        <p>{withNodes(t("app.editor.deleteText"), { path: <span className="mono">{file.path}</span> })}</p>
       </Dialog>
     </form>
   );
@@ -527,14 +604,19 @@ function slugify(name: string): string {
     .slice(0, 80);
 }
 
-type Place = "progetti" | "diario" | "root";
+type Place = "project" | "journal" | "root";
 
-function NewNoteDialog({ open, onClose, files }: { open: boolean; onClose: () => void; files: MemoryEntry[] }) {
-  const [place, setPlace] = useState<Place>("progetti");
+function NewNoteDialog({ open, onClose, files, proposalsFile }: { open: boolean; onClose: () => void; files: MemoryEntry[]; proposalsFile: string }) {
+  const t = useT();
+  const session = useApi<Session>("/api/session");
+  const [place, setPlace] = useState<Place>("project");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const month = new Date().toISOString().slice(0, 7);
+  // New notes follow the memory's language (its folders and template), not the interface's.
+  const memoryLang: MemoryLang = session.data?.memoryLang ?? (proposalsFile === "proposals.md" ? "en" : "it");
+  const layout = LAYOUTS[memoryLang];
 
   useEffect(() => {
     if (open) {
@@ -543,7 +625,8 @@ function NewNoteDialog({ open, onClose, files }: { open: boolean; onClose: () =>
     }
   }, [open]);
 
-  const path = place === "diario" ? `diario/${month}.md` : name.trim() ? `${place === "progetti" ? "progetti/" : ""}${slugify(name)}.md` : "";
+  const path =
+    place === "journal" ? `${layout.journal}${month}.md` : name.trim() ? `${place === "project" ? layout.projects : ""}${slugify(name)}.md` : "";
   const exists = files.some((f) => f.path === path);
 
   const create = async () => {
@@ -551,12 +634,12 @@ function NewNoteDialog({ open, onClose, files }: { open: boolean; onClose: () =>
     setBusy(true);
     setError(null);
     try {
-      let content = place === "diario" ? `# Diario di ${monthOf(month)} ${month.slice(0, 4)}\n\n` : `# ${name.trim()}\n\n`;
-      if (place === "progetti" && files.some((f) => f.path === "progetti/_modello.md")) {
-        const template = await request<MemoryFile>("GET", `/api/file?path=${encodeURIComponent("progetti/_modello.md")}`);
+      let content = place === "journal" ? `${layout.journalHeading(`${monthOf(month, memoryLang)} ${month.slice(0, 4)}`)}\n\n` : `# ${name.trim()}\n\n`;
+      if (place === "project" && files.some((f) => f.path === layout.projectTemplate)) {
+        const template = await request<MemoryFile>("GET", `/api/file?path=${encodeURIComponent(layout.projectTemplate)}`);
         content = /^#\s+.*$/m.test(template.content) ? template.content.replace(/^#\s+.*$/m, `# ${name.trim()}`) : `# ${name.trim()}\n\n${template.content}`;
       }
-      await request("PUT", "/api/file", { path, content, reason: `Crea ${path}` });
+      await request("PUT", "/api/file", { path, content, reason: t("app.newNote.reason", { path }) });
       invalidate("/api/memory");
       editOnOpen = path;
       onClose();
@@ -572,14 +655,14 @@ function NewNoteDialog({ open, onClose, files }: { open: boolean; onClose: () =>
     <Dialog
       open={open}
       onClose={onClose}
-      title="Nuova nota"
+      title={t("app.newNote.title")}
       footer={
         <>
           <Button kind="ghost" onClick={onClose}>
-            Annulla
+            {t("app.common.cancel")}
           </Button>
           <Button kind="primary" busy={busy} disabled={!path || exists} onClick={create}>
-            Crea e modifica
+            {t("app.newNote.create")}
           </Button>
         </>
       }
@@ -592,25 +675,31 @@ function NewNoteDialog({ open, onClose, files }: { open: boolean; onClose: () =>
         }}
       >
         <Segmented<Place>
-          label="Tipo di nota"
+          label={t("app.newNote.kind")}
           value={place}
           onChange={setPlace}
           options={[
-            { value: "progetti", label: "Progetto" },
-            { value: "diario", label: "Diario del mese" },
-            { value: "root", label: "Altra nota" },
+            { value: "project", label: t("app.newNote.project") },
+            { value: "journal", label: t("app.newNote.journal") },
+            { value: "root", label: t("app.newNote.other") },
           ]}
         />
-        {place !== "diario" && (
+        {place !== "journal" && (
           <label className="field">
-            <span>Nome</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={place === "progetti" ? "String Tuner" : "Idee"} autoFocus />
+            <span>{t("app.newNote.name")}</span>
+            <input
+              className="input"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={place === "project" ? t("app.newNote.projectPlaceholder") : t("app.newNote.otherPlaceholder")}
+              autoFocus
+            />
           </label>
         )}
         {path && (
           <p className="muted small">
-            Verrà creata come <span className="mono">{path}</span>
-            {exists && " · esiste già: aprila dalla libreria"}
+            {withNodes(t("app.newNote.willBe"), { path: <span className="mono">{path}</span> })}
+            {exists && ` · ${t("app.newNote.exists")}`}
           </p>
         )}
         {error && (
@@ -624,17 +713,18 @@ function NewNoteDialog({ open, onClose, files }: { open: boolean; onClose: () =>
 }
 
 function HistoryDialog({ open, onClose, commits, title }: { open: boolean; onClose: () => void; commits: Change[]; title: string }) {
+  const t = useT();
   return (
-    <Dialog open={open} onClose={onClose} title={`Cronologia di ${title}`} wide>
+    <Dialog open={open} onClose={onClose} title={t("app.history.title", { title })} wide>
       <ul className="timeline">
         {commits.map((c) => (
           <li key={c.sha}>
-            <AssistantBadge name={c.client === "web" ? "Tu" : c.label} client={c.client} size={30} />
+            <AssistantBadge name={c.client === "web" ? t("app.you") : c.label} client={c.client} size={30} />
             <span>
               <span className="writer-subject">{c.subject}</span>
               <span className="writer-meta">
-                {c.client === "web" ? "Tu, dall'app" : c.client ? `${c.label} · ${c.client}` : c.label} · {dayAndTime(c.date)}
-                {c.sensitive && <span className="tag tag-warning">dati sensibili</span>}
+                {c.client === "web" ? t("app.youFromApp") : c.client ? `${c.label} · ${c.client}` : c.label} · {dayAndTime(c.date)}
+                {c.sensitive && <span className="tag tag-warning">{t("app.history.sensitive")}</span>}
               </span>
             </span>
           </li>

@@ -6,6 +6,7 @@ export type Route =
   | { page: "memory"; path: string | null }
   | { page: "proposals" }
   | { page: "connections" }
+  | { page: "connect" }
   | { page: "settings" };
 
 const listeners = new Set<() => void>();
@@ -21,6 +22,7 @@ export function parseRoute(pathname: string): Route {
   const decoded = decodeURIComponent(pathname);
   if (decoded === "/proposte") return { page: "proposals" };
   if (decoded === "/connessioni") return { page: "connections" };
+  if (decoded === "/connessioni/collega") return { page: "connect" };
   if (decoded === "/impostazioni") return { page: "settings" };
   if (decoded.startsWith("/memoria/")) return { page: "memory", path: decoded.slice("/memoria/".length) || null };
   return { page: "memory", path: null };
@@ -32,6 +34,8 @@ export function hrefOf(route: Route): string {
       return "/proposte";
     case "connections":
       return "/connessioni";
+    case "connect":
+      return "/connessioni/collega";
     case "settings":
       return "/impostazioni";
     case "memory":

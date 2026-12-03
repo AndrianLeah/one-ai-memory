@@ -1,0 +1,859 @@
+/*
+ * The installation wizard (pages/setup.tsx), after design/mockup/*-06-installazione-*.png.
+ * Flat surfaces, colors from tokens.css only; shared pieces (.card, .btn, .eyebrow,
+ * .segmented, .input, .tag, .error-note) come from app.css.
+ */
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+/* ---- top bar --------------------------------------------------------------------------- */
+
+.setup-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 44px 20px;
+}
+
+.setup-top-end {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.setup-duration {
+  color: var(--text-tertiary);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.setup-lang .segmented-small button {
+  font-size: 13px;
+}
+
+/* ---- the row: rail and card ------------------------------------------------------------- */
+
+.setup-main {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 720px);
+  justify-content: center;
+  align-items: start;
+  gap: 30px;
+  padding: 22px 44px 64px;
+}
+
+.setup-rail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-top: 10px;
+}
+
+.setup-rail-title {
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+
+.setup-rail-lede {
+  margin-top: 10px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.setup-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 24px;
+  list-style: none;
+}
+
+.setup-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+}
+
+.setup-step.is-current {
+  border-color: var(--line-hairline);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+.setup-step-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.setup-step-name {
+  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.setup-step.is-todo .setup-step-name {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.setup-step-sub {
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.setup-step.is-todo .setup-step-sub {
+  color: var(--text-tertiary);
+}
+
+.setup-rail-note {
+  margin-top: 24px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Step numbers, in the rail and in step 2's two tasks. */
+.setup-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.is-done > .setup-mark {
+  background: var(--success);
+  color: var(--on-accent);
+}
+
+.is-current > .setup-mark {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.is-todo > .setup-mark {
+  border: 1.5px solid var(--line-strong);
+  color: var(--text-secondary);
+}
+
+/* ---- the card ---------------------------------------------------------------------------- */
+
+.setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  padding: 36px 40px 32px;
+  border-radius: 24px;
+  background: var(--surface-paper);
+}
+
+.setup-head {
+  display: flex;
+  flex-direction: column;
+}
+
+.setup-head .eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+}
+
+.setup-title {
+  margin-top: 8px;
+  font-family: var(--font-serif);
+  font-size: 36px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.setup-lede {
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.setup-callout h3,
+.setup-info h3,
+.setup-alert h3,
+.setup-task h3,
+.setup-choice h3 {
+  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.setup-info h3,
+.setup-alert h3 {
+  font-size: 15px;
+}
+
+.setup-cta {
+  height: 44px;
+  padding: 0 22px;
+  font-size: 15px;
+}
+
+/* The one thing to do now: a soft accent box with its button. */
+.setup-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 24px;
+  padding: 20px 22px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+}
+
+.setup-callout-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.setup-callout p {
+  margin-top: 4px;
+  color: var(--accent-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.setup-callout .setup-callout-hint {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.setup-callout form {
+  flex: none;
+}
+
+.setup-callout .btn-ink {
+  color: var(--surface-paper);
+}
+
+/* What happens and why: a quiet sunken box. */
+.setup-info {
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: var(--surface-sunken);
+}
+
+.setup-info p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Something to fix before going on. */
+.setup-alert {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.setup-alert-warning {
+  background: var(--warning-soft);
+}
+
+.setup-alert-warning h3 {
+  color: var(--warning);
+}
+
+.setup-alert-danger {
+  background: var(--danger-soft);
+}
+
+.setup-alert-danger h3 {
+  color: var(--danger);
+}
+
+.setup-alert .btn {
+  margin-top: 4px;
+}
+
+.setup-alert code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.setup-howto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 20px;
+}
+
+.setup-repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.setup-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.setup-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 14px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.setup-notice p {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-notice .icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.setup-notice .icon-btn:hover {
+  background: var(--surface-hover);
+}
+
+/* ---- the bottom row: notes on the left, buttons on the right ---------------------------------- */
+
+.setup-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+  margin-top: 6px;
+}
+
+.setup-foot-end {
+  justify-content: flex-end;
+}
+
+.setup-notes {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.setup-footnote {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.setup-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.setup-footnote.is-muted {
+  color: var(--text-tertiary);
+  font-size: 13.5px;
+}
+
+.setup-footnote.is-muted .setup-dot {
+  background: var(--line-strong);
+}
+
+.setup-hint {
+  flex: 1 1 260px;
+  color: var(--text-tertiary);
+  font-size: 13.5px;
+}
+
+.setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* ---- step 2: the two tasks, and the choice among several repositories ------------------------- */
+
+.setup-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+}
+
+.setup-task {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 16px 20px 16px 18px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 16px;
+  background: var(--surface-raised);
+}
+
+.setup-task.is-current {
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+
+.setup-task-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.setup-task p {
+  margin-top: 2px;
+  color: var(--text-tertiary);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.setup-task.is-current p {
+  color: var(--accent-text);
+}
+
+.setup-task-action {
+  flex: none;
+  margin-left: auto;
+}
+
+.setup-task-action .btn {
+  height: 44px;
+}
+
+.setup-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 16px;
+  background: var(--surface-raised);
+}
+
+.setup-choice > p {
+  margin-top: -6px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.setup-choice .setup-choice-note {
+  margin-top: 0;
+  color: var(--text-tertiary);
+  font-size: 14px;
+}
+
+.setup-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.setup-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 12px;
+  background: var(--surface-paper);
+  font-size: 14.5px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.setup-option.is-on {
+  border-color: var(--accent);
+}
+
+.setup-radio {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+
+.setup-radio:checked {
+  border: 6px solid var(--accent);
+}
+
+/* ---- step 3: introduce yourself ------------------------------------------------------------- */
+
+.setup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.setup-form > .setup-foot {
+  margin-top: 12px;
+}
+
+.setup-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 14px;
+}
+
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setup-field-wide {
+  grid-column: 1 / -1;
+}
+
+.setup-label {
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.setup-input {
+  height: 46px;
+  padding: 0 15px;
+  font-size: 15px;
+}
+
+.setup-select {
+  position: relative;
+  display: block;
+}
+
+.setup-select select {
+  appearance: none;
+  padding-right: 42px;
+  cursor: pointer;
+}
+
+.setup-select svg {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  color: var(--text-tertiary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.setup-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setup-rules legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.setup-rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+}
+
+.setup-rule {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 6px 14px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 12px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.setup-rule.is-on {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.setup-rule-own {
+  padding-right: 7px;
+  cursor: default;
+}
+
+.setup-rule-own:focus-within {
+  border-color: var(--accent);
+}
+
+.setup-check {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-raised);
+  cursor: pointer;
+}
+
+.setup-check:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.setup-check:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1.5px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--on-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.setup-rule-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.setup-rule-input:focus,
+.setup-rule-input:focus-visible {
+  outline: none;
+}
+
+.setup-rule-input::placeholder {
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+.setup-rule-own .icon-btn {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+}
+
+.setup-rule-own .icon-btn:hover {
+  background: var(--surface-hover);
+}
+
+.setup-rule-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.setup-rule-add:hover {
+  border-color: var(--text-tertiary);
+  color: var(--text-primary);
+}
+
+/* ---- step 4 ------------------------------------------------------------------------------------ */
+
+.setup-picker {
+  min-width: 0;
+}
+
+/* ---- smaller screens: the rail goes above the card ---------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .setup-main {
+    grid-template-columns: minmax(0, 720px);
+    gap: 24px;
+  }
+
+  .setup-rail {
+    padding-top: 0;
+  }
+
+  .setup-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 18px;
+  }
+
+  .setup-rail-note {
+    margin-top: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .setup-top {
+    padding: 14px 16px;
+  }
+
+  .setup-duration {
+    display: none;
+  }
+
+  .setup-main {
+    padding: 4px 16px 40px;
+  }
+
+  .setup-rail-title {
+    font-size: 26px;
+  }
+
+  .setup-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .setup-step {
+    min-height: 0;
+    padding: 8px 12px;
+  }
+
+  .setup-step:not(.is-current) .setup-step-sub,
+  .setup-rail-note {
+    display: none;
+  }
+
+  .setup-card {
+    gap: 20px;
+    padding: 26px 20px;
+    border-radius: 20px;
+  }
+
+  .setup-title {
+    font-size: 30px;
+  }
+
+  .setup-lede {
+    font-size: 15px;
+  }
+
+  .setup-callout,
+  .setup-info,
+  .setup-alert,
+  .setup-choice {
+    padding: 18px;
+  }
+
+  .setup-callout form,
+  .setup-callout .setup-cta {
+    width: 100%;
+  }
+
+  .setup-task {
+    padding: 16px;
+  }
+
+  .setup-task-text {
+    flex-basis: 0;
+  }
+
+  .setup-task-action {
+    display: flex;
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+
+  .setup-task.is-done .setup-task-action {
+    flex-basis: auto;
+  }
+
+  .setup-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setup-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 400px) {
+  .setup-brand span {
+    display: none;
+  }
+}

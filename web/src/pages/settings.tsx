@@ -1,18 +1,26 @@
-/** Impostazioni: what assistants may change, the sensitive-data check, the theme, where the memory lives. */
+/** Impostazioni: what assistants may change, the sensitive-data check, the look and language, where the memory lives. */
 
 import { ArrowRight, ExternalLink, Lock, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { invalidate, request, type Settings, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
-import { Button, Dialog, ErrorNote, Loading, Segmented, Tag, Toggle, toast } from "../components/ui.tsx";
+import { Button, Dialog, ErrorNote, Loading, Segmented, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
+import { LANGUAGES, type Lang, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
 import { setTheme, type ThemeChoice, useTheme } from "../theme.ts";
 import { ago, daysUntil, dayAndTime, longDate } from "../time.ts";
 
-const CATEGORIES = ["Password e chiavi API", "Token e chiavi private", "Carte di pagamento", "IBAN", "Codici fiscali"];
+/** What the sensitive-data check looks for (src/guard.ts), grouped for people. */
+const CATEGORIES: MessageKey[] = [
+  "app.settings.category.passwords",
+  "app.settings.category.tokens",
+  "app.settings.category.cards",
+  "app.settings.category.iban",
+  "app.settings.category.taxCodes",
+];
 
 export function SettingsPage() {
+  const t = useT();
   const settings = useApi<Settings>("/api/settings");
-  const { choice } = useTheme();
   const data = settings.data;
 
   const save = async (next: Pick<Settings, "protectedPaths" | "blockSensitive">, done: string) => {
@@ -30,8 +38,8 @@ export function SettingsPage() {
     <div className="page-wide">
       <header className="page-head">
         <div>
-          <h1>Impostazioni</h1>
-          <p className="page-lede">Come la memoria si protegge, dove vive e come si presenta.</p>
+          <h1>{t("app.title.settings")}</h1>
+          <p className="page-lede">{t("app.settings.lede")}</p>
         </div>
       </header>
       {settings.error && <ErrorNote error={settings.error} onRetry={settings.reload} />}
@@ -43,20 +51,7 @@ export function SettingsPage() {
             <SensitiveCard settings={data} save={save} />
           </div>
           <div className="stack">
-            <section className="card settings-card">
-              <h2 className="card-title">Aspetto</h2>
-              <Segmented<ThemeChoice>
-                label="Tema"
-                value={choice}
-                onChange={setTheme}
-                options={[
-                  { value: "light", label: "Chiaro" },
-                  { value: "dark", label: "Scuro" },
-                  { value: "system", label: "Come il sistema" },
-                ]}
-              />
-              <p className="muted small">Vale solo per questo browser.</p>
-            </section>
+            <AppearanceCard />
             <WhereCard settings={data} />
           </div>
         </div>
@@ -68,21 +63,22 @@ export function SettingsPage() {
 type Save = (next: Pick<Settings, "protectedPaths" | "blockSensitive">, done: string) => Promise<void>;
 
 function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) {
+  const t = useT();
   const [adding, setAdding] = useState(false);
   const [value, setValue] = useState("");
 
   const add = async () => {
     const path = value.trim();
     if (!path) return setAdding(false);
-    await save({ protectedPaths: [...settings.protectedPaths, path], blockSensitive: settings.blockSensitive }, `${path} ora è protetto`);
+    await save({ protectedPaths: [...settings.protectedPaths, path], blockSensitive: settings.blockSensitive }, t("app.settings.protected.added", { path }));
     setValue("");
     setAdding(false);
   };
 
   return (
     <section className="card settings-card">
-      <h2 className="card-title">Regole protette</h2>
-      <p className="muted">Solo tu puoi modificare questi file e cartelle. Le AI propongono le modifiche, e tu le approvi.</p>
+      <h2 className="card-title">{t("app.settings.protected.title")}</h2>
+      <p className="muted">{t("app.settings.protected.text")}</p>
       <div className="chips">
         {settings.protectedPaths.map((path) => (
           <span key={path} className="chip mono">
@@ -91,16 +87,14 @@ function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) 
             <button
               type="button"
               className="chip-remove"
-              aria-label={`Togli la protezione a ${path}`}
+              aria-label={t("app.settings.protected.remove", { path })}
               onClick={() => {
                 const warning =
-                  path === "context.md"
-                    ? "Togliere la protezione a context.md? Ogni assistente con permesso di modifica potrà cambiare o cancellare le tue regole globali."
-                    : `Togliere la protezione a ${path}? Gli assistenti con permesso di modifica potranno cambiarlo.`;
+                  path === "context.md" ? t("app.settings.protected.removeContext") : t("app.settings.protected.removeOther", { path });
                 if (!window.confirm(warning)) return;
                 void save(
                   { protectedPaths: settings.protectedPaths.filter((p) => p !== path), blockSensitive: settings.blockSensitive },
-                  `${path} non è più protetto`,
+                  t("app.settings.protected.removed", { path }),
                 );
               }}
             >
@@ -120,93 +114,170 @@ function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) 
               className="input mono"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="regole/ oppure file.md"
-              aria-label="Percorso da proteggere"
+              placeholder={t("app.settings.protected.placeholder")}
+              aria-label={t("app.settings.protected.pathLabel")}
               autoFocus
               onKeyDown={(e) => e.key === "Escape" && setAdding(false)}
             />
             <Button kind="primary" type="submit">
-              Aggiungi
+              {t("app.settings.protected.add")}
             </Button>
           </form>
         ) : (
           <button type="button" className="chip chip-add" onClick={() => setAdding(true)}>
-            <Plus size={14} aria-hidden /> Aggiungi percorso
+            <Plus size={14} aria-hidden /> {t("app.settings.protected.addPath")}
           </button>
         )}
       </div>
-      <p className="muted small">Una cartella finisce con «/» e protegge tutto ciò che contiene.</p>
+      <p className="muted small">{t("app.settings.protected.folderHint")}</p>
     </section>
   );
 }
 
 function SensitiveCard({ settings, save }: { settings: Settings; save: Save }) {
+  const t = useT();
   const [showExceptions, setShowExceptions] = useState(false);
   const count = settings.sensitiveExceptions.length;
   return (
     <section className="card settings-card">
       <div className="card-title-row">
-        <h2 className="card-title">Blocca i dati sensibili</h2>
+        <h2 className="card-title">{t("app.settings.sensitive.title")}</h2>
         <Toggle
-          label="Blocca i dati sensibili"
+          label={t("app.settings.sensitive.title")}
           checked={settings.blockSensitive}
           onChange={(blockSensitive) =>
             save(
               { protectedPaths: settings.protectedPaths, blockSensitive },
-              blockSensitive ? "Controllo dei dati sensibili attivo" : "Controllo dei dati sensibili disattivato",
+              blockSensitive ? t("app.settings.sensitive.on") : t("app.settings.sensitive.off"),
             )
           }
         />
       </div>
-      <p className="muted">
-        Se il repository venisse violato, non deve uscire nulla di sensibile. Se insisti, un'AI può salvarli comunque: ogni eccezione resta
-        nella cronologia.
-      </p>
-      {!settings.blockSensitive && (
-        <p className="warning-note">Il controllo è spento: gli assistenti possono salvare questi dati senza avvisarti.</p>
-      )}
+      <p className="muted">{t("app.settings.sensitive.text")}</p>
+      {!settings.blockSensitive && <p className="warning-note">{t("app.settings.sensitive.offWarning")}</p>}
       <p className="tags">
-        {CATEGORIES.map((c) => (
-          <Tag key={c}>{c}</Tag>
+        {CATEGORIES.map((key) => (
+          <Tag key={key}>{t(key)}</Tag>
         ))}
       </p>
       {count > 0 ? (
         <button type="button" className="link-button" onClick={() => setShowExceptions(true)}>
-          {count} {count === 1 ? "eccezione registrata" : "eccezioni registrate"} · Vedi nella cronologia <ArrowRight size={15} aria-hidden />
+          {tn("app.settings.sensitive.exceptions", count)} · {t("app.settings.sensitive.seeHistory")} <ArrowRight size={15} aria-hidden />
         </button>
       ) : (
-        <p className="muted small">Nessuna eccezione nelle ultime 100 modifiche.</p>
+        <p className="muted small">{t("app.settings.sensitive.noExceptions")}</p>
       )}
-      <Dialog open={showExceptions} onClose={() => setShowExceptions(false)} title="Eccezioni registrate" wide>
+      <Dialog open={showExceptions} onClose={() => setShowExceptions(false)} title={t("app.settings.sensitive.exceptionsTitle")} wide>
         <ul className="timeline">
           {settings.sensitiveExceptions.map((c) => (
             <li key={c.sha}>
-              <AssistantBadge name={c.client === "web" ? "Tu" : c.label} client={c.client} size={30} />
+              <AssistantBadge name={c.client === "web" ? t("app.you") : c.label} client={c.client} size={30} />
               <span>
                 <span className="writer-subject">{c.subject}</span>
                 <span className="writer-meta">
-                  {c.client === "web" ? "Tu, dall'app" : c.label} · {dayAndTime(c.date)} · commit <span className="mono">{c.sha.slice(0, 7)}</span>
+                  {c.client === "web" ? t("app.youFromApp") : c.label} · {dayAndTime(c.date)} ·{" "}
+                  {withNodes(t("app.settings.sensitive.commit"), { sha: <span className="mono">{c.sha.slice(0, 7)}</span> })}
                 </span>
               </span>
             </li>
           ))}
         </ul>
-        <p className="muted small">Per togliere un dato da GitHub non basta cancellarlo dalla nota: resta nella cronologia del repository.</p>
+        <p className="muted small">{t("app.settings.sensitive.historyNote")}</p>
+      </Dialog>
+    </section>
+  );
+}
+
+function AppearanceCard() {
+  const t = useT();
+  const lang = useLang();
+  const { choice } = useTheme();
+  const [adding, setAdding] = useState(false);
+  const code = (text: string) => <code>{text}</code>;
+  return (
+    <section className="card settings-card">
+      <h2 className="card-title">{t("app.settings.appearance.title")}</h2>
+      <div className="setting-group">
+        <p className="setting-label" id="setting-theme">
+          {t("app.settings.appearance.theme")}
+        </p>
+        <Segmented<ThemeChoice>
+          label={t("app.settings.appearance.theme")}
+          labelledBy="setting-theme"
+          value={choice}
+          onChange={setTheme}
+          options={[
+            { value: "light", label: t("app.settings.appearance.light") },
+            { value: "dark", label: t("app.settings.appearance.dark") },
+            { value: "system", label: t("app.settings.appearance.system") },
+          ]}
+        />
+      </div>
+      <div className="setting-group">
+        <p className="setting-label" id="setting-language">
+          {t("app.settings.appearance.language")}
+        </p>
+        <Segmented<Lang>
+          label={t("app.settings.appearance.language")}
+          labelledBy="setting-language"
+          value={lang}
+          onChange={setLang}
+          options={LANGUAGES.map((language) => ({ value: language.code, label: <span lang={language.code}>{language.name}</span> }))}
+        />
+      </div>
+      <button type="button" className="link-button" onClick={() => setAdding(true)}>
+        {t("app.settings.appearance.anotherLanguage")} <ArrowRight size={15} aria-hidden />
+      </button>
+      <Dialog
+        open={adding}
+        onClose={() => setAdding(false)}
+        title={t("app.settings.language.title")}
+        footer={
+          <Button kind="primary" onClick={() => setAdding(false)}>
+            {t("app.common.done")}
+          </Button>
+        }
+      >
+        <p>{t("app.settings.language.intro")}</p>
+        <ol className="steps">
+          <li>
+            {withNodes(t("app.settings.language.copy"), {
+              files: code("*.en.ts"),
+              folder: code("web/src/i18n/messages"),
+              target: code("*.<code>.ts"),
+              example: code("app.de.ts"),
+            })}
+          </li>
+          <li>{t("app.settings.language.translate")}</li>
+          <li>
+            {withNodes(t("app.settings.language.register"), {
+              file: code("web/src/i18n/index.ts"),
+              languages: code("LANGUAGES"),
+              type: code("Lang"),
+              dictionaries: code("DICTIONARIES"),
+            })}
+          </li>
+          <li>{withNodes(t("app.settings.language.pullRequest"), { guide: code("CONTRIBUTING.md") })}</li>
+        </ol>
+        <p className="muted small">{t("app.settings.language.fallback")}</p>
       </Dialog>
     </section>
   );
 }
 
 function WhereCard({ settings }: { settings: Settings }) {
+  const t = useT();
   const [renewing, setRenewing] = useState(false);
   const days = settings.tokenExpiresAt ? daysUntil(settings.tokenExpiresAt) : null;
   const tone = days === null ? "neutral" : days <= 0 ? "danger" : days <= 14 ? "warning" : "success";
+  const access = settings.access;
+  const last = settings.lastChange;
   return (
     <section className="card settings-card">
-      <h2 className="card-title">Dove vive la memoria</h2>
+      <h2 className="card-title">{t("app.settings.where.title")}</h2>
       <dl className="facts">
         <div>
-          <dt>Repository</dt>
+          <dt>{t("app.settings.where.repository")}</dt>
           <dd>
             <a className="mono" href={`https://github.com/${settings.repo}`} target="_blank" rel="noopener noreferrer">
               {settings.repo} · {settings.branch} <ExternalLink size={13} aria-hidden />
@@ -214,39 +285,61 @@ function WhereCard({ settings }: { settings: Settings }) {
           </dd>
         </div>
         <div>
-          <dt>Ultima modifica</dt>
-          <dd>{settings.lastChange ? `${ago(settings.lastChange.date)} · ${settings.lastChange.client === "web" ? "tu" : settings.lastChange.label}` : "nessuna"}</dd>
+          <dt>{t("app.settings.where.lastChange")}</dt>
+          <dd>{last ? `${ago(last.date)} · ${last.client === "web" ? t("app.settings.where.byYou") : last.label}` : t("app.settings.where.none")}</dd>
         </div>
-        <div>
-          <dt>Token di accesso</dt>
-          <dd>
-            {settings.tokenExpiresAt ? (
-              <>
-                {days !== null && days <= 0 ? "scaduto il" : "scade il"} {longDate(settings.tokenExpiresAt)}{" "}
-                <Tag tone={tone}>{days !== null && days > 0 ? `tra ${days} ${days === 1 ? "giorno" : "giorni"}` : "da rinnovare"}</Tag>
-              </>
-            ) : (
-              <span className="muted">GitHub non indica una scadenza</span>
-            )}
-          </dd>
-        </div>
+        {access.kind === "app" ? (
+          <div>
+            <dt>{t("app.settings.where.githubAccess")}</dt>
+            <dd>
+              <a href={access.htmlUrl} target="_blank" rel="noopener noreferrer">
+                {t("app.settings.where.app", { name: access.name })} <ExternalLink size={13} aria-hidden />
+              </a>
+              <Tag tone="success">{t("app.settings.where.renewsItself")}</Tag>
+            </dd>
+          </div>
+        ) : (
+          <div>
+            <dt>{t("app.settings.where.token")}</dt>
+            <dd>
+              {settings.tokenExpiresAt ? (
+                <>
+                  {days !== null && days <= 0
+                    ? t("app.settings.where.expired", { date: longDate(settings.tokenExpiresAt) })
+                    : t("app.settings.where.expires", { date: longDate(settings.tokenExpiresAt) })}{" "}
+                  <Tag tone={tone}>{days !== null && days > 0 ? tn("app.settings.where.inDays", days) : t("app.settings.where.renew")}</Tag>
+                </>
+              ) : (
+                <span className="muted">{t("app.settings.where.noExpiry")}</span>
+              )}
+            </dd>
+          </div>
+        )}
       </dl>
-      <Button kind="secondary" onClick={() => setRenewing(true)}>
-        Come rinnovarlo
-      </Button>
-      <Dialog open={renewing} onClose={() => setRenewing(false)} title="Rinnovare il token" footer={<Button kind="primary" onClick={() => setRenewing(false)}>Fatto</Button>}>
-        <ol className="steps">
-          <li>
-            Su GitHub apri Settings → Developer settings → Fine-grained personal access tokens e rigenera il token della memoria (stesso
-            repository, permesso Contents in lettura e scrittura).
-          </li>
-          <li>
-            Nella cartella del progetto esegui <code>npx wrangler secret put GITHUB_TOKEN</code> e incolla il nuovo token.
-          </li>
-          <li>Ricarica questa pagina: la nuova scadenza compare qui.</li>
-        </ol>
-        <p className="muted small">Finché il token è valido le connessioni continuano a funzionare: non serve ricollegare gli assistenti.</p>
-      </Dialog>
+      {access.kind === "token" && (
+        <>
+          <Button kind="secondary" onClick={() => setRenewing(true)}>
+            {t("app.settings.where.howToRenew")}
+          </Button>
+          <Dialog
+            open={renewing}
+            onClose={() => setRenewing(false)}
+            title={t("app.settings.renew.title")}
+            footer={
+              <Button kind="primary" onClick={() => setRenewing(false)}>
+                {t("app.common.done")}
+              </Button>
+            }
+          >
+            <ol className="steps">
+              <li>{t("app.settings.renew.step1")}</li>
+              <li>{withNodes(t("app.settings.renew.step2"), { command: <code>npx wrangler secret put GITHUB_TOKEN</code> })}</li>
+              <li>{t("app.settings.renew.step3")}</li>
+            </ol>
+            <p className="muted small">{t("app.settings.renew.note")}</p>
+          </Dialog>
+        </>
+      )}
     </section>
   );
 }

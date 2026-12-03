@@ -668,26 +668,37 @@ pre,
   box-shadow: var(--shadow-raised);
 }
 
+.segmented-small {
+  padding: 3px;
+}
+
+.segmented-small button {
+  height: 26px;
+  padding: 0 13px;
+  font-size: 14px;
+}
+
+/* The ink comes with the color (assistants.tsx): dark on the assistants' colors, readable in both themes. */
 .badge {
   display: inline-grid;
   place-items: center;
   flex: none;
   border-radius: 999px;
   background: var(--badge-color);
-  color: var(--white);
+  color: var(--badge-ink, var(--brand-ink));
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1;
 }
 
-:root[data-theme="dark"] .badge {
-  color: var(--brand-ink);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .badge {
-    color: var(--brand-ink);
-  }
+/* "+6": more apps than the badges shown. */
+.badge-more {
+  width: 30px;
+  height: 30px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 12px;
+  letter-spacing: 0;
 }
 
 .badge-stack {
@@ -1891,23 +1902,28 @@ pre,
   box-shadow: none;
 }
 
-.copy-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 8px 16px;
-  border-radius: 14px;
-  background: var(--surface-sunken);
+.connect-card-text {
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  line-height: 1.6;
 }
 
-.copy-field code {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.connect-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: auto;
+}
+
+/* The card is see-through: the ring between badges is the page color. */
+.connect-card .badge-stack .badge {
+  box-shadow: 0 0 0 2px var(--bg-canvas);
+}
+
+.connect-card .badge-stack .badge + .badge {
+  margin-left: -5px;
 }
 
 .recent-card {
@@ -1939,34 +1955,6 @@ pre,
 .recent-text strong {
   color: var(--text-primary);
   font-weight: 600;
-}
-
-.howto {
-  display: grid;
-  gap: 4px 0;
-  margin-top: 6px;
-}
-
-.howto dt {
-  margin-top: 12px;
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.howto code {
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: var(--surface-sunken);
-  font-size: 13px;
-}
-
-.howto code.block {
-  display: block;
-  margin: 6px 0;
-  padding: 10px 12px;
-  border-radius: 10px;
-  overflow-x: auto;
-  white-space: pre;
 }
 
 .steps {
@@ -2002,6 +1990,19 @@ pre,
 
 .settings-card > .card-title-row {
   align-self: stretch;
+}
+
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.setting-label {
+  color: var(--text-secondary);
+  font-size: 14.5px;
+  font-weight: 500;
 }
 
 .chips {
@@ -2101,13 +2102,20 @@ pre,
 /* ---- sign-in ----------------------------------------------------------------------------------- */
 
 .login {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 28px;
   min-height: 100vh;
-  padding: 24px 16px;
+  padding: 72px 16px 24px;
+}
+
+.login-lang {
+  position: absolute;
+  top: 28px;
+  right: 46px;
 }
 
 .login-card {
@@ -2347,6 +2355,11 @@ pre,
   .settings-card,
   .recent-card {
     padding: 22px 20px;
+  }
+
+  .login-lang {
+    top: 16px;
+    right: 16px;
   }
 
   .stat-row {

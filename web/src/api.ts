@@ -1,6 +1,7 @@
 /** The Worker's JSON API (src/web.ts), plus a small cache that pages subscribe to. */
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { getLang, t } from "./i18n/index.ts";
 
 export interface Session {
   login: string;
@@ -8,7 +9,56 @@ export interface Session {
   repo: string;
   branch: string;
   mcpUrl: string;
+  /** Language the memory itself is written in (file names, starter notes). */
+  memoryLang: "it" | "en";
+  mode: "wizard" | "manual";
 }
+
+/** GET /api/setup: where the setup wizard stands. Public: no session needed. */
+export type SetupStep = "github" | "signin" | "repo" | "profile" | "connect" | "done";
+
+/**
+ * Something the owner has to fix before going on:
+ * - step "github": app_gone (the app created earlier was deleted, or its key revoked);
+ * - step "repo": wrong_install (installed on another account), no_repo (no repository
+ *   given), repo_public (only public ones), all_repos (installed on "All repositories").
+ * An app created under the wrong account is not in the status: the server redirects to
+ * /?setup=wrong_account&app=…&account=…&type=… instead (pages/setup.tsx).
+ */
+export type SetupError = "app_gone" | "wrong_install" | "no_repo" | "repo_public" | "all_repos";
+
+export type SetupStatus =
+  | { mode: "manual"; step: "done" }
+  | {
+      mode: "wizard";
+      step: SetupStep;
+      signedIn: boolean;
+      /**
+       * GitHub login allowed to set up (OWNER_GITHUB_LOGIN): null when missing, and for
+       * signed-out visitors once the setup is complete.
+       */
+      ownerLogin: string | null;
+      ownerMissing: boolean;
+      /** Language chosen at step 1 for the starter notes. */
+      lang: "it" | "en" | null;
+      mcpUrl: string;
+      /** github.com/new, prefilled with a private repository. */
+      newRepoUrl: string;
+      /** Where the owner installs the GitHub App on the memory repository (signed in only). */
+      installUrl: string | null;
+      /**
+       * The GitHub page where the owner changes the app's installation, which repositories
+       * it sees (github.com/settings/installations/<id>): signed in only, null when unknown.
+       */
+      installationUrl: string | null;
+      app: { name: string; htmlUrl: string } | null;
+      repo: string | null;
+      /** Several private repositories: the owner picks one (POST /api/setup/repo). */
+      repoCandidates: string[];
+      /** Public repositories the app was given: refused, the memory must be private. */
+      publicRepos: string[];
+      error: SetupError | null;
+    };
 
 export interface MemoryEntry {
   path: string;
@@ -23,6 +73,8 @@ export interface MemoryEntry {
 export interface MemoryIndex {
   commit: string;
   proposals: number;
+  /** proposte.md, or proposals.md for an English memory. */
+  proposalsFile: string;
   files: MemoryEntry[];
 }
 
@@ -69,6 +121,7 @@ export interface DecidedProposal extends Change {
 }
 
 export interface Proposals {
+  proposalsFile: string;
   pending: PendingProposal[];
   decided: DecidedProposal[];
   globalRules: string[];
@@ -96,6 +149,9 @@ export interface Settings {
   repo: string;
   branch: string;
   lastChange: Change | null;
+  /** How the server reaches GitHub: the wizard's app (renews itself) or a personal token. */
+  access: { kind: "token" } | { kind: "app"; name: string; htmlUrl: string };
+  /** Expiry of the personal token (manual setup only). */
   tokenExpiresAt: string | null;
   sensitiveExceptions: Change[];
 }
@@ -120,12 +176,12 @@ export async function request<T>(method: string, url: string, body?: unknown): P
   const response = await fetch(url, {
     method,
     credentials: "same-origin",
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: body === undefined ? { "X-OAM-Lang": getLang() } : { "Content-Type": "application/json", "X-OAM-Lang": getLang() },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
-    const error = new ApiError(response.status, String(data.error ?? `Errore ${response.status}`), data);
+    const error = new ApiError(response.status, String(data.error ?? t("app.error.status", { status: response.status })), data);
     if (error.signedOut) signedOut();
     throw error;
   }

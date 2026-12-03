@@ -1,0 +1,438 @@
+/*
+ * "Collega un assistente": the app picker and the selected app's instructions
+ * (design/mockup/*-07-collega-*.png). Also shown in the setup wizard, so the layout
+ * follows the picker's own width (container queries), not the window's.
+ * Colors only from tokens.css; reuses .card, .eyebrow, .btn and .page-head from app.css,
+ * everything else is defined here so the picker stays whole wherever it is shown.
+ */
+
+.client-picker {
+  container-type: inline-size;
+}
+
+.client-layout {
+  display: grid;
+  grid-template-columns: 392px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+/* ---- the list --------------------------------------------------------------------------- */
+
+.client-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 22px 14px 14px;
+}
+
+.client-group-label {
+  margin: 0 0 8px;
+}
+
+.client-group ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  list-style: none;
+}
+
+.client-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: var(--text-primary);
+}
+
+.client-row:hover {
+  background: var(--surface-hover);
+  text-decoration: none;
+}
+
+/* The selected app: raised, like the open note in the memory's library. */
+.client-row.active {
+  border-color: var(--line-hairline);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+
+.client-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.client-row-name,
+.client-row-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-row-name {
+  font-size: 15px;
+  font-weight: 550;
+}
+
+.client-row-sub {
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.client-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 999px;
+  background: var(--avatar-bg);
+  color: var(--avatar-ink);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.client-avatar.plain {
+  box-shadow: inset 0 0 0 1px var(--line-hairline);
+  font-weight: 500;
+}
+
+/* ---- the instructions --------------------------------------------------------------------- */
+
+.client-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.client-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 30px 32px 32px;
+  scroll-margin-top: 16px;
+}
+
+.client-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 2px;
+}
+
+.client-head > div {
+  min-width: 0;
+}
+
+.client-name {
+  font-family: var(--font-serif);
+  font-size: 31px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+.client-desc {
+  margin-top: 6px;
+  color: var(--text-secondary);
+  font-size: 15.5px;
+}
+
+.client-detail p code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-sunken);
+  color: var(--text-primary);
+  font-size: 13.5px;
+}
+
+/* The primary action, and the message to paste ("Lascia fare a…"): a calm accent panel. */
+.client-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding: 22px 24px;
+  border-radius: 18px;
+  background: var(--accent-soft);
+}
+
+.client-action-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.client-action h3 {
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.client-action p {
+  margin-top: 4px;
+  color: var(--accent-text);
+  font-size: 15px;
+}
+
+.btn.client-action-btn {
+  height: 46px;
+  padding: 0 22px;
+  font-size: 15.5px;
+}
+
+.client-paste {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 14px;
+}
+
+.client-paste .client-action-text {
+  flex: none;
+}
+
+.client-paste .client-snippet {
+  border-color: var(--line-hairline);
+  background: var(--surface-raised);
+}
+
+/* Numbered steps. */
+.client-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  list-style: none;
+}
+
+.client-steps > li {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 16px;
+}
+
+.client-step-n {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--accent-text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.client-step-body {
+  min-width: 0;
+  padding-top: 3px;
+}
+
+.client-step-title {
+  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.client-step-text {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+.client-step-body > .client-snippet {
+  margin-top: 10px;
+}
+
+.client-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+/* Commands and configuration files. */
+.client-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.client-label {
+  margin: 6px 0 2px;
+}
+
+.client-label code {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.client-after {
+  margin-top: 2px;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+.client-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 22px;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+.client-note-lead {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.client-note p code {
+  background: var(--surface-raised);
+}
+
+/* A block to copy: code (Geist Mono on the sunken surface), or a sentence to paste. */
+.client-snippet {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--surface-sunken);
+}
+
+.client-snippet-text {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 0;
+  color: var(--text-primary);
+}
+
+pre.client-snippet-text {
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.client-snippet-prose .client-snippet-text {
+  padding: 6px 4px 6px 0;
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.btn.client-copy {
+  flex: none;
+  gap: 6px;
+  min-width: 78px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+/* The optional custom instruction. */
+.client-prefs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 32px 28px;
+}
+
+.client-prefs-title {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.client-prefs-text {
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+/* ---- narrower places: the wizard, tablets, phones ----------------------------------------- */
+
+@container (max-width: 1040px) {
+  .client-layout {
+    grid-template-columns: 320px minmax(0, 1fr);
+  }
+
+  .client-detail {
+    padding: 26px 26px 28px;
+  }
+
+  .client-prefs {
+    padding: 22px 26px 26px;
+  }
+}
+
+/* One column: the list above the instructions. */
+@container (max-width: 760px) {
+  .client-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .client-group ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 2px 8px;
+  }
+
+  .client-detail {
+    gap: 20px;
+    padding: 22px 18px 24px;
+  }
+
+  .client-prefs {
+    padding: 20px 18px 22px;
+  }
+
+  .client-head {
+    align-items: flex-start;
+  }
+
+  .client-name {
+    font-size: 27px;
+  }
+
+  .client-action {
+    padding: 20px;
+  }
+
+  .btn.client-action-btn {
+    width: 100%;
+  }
+
+  /* A sentence to paste: the button goes under it, the text keeps the whole width. */
+  .client-snippet-prose {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 12px 12px 12px 16px;
+  }
+
+  .client-note {
+    padding: 14px 16px;
+  }
+}

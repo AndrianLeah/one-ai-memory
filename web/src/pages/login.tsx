@@ -1,31 +1,45 @@
 import squirrel from "../assets/squirrel.svg";
+import { Segmented } from "../components/ui.tsx";
+import { LANGUAGES, type Lang, type MessageKey, setLang, useLang, useT } from "../i18n/index.ts";
 
-const REASONS: Record<string, string> = {
-  negato: "Questo account GitHub non è autorizzato ad aprire questa memoria.",
-  scaduto: "L'accesso è scaduto o è stato aperto da un'altra scheda. Riprova.",
-  annullato: "Hai annullato l'accesso su GitHub.",
+/** Why the last sign-in failed: the server sends ?accesso=<reason> (src/web.ts). */
+const REASONS: Record<string, MessageKey> = {
+  negato: "app.login.reason.denied",
+  scaduto: "app.login.reason.expired",
+  annullato: "app.login.reason.canceled",
 };
 
 export function LoginPage() {
-  const reason = new URLSearchParams(location.search).get("accesso");
-  const message = reason ? REASONS[reason] : undefined;
+  const t = useT();
+  const lang = useLang();
+  const reason = REASONS[new URLSearchParams(location.search).get("accesso") ?? ""];
+  const message = reason ? t(reason) : undefined;
   return (
     <div className="login">
+      <div className="login-lang">
+        <Segmented<Lang>
+          small
+          label={t("app.login.language")}
+          value={lang}
+          onChange={setLang}
+          options={LANGUAGES.map((language) => ({ value: language.code, label: <span lang={language.code}>{language.name}</span> }))}
+        />
+      </div>
       <main className="login-card">
         <img className="login-logo" src={squirrel} alt="" width={128} height={128} />
         <h1>One AI Memory</h1>
-        <p className="login-lede">La memoria condivisa dei tuoi assistenti AI.</p>
+        <p className="login-lede">{t("app.login.lede")}</p>
         {message && (
           <p className="login-error" role="alert">
             {message}
           </p>
         )}
         <a className="btn btn-ink btn-block" href="/login">
-          Accedi con GitHub
+          {t("app.login.signIn")}
         </a>
-        <p className="login-note">Solo l'account GitHub autorizzato può entrare.</p>
+        <p className="login-note">{t("app.login.note")}</p>
       </main>
-      <p className="login-motto">Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.</p>
+      <p className="login-motto">{t("app.login.motto")}</p>
     </div>
   );
 }

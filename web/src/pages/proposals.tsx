@@ -5,31 +5,34 @@ import { useEffect, useState } from "react";
 import { invalidate, type PendingProposal, type Proposals, request, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
-import { Button, ErrorNote, Kbd, Loading, Segmented, toast } from "../components/ui.tsx";
+import { Button, ErrorNote, Kbd, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
+import { t, useT } from "../i18n/index.ts";
 import { noteHref, onLinkClick } from "../router.ts";
-import { dayAndTime, shortDate } from "../time.ts";
+import { dayAndTime, shortDate, thisMonthName } from "../time.ts";
 
 type Tab = "pending" | "approved" | "discarded";
 
-const monthName = new Intl.DateTimeFormat("it", { month: "long" }).format(new Date());
+const CONTEXT = "context.md";
 
 export function ProposalsPage() {
+  const t = useT();
   const proposals = useApi<Proposals>("/api/proposals");
   const [tab, setTab] = useState<Tab>("pending");
   const data = proposals.data;
   const thisMonth = new Date().toISOString().slice(0, 7);
   const approvedThisMonth = data?.decided.filter((d) => d.decision === "approved" && d.date.startsWith(thisMonth)).length ?? 0;
   const discardedThisMonth = data?.decided.filter((d) => d.decision === "discarded" && d.date.startsWith(thisMonth)).length ?? 0;
+  const month = thisMonthName();
 
   return (
     <div className="page-narrow">
       <header className="page-head">
         <div>
-          <h1>Proposte</h1>
-          <p className="page-lede">Gli assistenti non possono cambiare le tue regole globali: te le propongono qui, e decidi tu.</p>
+          <h1>{t("app.title.proposals")}</h1>
+          <p className="page-lede">{t("app.proposals.lede")}</p>
         </div>
         <Segmented<Tab>
-          label="Stato delle proposte"
+          label={t("app.proposals.status")}
           value={tab}
           onChange={setTab}
           options={[
@@ -37,12 +40,12 @@ export function ProposalsPage() {
               value: "pending",
               label: (
                 <>
-                  In attesa {data && data.pending.length > 0 && <span className="count">{data.pending.length}</span>}
+                  {t("app.proposals.tab.pending")} {data && data.pending.length > 0 && <span className="count">{data.pending.length}</span>}
                 </>
               ),
             },
-            { value: "approved", label: "Approvate" },
-            { value: "discarded", label: "Scartate" },
+            { value: "approved", label: t("app.proposals.tab.approved") },
+            { value: "discarded", label: t("app.proposals.tab.discarded") },
           ]}
         />
       </header>
@@ -51,21 +54,23 @@ export function ProposalsPage() {
         <div className="stack">
           {proposals.error && <ErrorNote error={proposals.error} onRetry={proposals.reload} />}
           {!data && !proposals.error && <Loading />}
-          {data && tab === "pending" && <PendingList pending={data.pending} />}
+          {data && tab === "pending" && <PendingList pending={data.pending} proposalsFile={data.proposalsFile} />}
           {data && tab !== "pending" && <DecidedList data={data} decision={tab === "approved" ? "approved" : "discarded"} />}
         </div>
 
         <aside className="stack">
           <section className="card side-card">
-            <h2 className="card-title">Le tue regole globali</h2>
+            <h2 className="card-title">{t("app.proposals.globalRules")}</h2>
             <p className="muted small">
-              Stanno in{" "}
-              <a href={noteHref("context.md")} onClick={onLinkClick} className="mono">
-                context.md
-              </a>{" "}
-              e arrivano a ogni assistente. Solo tu puoi cambiarle.
+              {withNodes(t("app.proposals.globalRulesText"), {
+                file: (
+                  <a href={noteHref(CONTEXT)} onClick={onLinkClick} className="mono">
+                    {CONTEXT}
+                  </a>
+                ),
+              })}
             </p>
-            {data && data.globalRules.length === 0 && <p className="muted small">Ancora nessuna regola.</p>}
+            {data && data.globalRules.length === 0 && <p className="muted small">{t("app.proposals.noRules")}</p>}
             <ol className="rule-list">
               {data?.globalRules.map((rule) => (
                 <li key={rule}>{rule}</li>
@@ -75,11 +80,11 @@ export function ProposalsPage() {
           <div className="stat-row">
             <div className="stat stat-accent">
               <span className="stat-value">{approvedThisMonth}</span>
-              <span className="stat-label">approvate a {monthName}</span>
+              <span className="stat-label">{t("app.proposals.approvedIn", { month })}</span>
             </div>
             <div className="stat">
               <span className="stat-value">{discardedThisMonth}</span>
-              <span className="stat-label">scartate a {monthName}</span>
+              <span className="stat-label">{t("app.proposals.discardedIn", { month })}</span>
             </div>
           </div>
         </aside>
@@ -88,7 +93,8 @@ export function ProposalsPage() {
   );
 }
 
-function PendingList({ pending }: { pending: PendingProposal[] }) {
+function PendingList({ pending, proposalsFile }: { pending: PendingProposal[]; proposalsFile: string }) {
+  const t = useT();
   const [openId, setOpenId] = useState<string | null>(pending[0]?.id ?? null);
   useEffect(() => {
     if (!pending.some((p) => p.id === openId)) setOpenId(pending[0]?.id ?? null);
@@ -97,10 +103,8 @@ function PendingList({ pending }: { pending: PendingProposal[] }) {
   if (pending.length === 0) {
     return (
       <section className="card empty-card">
-        <h2 className="card-title">Nessuna proposta in attesa</h2>
-        <p className="muted">
-          Quando un assistente vorrà aggiungere o cambiare una regola protetta, la scriverà in proposte.md e la troverai qui.
-        </p>
+        <h2 className="card-title">{t("app.proposals.emptyTitle")}</h2>
+        <p className="muted">{withNodes(t("app.proposals.emptyText"), { file: <span className="mono">{proposalsFile}</span> })}</p>
       </section>
     );
   }
@@ -108,35 +112,37 @@ function PendingList({ pending }: { pending: PendingProposal[] }) {
     <>
       {pending.map((proposal) =>
         proposal.id === openId ? (
-          <ProposalCard key={proposal.id} proposal={proposal} />
+          <ProposalCard key={proposal.id} proposal={proposal} proposalsFile={proposalsFile} />
         ) : (
-          <ProposalRow key={proposal.id} proposal={proposal} onOpen={() => setOpenId(proposal.id)} />
+          <ProposalRow key={proposal.id} proposal={proposal} proposalsFile={proposalsFile} onOpen={() => setOpenId(proposal.id)} />
         ),
       )}
     </>
   );
 }
 
-function refresh(target?: string) {
-  invalidate("/api/proposals", "/api/memory", "/api/history", `/api/file?path=${encodeURIComponent("proposte.md")}`);
+function refresh(proposalsFile: string, target?: string) {
+  invalidate("/api/proposals", "/api/memory", "/api/history", `/api/file?path=${encodeURIComponent(proposalsFile)}`);
   if (target) invalidate(`/api/file?path=${encodeURIComponent(target)}`);
 }
 
-async function discard(proposal: PendingProposal): Promise<void> {
+async function discard(proposal: PendingProposal, proposalsFile: string): Promise<void> {
   try {
     await request("POST", "/api/proposals/discard", { id: proposal.id });
-    toast("Proposta scartata");
-    refresh();
+    toast(t("app.proposals.discarded"));
+    refresh(proposalsFile);
   } catch (e) {
     toast((e as Error).message, "danger");
-    refresh();
+    refresh(proposalsFile);
   }
 }
 
 const proposalDate = (date: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? shortDate(`${date}T12:00:00`) : date);
-const scopeOf = (p: PendingProposal) => (p.target === "context.md" ? "propone una regola globale" : `propone una regola per ${p.target}`);
+const scopeOf = (p: PendingProposal) =>
+  p.target === CONTEXT ? t("app.proposals.proposesGlobal") : t("app.proposals.proposesFor", { target: p.target });
 
-function ProposalCard({ proposal }: { proposal: PendingProposal }) {
+function ProposalCard({ proposal, proposalsFile }: { proposal: PendingProposal; proposalsFile: string }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
   const [line, setLine] = useState(proposal.line);
   const [busy, setBusy] = useState<"approve" | "discard" | null>(null);
@@ -154,12 +160,12 @@ function ProposalCard({ proposal }: { proposal: PendingProposal }) {
         }),
       );
       if (done) {
-        toast(`Regola aggiunta a ${proposal.target}`, "success");
-        refresh(proposal.target);
+        toast(t("app.proposals.ruleAdded", { target: proposal.target }), "success");
+        refresh(proposalsFile, proposal.target);
       }
     } catch (e) {
       toast((e as Error).message, "danger");
-      refresh();
+      refresh(proposalsFile);
     } finally {
       setBusy(null);
     }
@@ -167,7 +173,7 @@ function ProposalCard({ proposal }: { proposal: PendingProposal }) {
 
   const reject = async () => {
     setBusy("discard");
-    await discard(proposal);
+    await discard(proposal, proposalsFile);
     setBusy(null);
   };
 
@@ -195,12 +201,12 @@ function ProposalCard({ proposal }: { proposal: PendingProposal }) {
       <blockquote className="proposal-quote">“{proposal.rule}”</blockquote>
       {(proposal.when || proposal.why) && (
         <p className="tags">
-          {proposal.when && <span className="tag">Quando: {proposal.when}</span>}
-          {proposal.why && <span className="tag">Perché: {proposal.why}</span>}
+          {proposal.when && <span className="tag">{t("app.markdown.when", { value: proposal.when })}</span>}
+          {proposal.why && <span className="tag">{t("app.markdown.why", { value: proposal.why })}</span>}
         </p>
       )}
       <div className="preview">
-        <p className="eyebrow">Così diventerà {proposal.target}</p>
+        <p className="eyebrow">{t("app.proposals.preview", { target: proposal.target })}</p>
         <ul className="preview-rules">
           {proposal.rules.map((rule) => (
             <li key={rule}>{rule}</li>
@@ -208,33 +214,31 @@ function ProposalCard({ proposal }: { proposal: PendingProposal }) {
           <li className="preview-added">
             <span aria-hidden>+</span>
             {editing ? (
-              <textarea className="input" value={line} onChange={(e) => setLine(e.target.value)} rows={2} aria-label="Testo della regola" autoFocus />
+              <textarea className="input" value={line} onChange={(e) => setLine(e.target.value)} rows={2} aria-label={t("app.proposals.ruleText")} autoFocus />
             ) : (
               <span>{line}</span>
             )}
           </li>
         </ul>
-        {proposal.rules.length === 0 && <p className="muted small">Sarà la prima regola della sezione «{proposal.section}».</p>}
+        {proposal.rules.length === 0 && <p className="muted small">{t("app.proposals.firstRule", { section: proposal.section })}</p>}
       </div>
       {proposal.body && (
         <details className="proposal-source">
-          <summary>Testo originale della proposta</summary>
+          <summary>{t("app.proposals.original")}</summary>
           <pre>{proposal.body}</pre>
         </details>
       )}
       <footer className="proposal-foot">
-        <span className="muted small shortcut-hint">
-          <Kbd>A</Kbd> approva · <Kbd>S</Kbd> scarta
-        </span>
+        <span className="muted small shortcut-hint">{withNodes(t("app.proposals.shortcuts"), { approve: <Kbd>A</Kbd>, discard: <Kbd>S</Kbd> })}</span>
         <div className="proposal-buttons">
           <Button kind="ghost" onClick={reject} busy={busy === "discard"} disabled={busy !== null}>
-            Scarta
+            {t("app.proposals.discard")}
           </Button>
           <Button kind="secondary" onClick={() => setEditing(!editing)} disabled={busy !== null}>
-            {editing ? "Fine" : "Modifica"}
+            {editing ? t("app.common.done") : t("app.common.edit")}
           </Button>
           <Button kind="primary" onClick={approve} busy={busy === "approve"} disabled={busy !== null || line.trim().length < 3}>
-            Approva
+            {t("app.proposals.approve")}
           </Button>
         </div>
       </footer>
@@ -243,7 +247,8 @@ function ProposalCard({ proposal }: { proposal: PendingProposal }) {
   );
 }
 
-function ProposalRow({ proposal, onOpen }: { proposal: PendingProposal; onOpen: () => void }) {
+function ProposalRow({ proposal, proposalsFile, onOpen }: { proposal: PendingProposal; proposalsFile: string; onOpen: () => void }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <article className="card proposal-row">
@@ -252,7 +257,7 @@ function ProposalRow({ proposal, onOpen }: { proposal: PendingProposal; onOpen: 
         <p className="proposal-row-quote">“{proposal.rule}”</p>
         <p className="muted small">
           {proposal.author} · {proposalDate(proposal.date)}
-          {proposal.when && ` · Quando: ${proposal.when}`}
+          {proposal.when && ` · ${t("app.markdown.when", { value: proposal.when })}`}
         </p>
       </div>
       <Button
@@ -260,25 +265,26 @@ function ProposalRow({ proposal, onOpen }: { proposal: PendingProposal; onOpen: 
         busy={busy}
         onClick={async () => {
           setBusy(true);
-          await discard(proposal);
+          await discard(proposal, proposalsFile);
           setBusy(false);
         }}
       >
-        Scarta
+        {t("app.proposals.discard")}
       </Button>
       <Button kind="secondary" onClick={onOpen}>
-        Apri
+        {t("app.proposals.open")}
       </Button>
     </article>
   );
 }
 
 function DecidedList({ data, decision }: { data: Proposals; decision: "approved" | "discarded" }) {
+  const t = useT();
   const list = data.decided.filter((d) => d.decision === decision);
   if (list.length === 0) {
     return (
       <section className="card empty-card">
-        <p className="muted">{decision === "approved" ? "Nessuna proposta approvata finora." : "Nessuna proposta scartata finora."}</p>
+        <p className="muted">{decision === "approved" ? t("app.proposals.noneApproved") : t("app.proposals.noneDiscarded")}</p>
       </section>
     );
   }

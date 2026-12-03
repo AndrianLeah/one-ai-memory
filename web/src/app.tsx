@@ -2,19 +2,40 @@
 
 import { LogOut, Moon, Search, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { type ApiError, type MemoryIndex, request, type Session, useApi, whenSignedOut } from "./api.ts";
+import { type ApiError, type MemoryIndex, request, type Session, type SetupStatus, useApi, whenSignedOut } from "./api.ts";
+import { type MessageKey, tn, useLang, useT } from "./i18n/index.ts";
 import squirrelSmall from "./assets/squirrel-small.svg";
 import { SearchDialog } from "./components/search.tsx";
-import { ErrorNote, IconButton, Kbd, Loading, Toasts } from "./components/ui.tsx";
+import { ErrorNote, IconButton, Kbd, Loading, Toasts, withNodes } from "./components/ui.tsx";
+import { ConnectPage } from "./pages/connect.tsx";
 import { ConnectionsPage } from "./pages/connections.tsx";
 import { LoginPage } from "./pages/login.tsx";
 import { MemoryPage } from "./pages/memory.tsx";
 import { ProposalsPage } from "./pages/proposals.tsx";
 import { SettingsPage } from "./pages/settings.tsx";
+import { SetupPage } from "./pages/setup.tsx";
 import { hrefOf, onLinkClick, type Route, useRoute } from "./router.ts";
 import { setTheme, useTheme } from "./theme.ts";
 
+/*
+ * No remount on a language change: every component re-renders through useT(),
+ * and remounting would lose what the owner typed in the wizard or reset the
+ * signed-out state (showing a stale app instead of the sign-in page).
+ */
 export function App() {
+  const setup = useApi<SetupStatus>("/api/setup");
+  if (!setup.data) {
+    // Without the status, the wizard or the app could both be wrong: say so and offer to retry.
+    return <div className="center-page">{setup.error ? <ErrorNote error={setup.error} onRetry={setup.reload} /> : <Loading />}</div>;
+  }
+  // A fresh installation: the wizard until the memory is ready.
+  if (setup.data.mode === "wizard" && setup.data.step !== "done") {
+    return <SetupPage status={setup.data} reload={setup.reload} />;
+  }
+  return <SignedInApp />;
+}
+
+function SignedInApp() {
   const session = useApi<Session>("/api/session");
   const [signedOut, setSignedOut] = useState(false);
   useEffect(() => whenSignedOut(() => setSignedOut(true)), []);
@@ -37,14 +58,17 @@ export function App() {
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
-const TITLES: Record<Route["page"], string> = {
-  memory: "Memoria",
-  proposals: "Proposte",
-  connections: "Connessioni",
-  settings: "Impostazioni",
+const TITLES: Record<Route["page"], MessageKey> = {
+  memory: "app.title.memory",
+  proposals: "app.title.proposals",
+  connections: "app.title.connections",
+  connect: "app.title.connect",
+  settings: "app.title.settings",
 };
 
 function Shell({ session }: { session: Session }) {
+  const t = useT();
+  const lang = useLang();
   const route = useRoute();
   const index = useApi<MemoryIndex>("/api/memory");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -63,45 +87,54 @@ function Shell({ session }: { session: Session }) {
   }, []);
 
   useEffect(() => {
-    if (route.page !== "memory") document.title = `${TITLES[route.page]} · One AI Memory`;
-  }, [route.page]);
+    if (route.page !== "memory") document.title = `${t(TITLES[route.page])} · One AI Memory`;
+  }, [route.page, lang, t]);
 
   return (
     <div className="app">
       <a className="skip-link" href="#main">
-        Vai al contenuto
+        {t("app.skipLink")}
       </a>
       <header className="topbar">
         <a href="/" className="brand" onClick={onLinkClick}>
           <img src={squirrelSmall} alt="" width={36} height={36} />
           <span>One AI Memory</span>
         </a>
-        <nav className="nav-pill" aria-label="Sezioni">
+        <nav className="nav-pill" aria-label={t("app.nav.label")}>
           <NavItem route={{ page: "memory", path: null }} active={route.page === "memory"}>
-            Memoria
+            {t("app.title.memory")}
           </NavItem>
           <NavItem route={{ page: "proposals" }} active={route.page === "proposals"}>
-            Proposte
+            {t("app.title.proposals")}
             {proposals > 0 && (
-              <span className="count" aria-label={`${proposals} in attesa`}>
-                {proposals}
-              </span>
+              <>
+                <span className="count" aria-hidden>
+                  {proposals}
+                </span>
+                <span className="sr-only"> {tn("app.nav.waiting", proposals)}</span>
+              </>
             )}
           </NavItem>
-          <NavItem route={{ page: "connections" }} active={route.page === "connections"}>
-            Connessioni
+          <NavItem route={{ page: "connections" }} active={route.page === "connections" || route.page === "connect"}>
+            {t("app.title.connections")}
           </NavItem>
           <NavItem route={{ page: "settings" }} active={route.page === "settings"}>
-            Impostazioni
+            {t("app.title.settings")}
           </NavItem>
         </nav>
         <div className="topbar-actions">
-          <button type="button" className="search-trigger" onClick={() => setSearchOpen(true)}>
+          <button
+            type="button"
+            className="search-trigger"
+            aria-label={t("app.search.title")}
+            aria-keyshortcuts="Control+K Meta+K"
+            onClick={() => setSearchOpen(true)}
+          >
             <Search size={17} aria-hidden />
-            <span className="search-trigger-label">Cerca nella memoria</span>
+            <span className="search-trigger-label">{t("app.search.title")}</span>
             <Kbd>{isMac ? "⌘ K" : "Ctrl K"}</Kbd>
           </button>
-          <IconButton label={dark ? "Passa al tema chiaro" : "Passa al tema scuro"} onClick={() => setTheme(dark ? "light" : "dark")}>
+          <IconButton label={dark ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={() => setTheme(dark ? "light" : "dark")}>
             {dark ? <Sun size={18} /> : <Moon size={18} />}
           </IconButton>
           <AccountMenu session={session} />
@@ -111,6 +144,7 @@ function Shell({ session }: { session: Session }) {
         {route.page === "memory" && <MemoryPage path={route.path} index={index} />}
         {route.page === "proposals" && <ProposalsPage />}
         {route.page === "connections" && <ConnectionsPage />}
+        {route.page === "connect" && <ConnectPage />}
         {route.page === "settings" && <SettingsPage />}
       </main>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
@@ -128,6 +162,7 @@ function NavItem({ route, active, children }: { route: Route; active: boolean; c
 }
 
 function AccountMenu({ session }: { session: Session }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -150,16 +185,14 @@ function AccountMenu({ session }: { session: Session }) {
 
   return (
     <div className="account" ref={root}>
-      <button type="button" className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={`Account ${session.login}`} onClick={() => setOpen(!open)}>
+      <button type="button" className="avatar" aria-haspopup="menu" aria-expanded={open} aria-label={t("app.account.label", { login: session.login })} onClick={() => setOpen(!open)}>
         {session.login.slice(0, 1).toUpperCase()}
       </button>
       {open && (
         <div className="menu" role="menu">
-          <p className="menu-caption">
-            Accesso come <strong>{session.login}</strong>
-          </p>
+          <p className="menu-caption">{withNodes(t("app.account.signedInAs"), { login: <strong>{session.login}</strong> })}</p>
           <button type="button" role="menuitem" onClick={logout}>
-            <LogOut size={16} aria-hidden /> Esci
+            <LogOut size={16} aria-hidden /> {t("app.account.signOut")}
           </button>
         </div>
       )}

@@ -2,30 +2,36 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ApiError } from "../api.ts";
-import { Button, Dialog } from "./ui.tsx";
+import { type MessageKey, t, useT } from "../i18n/index.ts";
+import { Button, Dialog, withNodes } from "./ui.tsx";
 
-const KINDS: Record<string, string> = {
-  "a private key": "una chiave privata",
-  "a GitHub token": "un token GitHub",
-  "an OpenAI/Anthropic-style API key": "una chiave API",
-  "an AWS access key": "una chiave di accesso AWS",
-  "a Google API key": "una chiave API di Google",
-  "a Slack token": "un token Slack",
-  "a Stripe live key": "una chiave Stripe",
-  "a JSON Web Token": "un token JWT",
-  "a password": "una password",
-  "a payment card number": "un numero di carta di pagamento",
-  "an IBAN": "un IBAN",
-  "an Italian tax code (codice fiscale)": "un codice fiscale",
+/** The server names what it found in English (src/guard.ts); the interface says it in its own language. */
+const KINDS: Record<string, MessageKey> = {
+  "a private key": "app.sensitive.kind.privateKey",
+  "a GitHub token": "app.sensitive.kind.githubToken",
+  "an OpenAI/Anthropic-style API key": "app.sensitive.kind.apiKey",
+  "an AWS access key": "app.sensitive.kind.awsKey",
+  "a Google API key": "app.sensitive.kind.googleKey",
+  "a Slack token": "app.sensitive.kind.slackToken",
+  "a Stripe live key": "app.sensitive.kind.stripeKey",
+  "a JSON Web Token": "app.sensitive.kind.jwt",
+  "a password": "app.sensitive.kind.password",
+  "a payment card number": "app.sensitive.kind.card",
+  "an IBAN": "app.sensitive.kind.iban",
+  "an Italian tax code (codice fiscale)": "app.sensitive.kind.taxCode",
 };
 
-export const sensitiveName = (kind: string) => KINDS[kind] ?? kind;
+export function sensitiveName(kind: string): string {
+  const key = KINDS[kind];
+  return key ? t(key) : kind;
+}
 
 /**
  * Runs a save; if the server says it looks like sensitive data, asks the owner
  * and, only if they confirm, runs it again with the override.
  */
 export function useSensitiveGuard() {
+  const t = useT();
   const [kind, setKind] = useState<string | null>(null);
   const pending = useRef<{ retry: () => void; cancel: () => void } | null>(null);
 
@@ -54,26 +60,20 @@ export function useSensitiveGuard() {
     <Dialog
       open={kind !== null}
       onClose={() => close(false)}
-      title="Sembrano dati sensibili"
+      title={t("app.sensitive.title")}
       footer={
         <>
           <Button kind="ghost" onClick={() => close(true)}>
-            Salva comunque
+            {t("app.sensitive.saveAnyway")}
           </Button>
           <Button kind="primary" onClick={() => close(false)}>
-            Torna a modificare
+            {t("app.sensitive.backToEditing")}
           </Button>
         </>
       }
     >
-      <p>
-        Il testo sembra contenere <strong>{kind ? sensitiveName(kind) : ""}</strong>. Ogni assistente collegato può leggere la memoria,
-        e se il repository venisse violato lo leggerebbe chiunque.
-      </p>
-      <p className="muted">
-        Meglio scrivere solo dove si trova, per esempio «nel password manager». Se salvi comunque, l'eccezione resta registrata nella
-        cronologia.
-      </p>
+      <p>{withNodes(t("app.sensitive.found"), { kind: <strong>{kind ? sensitiveName(kind) : ""}</strong> })}</p>
+      <p className="muted">{t("app.sensitive.advice")}</p>
     </Dialog>
   );
 
