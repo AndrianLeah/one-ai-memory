@@ -1,7 +1,26 @@
 {
   "schema": 1,
-  "latest": "0.2.0",
+  "latest": "0.2.1",
   "releases": [
+    {
+      "version": "0.2.1",
+      "date": "2026-12-03",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.2.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.2.1/one-ai-memory-0.2.1.tar.gz",
+      "sha256": "34b1e67c131fb2def1d72d51749fbcf312e51c38f633a36c6f1b0c832ccdde82",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Connections: rename a connection with Rename. The new name shows right away and goes into its next changes; changes already saved keep the old name.",
+          "Install: the Install button now opens a short guide to Cloudflare's form first, and Continue opens the form in a new tab."
+        ],
+        "it": [
+          "Connessioni: rinomina una connessione con Rinomina. Il nuovo nome compare subito e finisce nelle sue prossime modifiche; quelle già salvate mantengono il vecchio nome.",
+          "Installazione: il pulsante Installa ora apre prima una breve guida al modulo di Cloudflare, e Continua apre il modulo in una nuova scheda."
+        ]
+      }
+    },
     {
       "version": "0.2.0",
       "date": "2026-12-03",
