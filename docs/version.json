@@ -1,5 +1,35 @@
 {
   "schema": 1,
-  "latest": null,
-  "releases": []
+  "latest": "0.2.0",
+  "releases": [
+    {
+      "version": "0.2.0",
+      "date": "2026-12-03",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.2.0",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.2.0/one-ai-memory-0.2.0.tar.gz",
+      "sha256": "553f5c116e76f38894dcb65fd41e8cf971f4c53749bd105937447bac9a100e4a",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Settings has a Version card: the version you run, what's new in each newer one, and an Update button.",
+          "A dot on Settings means a new version is out; a security fix also shows a notice on the other pages.",
+          "One-click updates: Update in Settings puts the new version into your copy of the project on GitHub, and Cloudflare publishes it in a few minutes. Your memory, connections and settings stay as they are.",
+          "To turn one-click updates on, add your copy of the project to the GitHub App once: Settings → Version shows how.",
+          "Installed from a terminal? After this update, new versions install with npm run update in the project folder.",
+          "The interface's pages have new addresses (/proposals, /connections, /settings, /memory/…): update your bookmarks.",
+          "In the AI apps the server is called \"memory\" in commands and configurations, and \"One AI Memory\" in ChatGPT, so it doesn't clash with ChatGPT's own Memory."
+        ],
+        "it": [
+          "Nelle Impostazioni c'è la scheda Versione: la versione in uso, le novità di ogni versione più recente e il pulsante Aggiorna.",
+          "Un punto sulle Impostazioni segnala una nuova versione; una correzione di sicurezza compare anche in un avviso nelle altre pagine.",
+          "Aggiornamento con un clic: Aggiorna nelle Impostazioni mette la nuova versione nella tua copia del progetto su GitHub, e Cloudflare la pubblica in pochi minuti. Memoria, connessioni e impostazioni restano come sono.",
+          "Per attivare gli aggiornamenti con un clic, aggiungi una volta la tua copia del progetto all'app GitHub: Impostazioni → Versione spiega come.",
+          "Hai installato dal terminale? Dopo questo aggiornamento le nuove versioni si installano con npm run update nella cartella del progetto.",
+          "Le pagine dell'interfaccia hanno nuovi indirizzi (/proposals, /connections, /settings, /memory/…): aggiorna i segnalibri.",
+          "Nelle app AI il server si chiama \"memory\" nei comandi e nelle configurazioni, e \"One AI Memory\" in ChatGPT, così non si confonde con la Memoria di ChatGPT."
+        ]
+      }
+    }
+  ]
 }
