@@ -21,8 +21,6 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ## Unreleased
 
-Manual: Coming from 0.1.0, update by hand once: 0.1.0 has no Update button. Follow “Coming from 0.1.0” in the README, https://github.com/AndrianLeah/one-ai-memory#coming-from-010. From then on, new versions install from Settings → Version. | Se hai la 0.1.0, aggiorna a mano una volta: la 0.1.0 non ha il pulsante Aggiorna. Segui «Coming from 0.1.0» nel README, https://github.com/AndrianLeah/one-ai-memory#coming-from-010. Da lì in poi le nuove versioni si installano da Impostazioni → Versione.
-
 ### English
 
 - Settings has a Version card: the version you run, what's new in each newer one, and an Update button.
