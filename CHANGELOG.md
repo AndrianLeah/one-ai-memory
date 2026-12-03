@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.2.0 - 2026-12-03
+
+### English
+
 - Settings has a Version card: the version you run, what's new in each newer one, and an Update button.
 - A dot on Settings means a new version is out; a security fix also shows a notice on the other pages.
 - One-click updates: Update in Settings puts the new version into your copy of the project on GitHub, and Cloudflare publishes it in a few minutes. Your memory, connections and settings stay as they are.
