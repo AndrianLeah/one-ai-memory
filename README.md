@@ -27,7 +27,22 @@ You need a **GitHub account** and a **Cloudflare account** (free plan). Nothing 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/AndrianLeah/one-ai-memory)
 
-The button copies the project to your GitHub and deploys the Worker. It asks for one thing: your GitHub username. Only that account can set up and open the memory.
+The button opens Cloudflare's form. You only do three things there:
+
+1. At the top, under **Git account**, press **New GitHub connection** and allow Cloudflare on GitHub. This is needed only the first time: afterwards your GitHub account is already selected.
+2. Type your GitHub username in **OWNER_GITHUB_LOGIN**. Only that account can set up and open the memory.
+3. Press **Deploy**.
+
+Everything else is already filled in: leave it as it is. *Create private Git repository* is up to you; it works either way.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/deploy-guide-dark.webp">
+  <img src="docs/screenshots/deploy-guide.webp" width="640" alt="A drawing of Cloudflare's form: 1, Git account, New GitHub connection; 2, the OWNER_GITHUB_LOGIN field for your GitHub username; 3, the Deploy button. Everything else is already filled in.">
+</picture>
+
+The same guide, with what happens next, is on the [install page](https://andrianleah.github.io/one-ai-memory/install.html).
+
+Cloudflare then copies the project to your GitHub and deploys the Worker, which takes a couple of minutes.
 
 Then open the Worker's address (it ends in `.workers.dev`) and follow the four guided steps:
 

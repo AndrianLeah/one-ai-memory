@@ -30,6 +30,30 @@
     "cta.note":
       'Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
     "cta.code": "Guarda il codice su GitHub",
+
+    // install.html: the guide to Cloudflare's form
+    "ig.meta.title": "Installazione · One AI Memory",
+    "ig.meta.description": "Prima di andare su Cloudflare: le tre cose da fare nel suo modulo, e cosa succede dopo.",
+    "ig.eyebrow": "Installazione",
+    "ig.title": "Prima di andare su Cloudflare",
+    "ig.lede": "Il modulo di Cloudflare sembra lungo, ma lì fai solo tre cose. Tieni questa pagina aperta accanto.",
+    "ig.filled": "Già compilato: lascia così",
+    "ig.form.username": "il tuo nome utente GitHub",
+    "ig.figure": "Il disegno del modulo di Cloudflare: i tre punti dove agire sono numerati da 1 a 3, il resto è già compilato.",
+    "ig.steps.title": "Tre cose da fare",
+    "ig.s1.title": "Collega GitHub",
+    "ig.s1.text": "Sotto <strong>Git account</strong> premi <strong>New GitHub connection</strong> e autorizza Cloudflare su GitHub. Solo la prima volta: poi il tuo account è già lì.",
+    "ig.s2.title": "Scrivi il tuo nome utente GitHub",
+    "ig.s2.text": "Nel campo <strong>OWNER_GITHUB_LOGIN</strong>. Solo quell'account potrà installare e aprire la memoria.",
+    "ig.s3.title": "Premi Deploy",
+    "ig.s3.text": "Il resto è già compilato: lascialo così. Rendere privata la copia del progetto è una tua scelta: funziona in entrambi i casi.",
+    "ig.next.title": "Cosa succede dopo",
+    "ig.next.1": "Cloudflare copia il progetto nel tuo GitHub e prepara il tuo server: un paio di minuti.",
+    "ig.next.2": "Ti mostra un indirizzo che finisce in <strong>.workers.dev</strong>: aprilo.",
+    "ig.next.3": "L'installazione guidata ti accompagna in quattro passi: collega GitHub, crea la memoria, presentati, collega i tuoi assistenti.",
+    "ig.continue": "Continua su Cloudflare",
+    "ig.keepOpen": "Si apre in una nuova scheda: tieni questa pagina aperta accanto.",
+    "ig.back": "Torna alla pagina principale",
     "cta.star": "Metti una stella su GitHub",
 
     "live.alt":

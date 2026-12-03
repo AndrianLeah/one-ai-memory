@@ -2757,3 +2757,369 @@ html:not(.js) .pill-btn {
     transition: none;
   }
 }
+
+/* ---- install.html: the guide to Cloudflare's form ---------------------------------------------
+ * A calm redrawing of the form (not a screenshot): the three places to act are numbered and
+ * outlined, everything already filled in is muted. The numbers light up one after another
+ * when the drawing comes into view (data-reveal in main.js); reduced motion and no-JS show
+ * the final state. */
+
+.guide {
+  padding-top: clamp(24px, 4vw, 56px);
+}
+
+.guide-title {
+  margin-top: 16px;
+  font-family: var(--font-serif);
+  font-size: clamp(36px, 8vw, 56px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+
+.guide-grid {
+  display: grid;
+  gap: 40px;
+  align-items: start;
+}
+
+@media (min-width: 960px) {
+  .guide-grid {
+    grid-template-columns: minmax(0, 500px) minmax(0, 1fr);
+    gap: 56px;
+  }
+}
+
+.gform {
+  margin: 0;
+}
+
+.gf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 20px;
+  background: var(--surface-raised);
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+
+.gf-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.gf-sub {
+  margin-top: -10px;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+}
+
+.gf-label {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.gf-mono {
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+
+.gf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gf-input {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-paper);
+  font-size: 13.5px;
+}
+
+.gf-input-empty {
+  color: var(--text-tertiary);
+}
+
+.gf-caret {
+  width: 1.5px;
+  height: 16px;
+  margin-left: 2px;
+  background: var(--accent);
+}
+
+.gf-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gf-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-paper);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.gf-btn:not(.gf-btn-on) {
+  color: var(--text-tertiary);
+}
+
+/* What is already filled in: muted, grouped, with a quiet label. */
+.gf-muted {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 14px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 14px;
+}
+
+.gf-muted > :not(.gf-muted-label) {
+  opacity: 0.5;
+}
+
+.gf-muted-label {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.gf-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.gf-check i {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+}
+
+.gf-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.gf-muted .gf-field .gf-input {
+  min-height: 30px;
+}
+
+/* The three places to act: outlined in the accent, with their number. */
+.gf-act {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+}
+
+.gf-mark {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.gf-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 2px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-hairline);
+}
+
+.gf-back {
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.gf-act-3 {
+  flex-direction: row;
+  padding: 4px;
+}
+
+.gf-act-3 .gf-mark {
+  top: -14px;
+  left: -14px;
+}
+
+.gf-deploy {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 18px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* The steps next to the drawing. */
+.guide-h2 {
+  font-size: clamp(26px, 6vw, 32px);
+}
+
+.guide-steps,
+.guide-next {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 20px;
+  padding: 0;
+  list-style: none;
+}
+
+.guide-steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 14px;
+}
+
+.guide-n {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.guide-steps h3 {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 30px;
+}
+
+.guide-steps p,
+.guide-next li {
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.guide-steps strong,
+.guide-next strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.guide-next-title {
+  margin-top: 48px;
+}
+
+.guide-next {
+  gap: 10px;
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.guide-next li::marker {
+  color: var(--text-tertiary);
+}
+
+.guide-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 28px;
+}
+
+@media (max-width: 599px) {
+  .gf-card {
+    padding: 20px 18px;
+  }
+
+  .guide-cta,
+  .guide-cta .btn-install {
+    width: 100%;
+  }
+}
+
+/* The numbers light up one after another (main.js adds .is-visible). */
+@media (prefers-reduced-motion: no-preference) {
+  html.js .gform .gf-act {
+    border-color: var(--line-strong);
+  }
+
+  html.js .gform .gf-mark {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  html.js .gform.is-visible .gf-act {
+    animation: gf-act-on 400ms var(--ease-out) forwards;
+  }
+
+  html.js .gform.is-visible .gf-mark {
+    animation: gf-mark-on 400ms var(--ease-out) forwards;
+  }
+
+  html.js .gform.is-visible .gf-act-1,
+  html.js .gform.is-visible .gf-act-1 .gf-mark {
+    animation-delay: 300ms;
+  }
+
+  html.js .gform.is-visible .gf-act-2,
+  html.js .gform.is-visible .gf-act-2 .gf-mark {
+    animation-delay: 1000ms;
+  }
+
+  html.js .gform.is-visible .gf-act-3,
+  html.js .gform.is-visible .gf-act-3 .gf-mark {
+    animation-delay: 1700ms;
+  }
+}
+
+@keyframes gf-act-on {
+  to {
+    border-color: var(--accent);
+  }
+}
+
+@keyframes gf-mark-on {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
