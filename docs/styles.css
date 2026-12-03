@@ -1,7 +1,12 @@
 /*
  * One AI Memory, the landing page (GitHub Pages, /docs).
- * Same look as the app: flat solid surfaces, no gradients, no glass. Colors are the tokens of
- * web/src/styles/tokens.css (light and dark), fonts are Geist and Newsreader served from here.
+ * Same look as the app: flat solid surfaces, hairlines, no gradients, no glass, no shadows.
+ * Colors are the tokens of web/src/styles/tokens.css (light and dark), fonts are Geist and
+ * Newsreader served from here.
+ *
+ * Motion (see main.js): only transform and opacity move. Every hidden start state lives under
+ * html.js inside a prefers-reduced-motion: no-preference block, so without JavaScript or with
+ * reduced motion the page shows its final state.
  */
 
 /* ---- fonts (SIL Open Font License, see fonts/LICENSE-*.txt) ------------------------------- */
@@ -128,15 +133,16 @@
   --danger-soft: #3b1f1d;
 }
 
-/* ---- page-level settings, as in web/src/styles/app.css ----------------------------------- */
+/* ---- page-level settings ------------------------------------------------------------------- */
 
 :root {
   --font-ui: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-serif: "Newsreader Variable", ui-serif, Georgia, "Times New Roman", serif;
-  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace;
-  --shadow-card: 0 1px 2px rgb(11 11 12 / 0.035);
-  --shadow-raised: 0 1px 2px rgb(11 11 12 / 0.06), 0 2px 8px rgb(11 11 12 / 0.04);
-  --gutter: clamp(16px, 4vw, 44px);
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --gutter: clamp(20px, 5vw, 40px);
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.25, 1);
+  --feed-row: 66px; /* a commit row plus its gap: the distance the hero feed slides */
 }
 
 *,
@@ -162,8 +168,8 @@ body {
   background: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-ui);
-  font-size: 17px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.625;
   font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -200,8 +206,8 @@ a {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
+  outline: 3px solid var(--accent);
+  outline-offset: 4px;
   border-radius: 6px;
 }
 
@@ -210,9 +216,15 @@ a {
   color: var(--text-primary);
 }
 
-code,
-.mono {
+code {
   font-family: var(--font-mono);
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .icon {
@@ -238,6 +250,20 @@ code,
   border: 0;
 }
 
+/* A tap area of at least 44 × 44 px around small controls, without changing how they look. */
+.hit {
+  position: relative;
+}
+
+.hit::after {
+  content: "";
+  position: absolute;
+  top: min(0px, calc(50% - 22px));
+  right: min(0px, calc(50% - 22px));
+  bottom: min(0px, calc(50% - 22px));
+  left: min(0px, calc(50% - 22px));
+}
+
 .skip-link {
   position: absolute;
   left: 16px;
@@ -256,20 +282,140 @@ code,
 }
 
 .wrap {
-  width: 100%;
-  max-width: calc(1120px + 2 * var(--gutter));
-  margin: 0 auto;
-  padding: 0 var(--gutter);
+  width: min(1120px, calc(100% - 2 * var(--gutter)));
+  margin-inline: auto;
 }
 
-/* ---- top bar ------------------------------------------------------------------------------- */
+/* ---- shared type: eyebrows, section heads, notes ---------------------------------------------- */
+
+.eyebrow {
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+/* Newsreader at its default optical size, as in the design: left to follow the font size, the
+   large headings come out wider and heavier. */
+h1,
+h2,
+.brand,
+.doc-title,
+.rule-n,
+.closing-motto {
+  font-optical-sizing: none;
+}
+
+h2 {
+  font-family: var(--font-serif);
+  font-size: clamp(32px, 9.2vw, 48px);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.09;
+  text-wrap: balance;
+}
+
+.section-head {
+  max-width: 720px;
+  margin-bottom: 48px;
+}
+
+.section-head h2 {
+  margin-top: 16px;
+}
+
+.section-lede {
+  margin-top: 16px;
+  color: var(--text-secondary);
+  font-size: clamp(17px, 4.4vw, 18px);
+  line-height: 1.61;
+  text-wrap: pretty;
+}
+
+.aside-note {
+  margin-top: 32px;
+  max-width: 760px;
+  color: var(--text-tertiary);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.tag {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.tag-quiet {
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+
+.tag-accent {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+/* Assistant avatars: initials on the assistant's color. */
+.badge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: var(--badge-color, var(--text-tertiary));
+  color: var(--badge-ink, var(--surface-paper));
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.b-claude { --badge-color: var(--ai-claude); --badge-ink: var(--brand-ink); }
+.b-chatgpt { --badge-color: var(--ai-chatgpt); --badge-ink: var(--brand-ink); }
+.b-code { --badge-color: var(--ai-code); --badge-ink: var(--brand-ink); font-family: var(--font-mono); }
+.b-gemini { --badge-color: var(--ai-gemini); --badge-ink: var(--brand-ink); }
+.b-codex { --badge-color: var(--text-primary); --badge-ink: var(--surface-paper); }
+.b-cursor { --badge-color: var(--text-tertiary); --badge-ink: var(--surface-paper); }
+.b-vscode { --badge-color: var(--accent); --badge-ink: var(--on-accent); }
+.b-lm { --badge-color: var(--text-secondary); --badge-ink: var(--surface-paper); }
+.b-other { --badge-color: var(--surface-sunken); --badge-ink: var(--text-secondary); font-size: 15px; font-weight: 600; }
+
+.badge-xs {
+  width: 22px;
+  height: 22px;
+  font-size: 8.5px;
+}
+
+/* Inline links in running text. */
+.cta-note a,
+.trust-card a,
+.faq a,
+.faq-readme a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+/* ---- 1. top bar ------------------------------------------------------------------------------- */
 
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 20px var(--gutter);
+  padding-block: 24px;
 }
 
 .brand {
@@ -277,9 +423,10 @@ code,
   align-items: center;
   gap: 12px;
   min-width: 0;
+  min-height: 44px;
   color: var(--text-primary);
   font-family: var(--font-serif);
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -307,17 +454,17 @@ html:not(.js) .controls {
 
 .segmented {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 999px;
   background: var(--surface-sunken);
 }
 
 .segmented button {
   height: 32px;
-  min-width: 42px;
+  min-width: 44px;
   padding: 0 12px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: none;
   color: var(--text-secondary);
@@ -330,14 +477,16 @@ html:not(.js) .controls {
   color: var(--text-primary);
 }
 
+/* The chosen language: a raised pill drawn with a hairline, no shadow. */
 .segmented button[aria-pressed="true"] {
+  border-color: var(--line-hairline);
   background: var(--surface-raised);
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: var(--shadow-raised);
 }
 
-.segmented button:focus-visible {
+.segmented button:focus-visible,
+.icon-btn:focus-visible {
   border-radius: 999px;
 }
 
@@ -349,7 +498,7 @@ html:not(.js) .controls {
   padding: 0;
   border: 1px solid var(--line-hairline);
   border-radius: 999px;
-  background: var(--surface-panel);
+  background: var(--surface-raised);
   color: var(--text-secondary);
 }
 
@@ -358,95 +507,57 @@ html:not(.js) .controls {
   color: var(--text-primary);
 }
 
-.icon-btn:focus-visible {
-  border-radius: 999px;
-}
-
-.icon-btn .icon {
+/* Moon in the light theme, sun in the dark one; they crossfade (A10). */
+.theme-btn .icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
   width: 18px;
   height: 18px;
+  margin: -9px 0 0 -9px;
 }
 
-.icon-btn[aria-pressed="true"] .icon-moon,
-.icon-btn[aria-pressed="false"] .icon-sun {
-  display: none;
+.theme-btn .icon-sun,
+:root[data-theme="dark"] .theme-btn .icon-moon {
+  opacity: 0;
+  transform: rotate(-30deg);
 }
 
-/* ---- hero ---------------------------------------------------------------------------------- */
-
-.hero {
-  padding: clamp(24px, 6vw, 64px) 0 0;
+:root[data-theme="dark"] .theme-btn .icon-sun {
+  opacity: 1;
+  transform: none;
 }
 
-.hero-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-btn .icon-moon {
+    opacity: 0;
+    transform: rotate(-30deg);
+  }
+
+  :root:not([data-theme="light"]) .theme-btn .icon-sun {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-.hero-icon {
-  width: clamp(96px, 22vw, 120px);
-  height: auto;
-}
+/* ---- buttons and links shared by the hero and the closing card (A10) -------------------------- */
 
-h1 {
-  margin-top: 26px;
-  font-family: var(--font-serif);
-  font-size: clamp(44px, 9vw, 76px);
-  font-weight: 500;
-  letter-spacing: -0.02em;
-  line-height: 1.04;
-}
-
-.hero-promise {
-  max-width: 30ch;
-  margin-top: 16px;
-  color: var(--text-primary);
-  font-size: clamp(22px, 3.4vw, 28px);
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-  text-wrap: balance;
-}
-
-.hero-lede {
-  max-width: 620px;
-  margin-top: 16px;
-  color: var(--text-secondary);
-  font-size: clamp(17px, 2.2vw, 19px);
-  line-height: 1.6;
-  text-wrap: pretty;
-}
-
-.cta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  width: 100%;
-  margin-top: 36px;
-}
-
-/* The one thing to do: big, solid, unmistakable. */
 .btn-install {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  min-height: 66px;
-  padding: 14px 38px;
-  border-radius: 18px;
+  gap: 14px;
+  min-height: 60px;
+  padding: 14px 36px;
+  border-radius: 16px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 21px;
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  box-shadow: var(--shadow-raised);
-  transition: background-color 0.15s ease;
 }
 
 .btn-install:hover {
@@ -454,39 +565,29 @@ h1 {
 }
 
 .btn-install:focus-visible {
-  outline-width: 3px;
+  outline: 3px solid var(--accent);
   outline-offset: 4px;
-  border-radius: 18px;
+  border-radius: 16px;
 }
 
 .btn-install .icon {
-  width: 22px;
-  height: 22px;
-  stroke-width: 2.1;
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.2;
 }
 
 .cta-note {
   max-width: 480px;
   color: var(--text-secondary);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
-}
-
-.cta-note a,
-.trust-item a,
-.faq a,
-.aside-note a {
-  font-weight: 600;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
 }
 
 .code-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 4px;
+  min-height: 44px;
   color: var(--accent-text);
   font-size: 16px;
   font-weight: 600;
@@ -503,77 +604,1097 @@ h1 {
   height: 18px;
 }
 
-/* ---- small drawn pieces of the product, shared by the hero and the steps ---------------------- */
+/* ---- 2. hero ----------------------------------------------------------------------------------- */
 
-.badge {
+.hero {
+  padding: clamp(16px, 3vw, 44px) 0 clamp(72px, 9vw, 112px);
+}
+
+.hero-grid {
+  display: grid;
+  gap: 56px;
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 640px;
+}
+
+.hero-icon {
+  width: clamp(80px, 21vw, 96px);
+  height: auto;
+}
+
+h1 {
+  margin-top: 28px;
+  font-family: var(--font-serif);
+  font-size: clamp(40px, calc(15vw - 6.5px), 72px); /* 52 px at 390, one line down to 320 */
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+
+.hero-promise {
+  margin-top: 16px;
+  font-size: clamp(20px, 5.2vw, 24px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.34;
+  text-wrap: balance;
+}
+
+.hero-lede {
+  margin-top: 28px;
+  color: var(--text-secondary);
+  font-size: clamp(18px, 4.6vw, 20px);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 36px;
+}
+
+.cta .code-link {
+  margin-top: -8px;
+}
+
+@media (min-width: 1180px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 520px) 552px;
+    justify-content: space-between;
+    align-items: center;
+    gap: 48px;
+  }
+}
+
+/* The live memory (A2): five assistants wired to one repository card. */
+.live {
+  display: grid;
+  grid-template-columns: 192px minmax(0, 360px);
+  width: 100%;
+  max-width: 552px;
+  min-width: 0;
+  margin-inline: auto; /* centered under the copy while the hero is one column */
+}
+
+.lanes {
+  position: relative;
+  z-index: 1;
+  padding-top: 21px;
+}
+
+.lane {
+  position: relative;
+  height: 88px;
+  --travel: translateX(140px);
+}
+
+.lane[data-writer="claudeWork"] { --lane-color: var(--ai-claude); }
+.lane[data-writer="chatgpt"] { --lane-color: var(--ai-chatgpt); }
+.lane[data-writer="codex"] { --lane-color: var(--text-primary); }
+.lane[data-writer="cursor"] { --lane-color: var(--text-tertiary); }
+.lane[data-writer="claudeCode"] { --lane-color: var(--ai-code); }
+
+.lane .badge {
+  position: absolute;
+  top: 24px;
+  left: 0;
+  width: 40px;
+  height: 40px;
+  font-size: 12.5px;
+}
+
+.lane .badge.b-chatgpt,
+.lane .badge.b-code {
+  font-size: 11px;
+}
+
+.lane-label {
+  position: absolute;
+  top: 22px;
+  left: 54px;
+  max-width: 140px; /* up to the socket; no ellipsis, it would show while the status is hidden */
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.lane-status {
+  opacity: 0;
+}
+
+.wire {
+  position: absolute;
+  top: 43px;
+  left: 48px;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.wire-on {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: var(--lane-color);
+  opacity: 0;
+}
+
+.socket {
+  position: absolute;
+  top: 39.5px;
+  right: -4.5px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-raised);
+}
+
+.socket::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 999px;
+  background: var(--lane-color);
+  opacity: 0;
+}
+
+.travel {
+  position: absolute;
+  top: 39px;
+  left: 43px;
+  width: 10px;
+  height: 10px;
+}
+
+.dot {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--lane-color);
+  opacity: 0;
+}
+
+.ring {
+  position: absolute;
+  top: 38px;
+  right: -6px;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--lane-color);
+  border-radius: 999px;
+  opacity: 0;
+}
+
+/* The page's static picture: ChatGPT has just saved, its wire is lit. */
+.lane.is-last .wire-on,
+.lane.is-last .socket::after {
+  opacity: 1;
+}
+
+.repo {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-hairline);
+  border-radius: 20px;
+  background: var(--surface-raised);
+}
+
+.repo-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--surface-panel);
+}
+
+.repo-head > .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+
+.repo-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pause / play for the two loops. */
+.loop-btn {
   display: inline-grid;
   place-items: center;
   flex: none;
   width: 30px;
   height: 30px;
+  padding: 0;
+  border: 1px solid var(--line-hairline);
   border-radius: 999px;
-  background: var(--badge-color, var(--text-tertiary));
-  color: var(--badge-ink, var(--surface-paper));
-  font-size: 11.5px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+.loop-btn .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.pill-btn .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.loop-btn:hover,
+.pill-btn:hover {
+  border-color: var(--line-strong);
+  color: var(--text-primary);
+}
+
+/* Pressed means paused: the play icon on accent-soft. The name stays "Pause". */
+.loop-btn[aria-pressed="true"],
+.pill-btn[aria-pressed="true"] {
+  border-color: var(--accent-soft);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.loop-btn[aria-pressed="true"]:hover,
+.pill-btn[aria-pressed="true"]:hover {
+  border-color: var(--line-strong);
+  color: var(--accent-text);
+}
+
+.loop-btn:focus-visible,
+.pill-btn:focus-visible {
+  border-radius: 999px;
+}
+
+.icon-play,
+[aria-pressed="true"] > .icon-pause {
+  display: none;
+}
+
+[aria-pressed="true"] > .icon-play {
+  display: block;
+}
+
+/* Without JavaScript, or with reduced motion, nothing loops: no pause buttons. */
+html:not(.js) .loop-btn,
+html:not(.js) .pill-btn {
+  display: none;
+}
+
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 8px 20px;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.feed-title {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.feed-view {
+  height: calc(5 * var(--feed-row));
+  margin-bottom: 8px;
+  padding: 0 8px;
+  overflow: hidden;
+}
+
+.commit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: calc(var(--feed-row) - 4px);
+  margin-bottom: 4px;
+  padding: 0 12px;
+}
+
+.commit-hl {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  opacity: 0;
+}
+
+.commit.is-hl .commit-hl {
+  opacity: 1;
+}
+
+.commit .badge {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  font-size: 10px;
+}
+
+.commit .badge.b-chatgpt,
+.commit .badge.b-code {
+  font-size: 8.5px;
+}
+
+.commit-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.commit-msg,
+.commit-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-msg {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.commit-meta {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* On the highlight (lasting, or while a new row comes in), a step darker: tertiary on
+   accent-soft is only just AA in dark. */
+.commit.is-hl .commit-meta,
+.commit.is-entering .commit-meta {
+  color: var(--text-secondary);
+}
+
+.repo-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line-hairline);
+  color: var(--text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.repo-foot .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+
+/* Phones: the avatars in a row above the card, the wires vertical. */
+@media (max-width: 599px) {
+  .topbar {
+    padding-block: 16px; /* the brand and the controls already give a 44 px tap height */
+  }
+
+  .hero .btn-install {
+    width: 100%;
+  }
+
+  .live {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+  }
+
+  .lanes {
+    display: flex;
+    justify-content: space-between;
+    height: 92px;
+    padding: 0;
+  }
+
+  .lane {
+    width: 40px;
+    height: 92px;
+    --travel: translateY(44px);
+  }
+
+  .lane .badge {
+    top: 0;
+  }
+
+  .lane-label {
+    display: none;
+  }
+
+  .wire {
+    top: 48px;
+    bottom: 0;
+    left: 19px;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+
+  .socket {
+    top: auto;
+    right: auto;
+    bottom: -4.5px;
+    left: 15.5px;
+  }
+
+  .travel {
+    top: 43px;
+    left: 15px;
+  }
+
+  .ring {
+    top: auto;
+    right: auto;
+    bottom: -6px;
+    left: 14px;
+  }
+}
+
+/* Narrow phones: tighter header gaps, so "your-name/ai-memory" stays whole at 360. */
+@media (max-width: 399px) {
+  .repo-head {
+    gap: 8px;
+  }
+}
+
+/* Below 360 the lock gives way to the name (the "private" tag says the same), and the rows
+   tighten a little so the commit messages fit at 320. */
+@media (max-width: 359px) {
+  .repo-head > .icon {
+    display: none;
+  }
+
+  .repo-name {
+    font-size: 13px;
+  }
+
+  .commit {
+    padding: 0 8px;
+  }
+
+  .commit-msg {
+    font-size: 13px;
+  }
+}
+
+/* ---- 3. see it work (A3) ---------------------------------------------------------------------- */
+
+.see {
+  padding: clamp(56px, 7vw, 96px) 0 clamp(64px, 8vw, 104px);
+}
+
+.see-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  margin-bottom: 36px;
+}
+
+.see-head .section-head {
+  max-width: 640px;
+  margin-bottom: 0;
+}
+
+.see-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px 0 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr) 44px minmax(0, 1fr);
+  padding: 28px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 24px;
+  background: var(--surface-panel);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 380px;
+  overflow: hidden;
+  border: 1px solid var(--line-hairline);
+  border-radius: 16px;
+  background: var(--surface-raised);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-hairline);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.panel-head > .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+
+.panel-app {
+  font-weight: 600;
+}
+
+/* Wraps to a second line rather than losing its end. */
+.panel-ctx {
+  min-width: 0;
+  color: var(--text-tertiary);
+  font-size: 13px;
+}
+
+.file-path {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 16px 16px;
+}
+
+.bubble {
+  align-self: flex-end;
+  max-width: min(240px, 88%);
+  padding: 12px 16px;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--surface-sunken);
+  font-size: 14.5px;
+  line-height: 21px;
+}
+
+.reply {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.reply-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.typing {
+  position: absolute;
+  top: 7px;
+  left: 2px;
+  display: flex;
+  gap: 5px;
+  opacity: 0;
+}
+
+.typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--text-tertiary);
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.tool .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.answer {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.code-block {
+  display: block;
+  align-self: stretch;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface-sunken);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 19px;
+}
+
+.composer {
+  margin: 0 16px 16px;
+  padding: 11px 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 12px;
+  background: var(--surface-panel);
+  color: var(--text-tertiary);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* The memory file. */
+.doc-body {
+  gap: 12px;
+}
+
+.doc-title {
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 30px;
+}
+
+.doc-label {
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rule {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 37px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.rule-n {
+  flex: none;
+  width: 11px;
+  color: var(--accent-text);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 21px;
+}
+
+.rule-new {
+  background: var(--accent-soft);
+  font-weight: 500;
+}
+
+.rule-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.rule-new .tag {
+  padding-inline: 4px;
+}
+
+.rule-ring {
+  position: absolute;
+  inset: -3px;
+  border: 2px solid var(--accent);
+  border-radius: 15px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* When the panel is narrow, "just now" moves to a line of its own: the "via" line stays whole. */
+.doc-commit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: auto;
+  padding: 12px 4px 0;
+  border-top: 1px solid var(--line-hairline);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.doc-commit .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--text-secondary);
+}
+
+.doc-via {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+.doc-when {
+  flex: none;
+  margin-left: auto;
+  color: var(--text-tertiary);
+}
+
+/* Arrows between the panels, and the dot that crosses them. */
+.connector {
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--line-strong);
+  --cross: translateX(24px);
+}
+
+/* A hairline arrow, 20 × 10. */
+.connector > .icon {
+  width: 20px;
+  height: 10px;
+  stroke-width: 1.5;
+}
+
+.flow {
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 8px;
+  height: 8px;
+  margin-top: -4px;
+}
+
+.flow i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  opacity: 0;
+}
+
+/* The three steps under the stage: buttons that jump to a moment and pause. */
+.story-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 36px;
+}
+
+.story-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+.story-step:not(:disabled):hover {
+  color: var(--text-primary);
+}
+
+/* Without JavaScript the steps are disabled: they look the same, as a static indicator. */
+.story-step:disabled {
+  cursor: default;
+}
+
+.bar {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleX(var(--p, 1));
+  transform-origin: left center;
+}
+
+.story-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.story-n {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: -0.02em;
   line-height: 1;
 }
 
-.badge-sm {
-  width: 22px;
-  height: 22px;
-  font-size: 9px;
+.story-step[aria-current="step"] {
+  color: var(--text-primary);
 }
 
-.b-claude { --badge-color: var(--ai-claude); --badge-ink: var(--brand-ink); }
-.b-chatgpt { --badge-color: var(--ai-chatgpt); --badge-ink: var(--brand-ink); font-size: 10px; }
-.b-code { --badge-color: var(--ai-code); --badge-ink: var(--brand-ink); font-size: 10px; }
-.b-gemini { --badge-color: var(--ai-gemini); --badge-ink: var(--brand-ink); }
-.b-codex { --badge-color: var(--text-primary); --badge-ink: var(--surface-paper); }
-.b-cursor { --badge-color: var(--text-tertiary); --badge-ink: var(--surface-paper); }
-.b-vscode { --badge-color: var(--accent); --badge-ink: var(--on-accent); }
-.b-lm { --badge-color: var(--text-secondary); --badge-ink: var(--surface-paper); }
-.b-other { --badge-color: var(--surface-sunken); --badge-ink: var(--text-secondary); font-size: 16px; font-weight: 600; }
+.story-step[aria-current="step"] .story-row {
+  font-weight: 600;
+}
 
-.badge-sm.b-claude { font-size: 9px; }
+.story-step[aria-current="step"] .story-n {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* Narrower screens: the panels stack and the arrows point down. */
+@media (max-width: 959px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+    border-radius: 20px;
+  }
+
+  .panel {
+    min-height: 0;
+  }
+
+  .connector {
+    height: 40px;
+    --cross: translateY(24px);
+  }
+
+  .connector > .icon {
+    transform: rotate(90deg);
+  }
+
+  .flow {
+    top: 4px;
+    left: 50%;
+    margin: 0 0 0 -4px;
+  }
+
+  .doc-commit {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 719px) {
+  .story-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 28px;
+  }
+}
+
+/* ---- 4. how it works (A4-A6) ------------------------------------------------------------------ */
+
+.how {
+  padding: clamp(8px, 1.5vw, 16px) 0 clamp(72px, 9vw, 112px);
+}
+
+.steps {
+  display: grid;
+  gap: 32px;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.step-art {
+  display: grid;
+  place-items: center;
+  min-height: 248px;
+  padding: 28px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 20px;
+  background: var(--surface-panel);
+}
+
+.step-text h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 26px;
+}
+
+.step-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.step-text p {
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 26px;
+}
+
+.resume-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 48px;
+}
+
+.resume-note .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+}
+
+@media (min-width: 600px) and (max-width: 1099px) {
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 32px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  /* The three drawings share one height, so the titles line up. */
+  @supports (grid-template-rows: subgrid) {
+    .steps {
+      row-gap: 0;
+    }
+
+    .step {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      row-gap: 24px;
+    }
+  }
+}
 
 /* A tiny window of the product. */
 .mini {
   width: 100%;
+  max-width: 300px;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--line-hairline);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface-raised);
-  box-shadow: var(--shadow-raised);
   color: var(--text-primary);
   font-size: 13.5px;
   line-height: 1.35;
-  text-align: left;
 }
 
 .mini-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  padding: 9px 12px;
+  min-height: 33px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--line-hairline);
   background: var(--surface-panel);
   color: var(--text-tertiary);
-  font-size: 12.5px;
-}
-
-.mini-bar .icon {
-  width: 15px;
-  height: 15px;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .mini-dots {
   display: inline-flex;
   flex: none;
-  gap: 5px;
+  gap: 4px;
 }
 
 .mini-dots i {
@@ -591,22 +1712,6 @@ h1 {
   white-space: nowrap;
 }
 
-.mini-tag {
-  flex: none;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--success-soft);
-  color: var(--success);
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.mini-tag.tag-accent {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
 .mini-body {
   display: flex;
   flex-direction: column;
@@ -615,556 +1720,383 @@ h1 {
   padding: 16px;
 }
 
+/* Step 1: Cloudflare's deploy form. */
 .mini-label {
   color: var(--text-secondary);
+  font-family: var(--font-mono);
   font-size: 12px;
-  font-weight: 600;
   letter-spacing: 0.02em;
 }
 
 .mini-input {
   display: flex;
   align-items: center;
-  height: 38px;
+  height: 36px;
   padding: 0 12px;
-  border: 1.5px solid var(--accent);
-  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
   background: var(--surface-paper);
   font-size: 14px;
-  font-weight: 500;
 }
 
 .mini-caret {
   width: 1.5px;
-  height: 18px;
-  margin-left: 2px;
+  height: 17px;
+  margin-left: 1px;
   background: var(--accent);
 }
 
 .mini-hint {
   color: var(--text-tertiary);
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
-.mini-btn {
+.mini-press {
+  position: relative;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.mini-deploy {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex: none;
-  height: 30px;
-  padding: 0 12px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 12.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.mini-btn-ink {
-  align-self: flex-start;
   height: 34px;
-  margin-top: 4px;
-  padding: 0 16px;
+  padding: 0 20px;
+  border-radius: 8px;
   background: var(--text-primary);
-  color: var(--surface-panel);
+  color: var(--surface-raised);
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.mini-btn-quiet {
-  border: 1px solid var(--line-strong);
-  background: var(--surface-raised);
-  color: var(--text-primary);
+.pointer {
+  position: absolute;
+  top: 13px;
+  left: 56px;
+  width: 22px;
+  height: 22px;
 }
 
-/* The guided installer's four steps. */
-.mini-steps {
-  gap: 4px;
-  padding: 12px;
+.pointer svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--text-primary);
+  stroke: var(--surface-raised);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
 }
 
-.mini-step {
+/* Step 2: the guided installer's checklist. */
+.mini-check {
+  gap: 2px;
+  padding: 12px 16px;
+}
+
+.ck {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  min-height: 38px;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  color: var(--text-secondary);
+  min-height: 32px;
+  font-size: 14px;
   font-weight: 500;
+  line-height: 18px;
 }
 
-.mini-step > span:nth-child(2) {
-  flex: 1;
+.ck-label {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.mini-step.is-current {
-  border-color: var(--line-hairline);
-  background: var(--surface-paper);
-  color: var(--text-primary);
+.ck-3 .ck-label {
   font-weight: 600;
-  box-shadow: var(--shadow-raised);
 }
 
-.mini-step.is-todo {
-  color: var(--text-tertiary);
+.ck-4 .ck-label {
+  color: var(--text-secondary);
+  font-weight: 400;
 }
 
-.mini-mark {
-  display: inline-grid;
-  place-items: center;
+.ck-mark {
+  position: relative;
   flex: none;
   width: 22px;
   height: 22px;
+}
+
+.mk {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1;
 }
 
-.mini-mark .icon {
+.mk-base {
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+}
+
+.mk-cur {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.mk-done {
+  background: var(--success);
+  color: var(--on-accent);
+}
+
+.mk-done .icon {
   width: 14px;
   height: 14px;
   stroke-width: 2.6;
 }
 
-.is-done > .mini-mark {
-  background: var(--success);
-  color: var(--on-accent);
-}
-
-.is-current > .mini-mark {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
-.is-todo > .mini-mark {
-  border: 1.5px solid var(--line-strong);
-  color: var(--text-secondary);
-}
-
-/* The assistants, connected one way or another. */
-.mini-clients {
-  gap: 0;
-  padding: 6px 14px;
-}
-
-.mini-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  min-width: 0;
-  padding: 10px 0;
-}
-
-.mini-row + .mini-row {
-  border-top: 1px solid var(--line-hairline);
-}
-
-.mini-row .badge {
-  width: 26px;
-  height: 26px;
-  font-size: 10px;
-}
-
-.mini-name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.mini-cmd {
-  flex: 1 0 100%;
-  min-width: 0;
+/* Step 3: the terminal. */
+.term {
+  position: relative;
+  gap: 8px;
   overflow: hidden;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 19px;
 }
 
-.mini-ok {
+.tline {
+  white-space: pre;
+}
+
+.ttext {
+  position: relative;
+  display: inline-block;
+}
+
+/* Typing: a block the color of the terminal slides off the text, with the caret on its edge. */
+.tcover {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  background: var(--surface-raised);
+  opacity: 0;
+}
+
+.tcaret {
+  position: absolute;
+  top: 1px;
+  left: 0;
+  width: 1ch;
+  height: 17px;
+  background: var(--text-primary);
+}
+
+.term-ok {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  flex: none;
+  align-self: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 4px 12px 4px 8px;
+  border-radius: 999px;
+  background: var(--success-soft);
   color: var(--success);
-  font-size: 12.5px;
+  font-family: var(--font-ui);
+  font-size: 13px;
   font-weight: 600;
+  line-height: 16px;
 }
 
-.mini-ok .icon {
-  width: 15px;
-  height: 15px;
+.term-ok .icon {
+  width: 14px;
+  height: 14px;
   stroke-width: 2.4;
 }
 
-/* ---- hero illustration: many assistants, one private memory --------------------------------- */
+@media (max-width: 399px) {
+  .step-art {
+    padding: 20px 16px;
+  }
 
-.glance {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.35fr);
-  align-items: center;
-  gap: 20px;
-  width: 100%;
-  max-width: 860px;
-  margin-top: clamp(48px, 7vw, 72px);
-  padding: clamp(18px, 3vw, 28px);
-  border: 1px solid var(--line-hairline);
-  border-radius: 28px;
-  background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
-}
-
-.glance-sources {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-}
-
-.glance-sources li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 7px 14px 7px 7px;
-  border: 1px solid var(--line-hairline);
-  border-radius: 999px;
-  background: var(--surface-raised);
-  font-size: 15px;
-  font-weight: 500;
-  text-align: left;
-}
-
-.glance-sources li > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.glance-arrow {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.glance-arrow .icon {
-  width: 22px;
-  height: 22px;
-  stroke-width: 2;
-}
-
-.glance-memory .mini-bar {
-  padding: 11px 14px;
-  color: var(--text-secondary);
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.glance-files {
-  display: flex;
-  flex-direction: column;
-  padding: 8px 14px;
-}
-
-.glance-file {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 7px 0;
-  font-size: 13.5px;
-}
-
-.glance-file .mono {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.file-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--line-strong);
-}
-
-.glance-commit {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin: 0 10px 10px;
-  padding: 9px 10px;
-  border-radius: 10px;
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-  font-size: 12.5px;
-}
-
-.glance-commit-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.glance-when {
-  flex: none;
-  color: var(--text-tertiary);
-}
-
-/* ---- sections ------------------------------------------------------------------------------- */
-
-.section {
-  padding: clamp(56px, 9vw, 104px) 0;
-}
-
-.section-tight {
-  padding-top: 0;
-}
-
-.band {
-  border-top: 1px solid var(--line-hairline);
-  border-bottom: 1px solid var(--line-hairline);
-  background: var(--surface-sunken);
-}
-
-.section-head {
-  max-width: 680px;
-  margin-bottom: clamp(28px, 4vw, 44px);
-}
-
-h2 {
-  font-family: var(--font-serif);
-  font-size: clamp(34px, 5.2vw, 48px);
-  font-weight: 500;
-  letter-spacing: -0.018em;
-  line-height: 1.1;
-  text-wrap: balance;
-}
-
-.section-lede {
-  margin-top: 12px;
-  color: var(--text-secondary);
-  font-size: clamp(17px, 2vw, 19px);
-  line-height: 1.55;
-}
-
-.aside-note {
-  margin-top: 24px;
-  color: var(--text-tertiary);
-  font-size: 16px;
-  line-height: 1.55;
-}
-
-/* ---- how it works ---------------------------------------------------------------------------- */
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-}
-
-.step {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 12px;
-  border: 1px solid var(--line-hairline);
-  border-radius: 24px;
-  background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
-}
-
-.step-art {
-  display: grid;
-  place-items: center;
-  min-height: 236px;
-  padding: 22px;
-  border-radius: 16px;
-  background: var(--surface-sunken);
-}
-
-.step-art .mini {
-  max-width: 300px;
-}
-
-/* The drawings and the texts line up across the three cards. */
-@supports (grid-template-rows: subgrid) {
-  .step {
-    display: grid;
-    grid-row: span 2;
-    grid-template-rows: subgrid;
-    row-gap: 0;
+  .term {
+    font-size: 12px;
   }
 }
 
-.step-text {
-  padding: 22px 12px 14px;
+/* ---- 5. assistants (A7) ------------------------------------------------------------------------- */
+
+.assistants {
+  padding: 0 0 clamp(72px, 9vw, 112px);
 }
 
-.step h3 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
+.assistants .section-head {
+  margin-bottom: 32px;
 }
-
-.step-mark {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.step p {
-  margin-top: 12px;
-  color: var(--text-secondary);
-  font-size: 16.5px;
-  line-height: 1.6;
-}
-
-/* ---- assistants ------------------------------------------------------------------------------ */
 
 .ai-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 12px;
 }
 
 .ai {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 12px;
   max-width: 100%;
-  min-height: 48px;
-  padding: 8px 18px 8px 9px;
+  min-height: 46px;
+  padding: 8px 16px 8px 8px;
   border: 1px solid var(--line-hairline);
   border-radius: 999px;
-  background: var(--surface-panel);
-  font-size: 16.5px;
+  background: var(--surface-raised);
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 20px;
 }
 
 .ai .badge {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
 }
 
 .ai-sub {
   color: var(--text-tertiary);
-  font-size: 15px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 400;
 }
 
-.ai-other {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
+/* ---- 6. trust (A8) ----------------------------------------------------------------------------- */
 
-/* ---- trust ----------------------------------------------------------------------------------- */
+.band {
+  padding: clamp(64px, 8vw, 104px) 0 clamp(72px, 9vw, 112px);
+  border-block: 1px solid var(--line-hairline);
+  background: var(--surface-panel);
+}
 
 .trust {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 
-.trust-item {
+@media (min-width: 640px) {
+  .trust {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1000px) {
+  .trust {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.trust-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
-  padding: 26px 26px 28px;
+  padding: 28px;
   border: 1px solid var(--line-hairline);
   border-radius: 20px;
-  background: var(--surface-panel);
+  background: var(--surface-raised);
+}
+
+.trust-card:hover,
+.trust-card:focus-within {
+  border-color: var(--line-strong);
 }
 
 .trust-icon {
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   background: var(--accent-soft);
   color: var(--accent-text);
 }
 
 .trust-icon .icon {
-  width: 23px;
-  height: 23px;
+  width: 22px;
+  height: 22px;
 }
 
-.trust-item h3 {
-  margin-top: 18px;
-  font-size: 19px;
+.trust-card h3 {
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.005em;
-  line-height: 1.3;
+  line-height: 24px;
 }
 
-.trust-item p {
-  margin-top: 8px;
+.trust-card p {
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+/* ---- 7. FAQ (A9) ------------------------------------------------------------------------------- */
+
+.faq-section {
+  padding: clamp(72px, 9vw, 112px) 0;
+}
+
+.faq-grid {
+  display: grid;
+  gap: 32px;
+}
+
+@media (min-width: 1100px) {
+  .faq-grid {
+    grid-template-columns: 336px minmax(0, 720px);
+    justify-content: space-between;
+    align-items: start;
+    gap: 64px;
+  }
+}
+
+.faq-head h2 {
+  margin-top: 16px;
+}
+
+.faq-readme {
+  max-width: 480px;
+  margin-top: 16px;
   color: var(--text-secondary);
   font-size: 16px;
-  line-height: 1.6;
+  line-height: 26px;
 }
 
-/* ---- FAQ --------------------------------------------------------------------------------------- */
-
-.faq {
-  max-width: 860px;
-  padding: 6px 28px;
-  border: 1px solid var(--line-hairline);
-  border-radius: 24px;
-  background: var(--surface-panel);
-  box-shadow: var(--shadow-card);
-}
-
-.faq details + details {
+.faq details {
   border-top: 1px solid var(--line-hairline);
 }
 
+.faq details:last-child {
+  border-bottom: 1px solid var(--line-hairline);
+}
+
 .faq summary {
-  position: relative;
-  display: block;
-  padding: 20px 44px 20px 0;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 24px 4px 24px 0;
   font-size: 18px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 26px;
   list-style: none;
   cursor: pointer;
+}
+
+.faq summary > span {
+  flex: 1;
+  min-width: 0;
 }
 
 .faq summary::-webkit-details-marker {
@@ -1175,38 +2107,23 @@ h2 {
   color: var(--accent-text);
 }
 
-/* A plus that turns into a minus. */
-.faq summary::before,
-.faq summary::after {
-  content: "";
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  width: 14px;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 2px;
-  background: var(--text-tertiary);
-  transition: transform 0.2s ease;
-}
-
-.faq summary::after {
-  transform: rotate(90deg);
-}
-
-.faq details[open] summary::after {
-  transform: rotate(0deg);
-}
-
 .faq summary:focus-visible {
   outline-offset: 2px;
 }
 
-.faq details p {
-  padding: 0 0 22px;
+.chevron {
   color: var(--text-secondary);
-  font-size: 16.5px;
-  line-height: 1.65;
+}
+
+.faq details[open] .chevron {
+  transform: rotate(180deg);
+}
+
+.faq details p {
+  padding: 0 56px 24px 0;
+  color: var(--text-secondary);
+  font-size: 16px;
+  line-height: 26px;
 }
 
 .faq code {
@@ -1218,38 +2135,73 @@ h2 {
   white-space: nowrap;
 }
 
-/* ---- closing call to action -------------------------------------------------------------------- */
+@media (max-width: 599px) {
+  .faq summary {
+    font-size: 17px;
+  }
 
-.section-last {
-  padding-top: 0;
+  .faq details p {
+    padding-right: 0;
+  }
+}
+
+/* ---- 8. closing call to action ------------------------------------------------------------------- */
+
+.closing-section {
+  padding: 0 0 clamp(72px, 9vw, 112px);
 }
 
 .closing {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  padding: clamp(40px, 7vw, 72px) clamp(20px, 5vw, 64px);
+  gap: 20px;
+  padding: clamp(48px, 7vw, 72px) clamp(20px, 5vw, 48px);
+  border: 1px solid var(--line-hairline);
   border-radius: 28px;
-  background: var(--accent-soft);
+  background: var(--surface-panel);
   text-align: center;
 }
 
+.closing-icon {
+  width: clamp(64px, 17vw, 80px);
+  height: auto;
+}
+
 .closing-motto {
-  max-width: 460px;
-  margin-bottom: 10px;
-  color: var(--accent-text);
-  font-family: var(--font-serif);
-  font-size: clamp(19px, 2.4vw, 22px);
-  font-style: italic;
-  line-height: 1.5;
-}
-
-.closing .cta-note {
+  max-width: 560px;
   color: var(--text-secondary);
+  font-family: var(--font-serif);
+  font-size: clamp(20px, 5vw, 24px);
+  font-style: italic;
+  line-height: 1.42;
+  text-wrap: balance;
 }
 
-/* ---- footer ------------------------------------------------------------------------------------ */
+.closing-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+}
+
+@media (max-width: 599px) {
+  .closing {
+    border-radius: 24px;
+  }
+
+  .closing-cta,
+  .closing .btn-install {
+    width: 100%;
+  }
+
+  .closing .btn-install {
+    padding-inline: 20px;
+  }
+}
+
+/* ---- 9. footer ----------------------------------------------------------------------------------- */
 
 .footer {
   border-top: 1px solid var(--line-hairline);
@@ -1259,13 +2211,13 @@ h2 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 12px 28px;
-  padding-top: 28px;
-  padding-bottom: 36px;
+  padding: 20px 0 36px;
 }
 
 .brand-small {
-  font-size: 19px;
+  font-size: 18px;
 }
 
 .brand-small .brand-mark {
@@ -1273,149 +2225,468 @@ h2 {
   height: 28px;
 }
 
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 28px;
+}
+
 .footer-link {
-  font-size: 15.5px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.footer-link:hover {
   text-decoration: underline;
-  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 
 .footer-note {
-  margin-left: auto;
   color: var(--text-tertiary);
-  font-size: 15px;
+  font-size: 14px;
 }
 
-/* ---- smaller screens ----------------------------------------------------------------------------- */
-
-@media (max-width: 960px) {
-  .steps {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 560px;
+@media (max-width: 599px) {
+  .footer-inner,
+  .footer-links {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .trust {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .glance {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 16px;
-  }
-
-  .glance-sources {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .glance-arrow {
-    transform: rotate(90deg);
-  }
-
-  .glance-memory {
-    max-width: 420px;
-  }
-
-  .trust {
-    grid-template-columns: minmax(0, 1fr);
+  .footer-links {
+    gap: 0;
   }
 
   .footer-note {
-    flex-basis: 100%;
-    margin-left: 0;
+    margin-top: 8px;
   }
 }
 
-@media (max-width: 560px) {
-  .topbar {
-    padding-top: 14px;
-    padding-bottom: 14px;
-  }
+/* ---- small phones -------------------------------------------------------------------------------- */
 
+@media (max-width: 380px) {
   .brand {
     gap: 10px;
-    font-size: 19px;
+    font-size: 17px;
   }
 
-  .brand-mark {
+  .topbar .brand-mark {
     width: 30px;
     height: 30px;
   }
 
+  .segmented button {
+    min-width: 38px;
+    padding: 0 8px;
+  }
+}
+
+/* ======================================================================================== motion */
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+
+/* A2: one commit, 4.2 s. The wire lights (200 ms), stays lit, then dims from 2.4 s. */
+@keyframes wire-lit {
+  0% { opacity: 0; }
+  4.8% { opacity: 1; }
+  57.1% { opacity: 1; }
+  71.4% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes travel {
+  from { transform: none; }
+  to { transform: var(--travel); }
+}
+
+/* The dot fades in over 120 ms, arrives at 900 ms, then goes out. */
+@keyframes dot-life {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes ring {
+  from { opacity: 0.6; transform: none; }
+  to { opacity: 0; transform: scale(2.2); }
+}
+
+@keyframes feed-slide {
+  from { transform: translateY(calc(-1 * var(--feed-row))); }
+  to { transform: none; }
+}
+
+@keyframes appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes vanish {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* A3 */
+@keyframes typing {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+@keyframes cross {
+  0% { opacity: 0; transform: none; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: var(--cross); }
+}
+
+@keyframes pulse-ring {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+/* A4 */
+@keyframes press {
+  0% { transform: none; animation-timing-function: cubic-bezier(0.4, 0, 1, 1); }
+  37.5% { transform: scale(0.96); animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+  100% { transform: none; }
+}
+
+/* A5: labels hold their earlier look, then snap to the drawn one (no fade). */
+@keyframes ck-current {
+  from, to { color: var(--text-primary); font-weight: 600; }
+}
+
+@keyframes ck-todo {
+  from, to { color: var(--text-secondary); font-weight: 400; }
+}
+
+@keyframes ck-todo-then-current {
+  0% { color: var(--text-secondary); font-weight: 400; }
+  42.857% { color: var(--text-primary); font-weight: 600; }
+}
+
+/* A6 */
+@keyframes type-cover {
+  from { opacity: 1; transform: none; }
+  to { opacity: 1; transform: translateX(100%); }
+}
+
+@keyframes caret-blink {
+  0% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes caret-hide {
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Paused loops: off screen, tab hidden, or the Pause button. */
+  .is-paused *,
+  .is-paused *::before,
+  .is-paused *::after {
+    animation-play-state: paused !important;
+  }
+
+  /* A10: buttons and the theme toggle. */
   .btn-install {
-    width: 100%;
-    max-width: 420px;
-    padding: 14px 24px;
-    font-size: 20px;
+    transition: background-color 150ms ease;
   }
 
-  .glance-sources li {
-    padding: 5px 12px 5px 5px;
-    font-size: 14px;
+  .btn-install .icon {
+    transition: transform 150ms var(--ease-out);
   }
 
-  .glance-sources .badge {
-    width: 26px;
-    height: 26px;
-    font-size: 10px;
+  .btn-install:hover .icon {
+    transform: translate(2px, -2px);
   }
 
-  .glance-when {
+  .theme-btn .icon {
+    transition: opacity 200ms var(--ease-out), transform 0s linear 200ms;
+  }
+
+  /* The incoming icon turns into place while it fades in. */
+  :root:not([data-theme="dark"]) .theme-btn .icon-moon,
+  :root[data-theme="dark"] .theme-btn .icon-sun {
+    transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+  }
+
+  /* A1: the hero comes in once, on load. */
+  html.js .rise {
+    opacity: 0;
+  }
+
+  html.js.is-ready .rise {
+    animation: rise 600ms var(--ease-out) both;
+  }
+
+  html.js.is-ready .rise-1 { animation-delay: 80ms; }
+  html.js.is-ready .rise-2 { animation-delay: 160ms; }
+  html.js.is-ready .rise-3 { animation-delay: 240ms; }
+  html.js.is-ready .rise-4 { animation-delay: 320ms; }
+  html.js.is-ready .rise-5 { animation-delay: 400ms; }
+
+  /* A2: the live feed. main.js adds the classes; the next commit starts when the wire's
+     4.2 s animation ends, so pausing the animations pauses the whole cycle. */
+  .lane.is-writing .wire-on,
+  .lane.is-writing .socket::after,
+  .lane.is-writing .lane-status {
+    animation: wire-lit 4200ms linear both;
+  }
+
+  .lane.is-writing .travel {
+    animation: travel 900ms var(--ease-in-out) 200ms both;
+  }
+
+  .lane.is-writing .dot {
+    animation: dot-life 1000ms linear 200ms both;
+  }
+
+  .lane.is-writing .ring {
+    animation: ring 400ms var(--ease-out) 1100ms forwards;
+  }
+
+  .feed.is-shifting {
+    animation: feed-slide 500ms var(--ease-out) 1100ms both;
+  }
+
+  .commit.is-entering {
+    animation: appear 300ms linear 1200ms both;
+  }
+
+  .commit.is-entering .commit-hl {
+    opacity: 1;
+    animation: vanish 1200ms linear 2400ms both;
+  }
+
+  .commit.is-leaving {
+    animation: vanish 250ms linear 1100ms both;
+  }
+
+  /* A3: every piece of the story is already in the page; main.js switches .is-on. */
+  html.js .story .cue {
+    transition: opacity 300ms var(--ease-out), transform 300ms var(--ease-out);
+  }
+
+  html.js .story .cue-fade {
+    transition-duration: 200ms;
+  }
+
+  html.js .story .cue:not(.is-on) {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  html.js .story .cue-fade:not(.is-on) {
+    transform: none;
+  }
+
+  html.js .story .cue-pop:not(.is-on) {
+    transform: scale(0.9);
+  }
+
+  .typing.is-on {
+    opacity: 1;
+  }
+
+  .typing.is-on i {
+    animation: typing 600ms linear infinite;
+  }
+
+  .typing.is-on i:nth-child(2) { animation-delay: 200ms; }
+  .typing.is-on i:nth-child(3) { animation-delay: 400ms; }
+
+  .flow.is-on i {
+    animation: cross 400ms var(--ease-in-out) both;
+  }
+
+  .rule-ring.is-on {
+    animation: pulse-ring 800ms var(--ease-in-out) both;
+  }
+
+  .story .panel {
+    transition: opacity 400ms linear;
+  }
+
+  .story.is-fading .panel {
+    opacity: 0;
+  }
+
+  .story.no-anim *,
+  .story.no-anim *::before,
+  .story.no-anim *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* A4: the pointer glides onto Deploy and presses it. */
+  html.js .art-deploy:not(.is-visible) .pointer {
+    opacity: 0;
+    transform: translate(40px, 30px);
+  }
+
+  html.js .art-deploy.is-visible .pointer {
+    transition: opacity 700ms var(--ease-out) 200ms, transform 700ms var(--ease-out) 200ms;
+  }
+
+  html.js .art-deploy.is-visible .mini-press {
+    animation: press 320ms linear 900ms;
+  }
+
+  /* A5: the checklist ticks itself. */
+  html.js .art-check:not(.is-visible) .ck-1 .mk-done,
+  html.js .art-check:not(.is-visible) .ck-2 .mk-done {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  html.js .art-check:not(.is-visible) .ck-2 .mk-cur,
+  html.js .art-check:not(.is-visible) .ck-3 .mk-cur,
+  html.js .art-check:not(.is-visible) .ck-tag {
+    opacity: 0;
+  }
+
+  html.js .art-check:not(.is-visible) .ck-1 .ck-label {
+    font-weight: 600;
+  }
+
+  html.js .art-check:not(.is-visible) .ck-2 .ck-label,
+  html.js .art-check:not(.is-visible) .ck-3 .ck-label {
+    color: var(--text-secondary);
+    font-weight: 400;
+  }
+
+  html.js .art-check.is-visible .ck-1 .mk-done {
+    transition: opacity 250ms var(--ease-out) 300ms, transform 250ms var(--ease-out) 300ms;
+  }
+
+  html.js .art-check.is-visible .ck-2 .mk-cur {
+    transition: opacity 200ms linear 300ms;
+  }
+
+  html.js .art-check.is-visible .ck-2 .mk-done {
+    transition: opacity 250ms var(--ease-out) 700ms, transform 250ms var(--ease-out) 700ms;
+  }
+
+  html.js .art-check.is-visible .ck-tag {
+    transition: opacity 200ms linear 700ms;
+  }
+
+  html.js .art-check.is-visible .ck-3 .mk-cur {
+    transition: opacity 200ms linear 1100ms;
+  }
+
+  html.js .art-check.is-visible .ck-1 .ck-label {
+    animation: ck-current 300ms step-end;
+  }
+
+  html.js .art-check.is-visible .ck-2 .ck-label {
+    animation: ck-todo-then-current 700ms step-end;
+  }
+
+  html.js .art-check.is-visible .ck-3 .ck-label {
+    animation: ck-todo 1100ms step-end;
+  }
+
+  /* A6: the two commands type themselves, then "Connected". */
+  html.js .art-term:not(.is-visible) .tcover {
+    opacity: 1;
+  }
+
+  html.js .art-term:not(.is-visible) .tline-2 {
+    opacity: 0;
+  }
+
+  html.js .art-term:not(.is-visible) .term-ok {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  /* The caret rests until the reveal, then blinks only until it hides: nothing keeps running. */
+  html.js .art-term.is-visible .tline-1 .tcover {
+    animation: type-cover 1200ms steps(28, end) 300ms both;
+  }
+
+  html.js .art-term.is-visible .tline-1 .tcaret {
+    animation: caret-blink 1s step-end 2, caret-hide 1ms linear 1800ms forwards;
+  }
+
+  html.js .art-term.is-visible .tline-2 {
+    transition: opacity 0s linear 1800ms;
+  }
+
+  html.js .art-term.is-visible .tline-2 .tcover {
+    animation: type-cover 900ms steps(22, end) 1800ms both;
+  }
+
+  html.js .art-term.is-visible .tline-2 .tcaret {
+    animation: caret-blink 1s step-end 3, caret-hide 1ms linear 2900ms forwards;
+  }
+
+  html.js .art-term.is-visible .term-ok {
+    transition: opacity 250ms var(--ease-out) 2900ms, transform 250ms var(--ease-out) 2900ms;
+  }
+
+  /* A7: the assistant chips, one after the other. */
+  html.js .ai-list:not(.is-visible) .ai {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  html.js .ai-list.is-visible .ai {
+    transition: opacity 400ms var(--ease-out), transform 400ms var(--ease-out);
+  }
+
+  html.js .ai-list.is-visible .ai:nth-child(2) { transition-delay: 50ms; }
+  html.js .ai-list.is-visible .ai:nth-child(3) { transition-delay: 100ms; }
+  html.js .ai-list.is-visible .ai:nth-child(4) { transition-delay: 150ms; }
+  html.js .ai-list.is-visible .ai:nth-child(5) { transition-delay: 200ms; }
+  html.js .ai-list.is-visible .ai:nth-child(6) { transition-delay: 250ms; }
+  html.js .ai-list.is-visible .ai:nth-child(7) { transition-delay: 300ms; }
+  html.js .ai-list.is-visible .ai:nth-child(8) { transition-delay: 350ms; }
+  html.js .ai-list.is-visible .ai:nth-child(9) { transition-delay: 400ms; }
+
+  /* A8: a trust card lifts a little. */
+  .trust-card {
+    transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out);
+  }
+
+  .trust-card:hover,
+  .trust-card:focus-within {
+    transform: translateY(-3px);
+  }
+
+  /* A9: FAQ rows. The height snaps open; the answer fades in. */
+  .chevron {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  .faq details[open] p {
+    animation: fade-up 200ms var(--ease-out);
+  }
+}
+
+/* Reduced motion: no loops, so no pause buttons; the story still jumps between its steps. */
+@media (prefers-reduced-motion: reduce) {
+  .loop-btn,
+  .pill-btn {
     display: none;
   }
 
-  .step-art {
-    min-height: 0;
-    padding: 16px;
-  }
-
-  .step-text {
-    padding: 18px 8px 10px;
-  }
-
-  .trust-item {
-    padding: 22px 20px 24px;
-  }
-
-  .faq {
-    padding: 4px 18px;
-    border-radius: 20px;
-  }
-
-  .faq summary {
-    padding-right: 36px;
-    font-size: 17px;
-  }
-
-  .faq details p {
-    font-size: 16px;
-  }
-
-  .closing {
-    border-radius: 22px;
-  }
-}
-
-@media (max-width: 380px) {
-  .brand {
-    font-size: 17px;
-  }
-
-  .segmented button {
-    min-width: 38px;
-    padding: 0 9px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .btn-install,
-  .faq summary::before,
-  .faq summary::after {
-    transition: none;
+  html.js .story .cue:not(.is-on) {
+    opacity: 0;
   }
 }

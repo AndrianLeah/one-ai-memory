@@ -1,8 +1,10 @@
 /*
- * One AI Memory, the landing page: language (English or Italian) and theme (light or dark).
+ * One AI Memory, the landing page: language (English or Italian), theme (light or dark) and
+ * the page's small animations.
  * Loaded in <head> on purpose: it sets the theme and the language before the first paint.
  * The English text lives in index.html, so the page reads fine without JavaScript; the
- * Italian text is below. Nothing leaves the browser: the two choices stay in localStorage.
+ * Italian text is below, next to the English of the few texts this script writes itself.
+ * Nothing leaves the browser: the two choices stay in localStorage.
  */
 (function () {
   "use strict";
@@ -29,17 +31,45 @@
       'Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
     "cta.code": "Guarda il codice su GitHub",
 
-    "glance.claudeWork": "Claude lavoro",
-    "glance.claudeHome": "Claude personale",
-    "glance.repo": "tuo-nome/memoria-ai",
-    "glance.private": "privato",
-    "glance.protected": "protetto",
-    "glance.f2": "progetti/sito-web.md",
-    "glance.f3": "lezioni.md",
-    "glance.f4": "proposte.md",
-    "glance.via": "via: Claude lavoro · Claude",
-    "glance.when": "2 min fa",
+    "live.alt":
+      "Illustrazione: Claude, ChatGPT, Codex, Cursor e Claude Code scrivono tutti nello stesso repository privato, e ogni modifica compare lì come un commit.",
+    "live.saving": " · scrive…",
+    "live.repo": "tuo-nome/memoria-ai",
+    "live.private": "privato",
+    "live.recent": "Modifiche recenti",
+    "live.newest": "dalla più recente",
+    "live.foot": "Ogni modifica è un commit che puoi leggere su GitHub.",
+    "writer.claudeWork": "Claude lavoro",
 
+    "see.eyebrow": "In pratica",
+    "see.title": "Vedilo all'opera",
+    "see.lede":
+      "Ecco il viaggio di una regola: da Claude, nella tua memoria, fino a ChatGPT in una chat successiva.",
+    "see.tag": "Esempio illustrativo",
+    "see.you": "Tu:",
+    "see.c.ctx": "account di lavoro",
+    "see.c.user": "Da ora in poi in questo progetto usiamo pnpm.",
+    "see.c.answer": "Fatto. L'ho salvato in progetti/sito-web.md, così lo trovano anche gli altri assistenti.",
+    "see.c.composer": "Rispondi a Claude…",
+    "see.m.path": "progetti/sito-web.md",
+    "see.m.title": "Sito web",
+    "see.m.rules": "Regole del progetto",
+    "see.m.r1": "Fai il deploy solo dal branch main.",
+    "see.m.r2": "Le immagini vanno in public/img.",
+    "see.m.r3": "Usa pnpm, non npm.",
+    "see.m.new": "nuova",
+    "see.m.via": "via: Claude lavoro · Claude",
+    "see.m.when": "adesso",
+    "see.g.ctx": "più tardi, nuova chat",
+    "see.g.user": "Installa le dipendenze.",
+    "see.g.answer": "La tua memoria dice che questo progetto usa pnpm, non npm, quindi il comando da lanciare è questo:",
+    "see.g.composer": "Scrivi a ChatGPT…",
+    "see.steps": "I passi dell'esempio",
+    "see.s1": "Lo dici a Claude una volta",
+    "see.s2": "Finisce nella tua memoria, come commit",
+    "see.s3": "ChatGPT lo ritrova più tardi",
+
+    "how.eyebrow": "Installazione",
     "how.title": "Come funziona",
     "how.lede": "Tre passi. Niente da installare sul computer, nessun token o chiave da copiare.",
     "art1.value": "mario-rossi",
@@ -56,21 +86,22 @@
     "how.s2.title": "Apri il tuo indirizzo",
     "how.s2.text":
       "Alla fine Cloudflare ti mostra un indirizzo che finisce con .workers.dev. Aprilo: l'installazione guidata ti fa creare su GitHub, in pochi clic, la tua app e il repository privato della memoria. Poi ti chiede come ti chiami e quali regole valgono per tutti gli assistenti.",
-    "art3.add": "Aggiungi",
-    "art3.install": "Installa",
+    "art3.term": "Terminale",
     "art3.connected": "Collegato",
     "how.s3.title": "Collega gli assistenti",
     "how.s3.text":
       "Claude con un clic, una volta per account. Per gli altri c'è un pulsante di installazione, un comando pronto da copiare o qualche passo guidato. La prima volta dai un nome al collegamento e scegli se l'assistente può anche scrivere.",
     "how.resume": "Ti fermi a metà? Riapri il tuo indirizzo e riparti da dove eri.",
 
-    "ai.title": "Con quali assistenti",
+    "ai.eyebrow": "Compatibilità",
+    "ai.title": "Con quali assistenti funziona",
     "ai.lede": "Con questi, e con ogni altra app che si collega a server MCP remoti con OAuth. Tutti ricevono le stesse regole, nello stesso modo.",
     "ai.claude": "web, desktop e telefono",
     "ai.other": "Zed, Warp, Raycast, Devin…",
     "ai.note":
       "Più account Claude? Ognuno ha il suo collegamento, con il suo nome. Con ChatGPT il collegamento completo c'è sui piani Business, Enterprise ed Edu.",
 
+    "trust.eyebrow": "Privacy",
     "trust.title": "Perché fidarsi",
     "trust.lede": "La memoria è tua in ogni senso: dove sta, chi la legge, cosa ci finisce dentro.",
     "trust.repo.title": "Nel tuo GitHub, privata",
@@ -90,9 +121,12 @@
       "Password, chiavi API, token, numeri di carta, IBAN e codici fiscali vengono bloccati prima di finire in memoria. Se vuoi salvarne uno lo stesso, l'ultima parola è tua.",
     "trust.open.title": "Open source",
     "trust.open.text":
-      'Il codice è pubblico: puoi leggere cosa fa, verificarlo e migliorarlo, <a href="https://github.com/AndrianLeah/one-ai-memory">su GitHub</a>.',
+      'Il codice è pubblico, con licenza MIT: puoi leggere cosa fa, verificarlo e migliorarlo, <a href="https://github.com/AndrianLeah/one-ai-memory">su GitHub</a>.',
 
+    "faq.eyebrow": "Domande",
     "faq.title": "Domande frequenti",
+    "faq.readme":
+      'Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> su GitHub spiega il resto, compresa l\'installazione manuale.',
     "faq.cost.q": "Quanto costa?",
     "faq.cost.a":
       "Niente. One AI Memory è gratuito e open source, e per l'uso personale bastano i piani gratuiti di GitHub e di Cloudflare.",
@@ -118,8 +152,71 @@
     "end.title": "Bastano tre minuti",
     "end.motto": "Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.",
     "footer.code": "Il codice su GitHub",
-    "footer.note": "Fatto con cura, senza tracciamento."
+    "footer.license": "Licenza MIT",
+    "footer.note": "Fatto con cura, senza tracciamento.",
+
+    // The two Pause buttons keep one name: aria-pressed="true" says the animation is paused.
+    "loop.feed": "Metti in pausa l'animazione della memoria",
+    "loop.story": "Metti in pausa l'esempio",
+    "loop.short": "Pausa",
+
+    // Written by this script (see EN below).
+    "feed.age0": "adesso",
+    "feed.age1": "4 minuti fa",
+    "feed.age2": "18 minuti fa",
+    "feed.age3": "1 ora fa",
+    "feed.age4": "ieri",
+    "feed.gradle": "Aggiunge una lezione su Gradle",
+    "feed.status": "Aggiorna lo stato del progetto",
+    "feed.ci": "Annota perché il test CI fallisce",
+    "feed.api": "Regola per i nomi delle API",
+    "feed.release": "Salva la checklist del rilascio",
+    "feed.s1": "Registra una scelta sul database",
+    "feed.s2": "Regola per i messaggi di commit",
+    "feed.s3": "Annota il nuovo endpoint API",
+    "feed.s4": "Riassume la riunione di oggi",
+    "feed.s5": "Salva le note sul setup del server",
+    "feed.s6": "Aggiunge una lezione su Docker",
+    "feed.s7": "Aggiorna i prossimi passi",
+    "feed.s8": "Propone una regola per le review"
   };
+
+  // The English of the texts this script writes itself: the hero feed.
+  var EN = {
+    "writer.claudeWork": "Claude work",
+    "writer.chatgpt": "ChatGPT",
+    "writer.codex": "Codex",
+    "writer.cursor": "Cursor",
+    "writer.claudeCode": "Claude Code",
+    "feed.age0": "just now",
+    "feed.age1": "4 minutes ago",
+    "feed.age2": "18 minutes ago",
+    "feed.age3": "1 hour ago",
+    "feed.age4": "yesterday",
+    "feed.gradle": "Adds a lesson about Gradle",
+    "feed.status": "Updates the project status",
+    "feed.ci": "Notes why the CI test fails",
+    "feed.api": "Adds a rule for API names",
+    "feed.release": "Saves the release checklist",
+    "feed.s1": "Records a database decision",
+    "feed.s2": "Adds a rule for commit messages",
+    "feed.s3": "Notes the new API endpoint",
+    "feed.s4": "Sums up today's meeting",
+    "feed.s5": "Saves the server setup notes",
+    "feed.s6": "Adds a lesson about Docker",
+    "feed.s7": "Updates the next steps",
+    "feed.s8": "Proposes a rule for reviews"
+  };
+
+  function has(dict, key) {
+    return Object.prototype.hasOwnProperty.call(dict, key);
+  }
+
+  // A text written by this script, in the current language (names fall back to English).
+  function t(key) {
+    if (lang === "it" && has(IT, key)) return IT[key];
+    return has(EN, key) ? EN[key] : "";
+  }
 
   function load(key) {
     try {
@@ -137,6 +234,10 @@
     }
   }
 
+  function each(list, fn) {
+    for (var i = 0; i < list.length; i++) fn(list[i], i);
+  }
+
   /* ---- theme ------------------------------------------------------------------------------ */
 
   var darkQuery = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
@@ -152,11 +253,13 @@
 
   function syncTheme() {
     var theme = currentTheme();
-    var toggles = document.querySelectorAll("[data-theme-toggle]");
-    for (var i = 0; i < toggles.length; i++) toggles[i].setAttribute("aria-pressed", String(theme === "dark"));
+    each(document.querySelectorAll("[data-theme-toggle]"), function (toggle) {
+      toggle.setAttribute("aria-pressed", String(theme === "dark"));
+    });
     if (chosenTheme()) {
-      var metas = document.querySelectorAll('meta[name="theme-color"]');
-      for (var j = 0; j < metas.length; j++) metas[j].setAttribute("content", CANVAS[theme]);
+      each(document.querySelectorAll('meta[name="theme-color"]'), function (meta) {
+        meta.setAttribute("content", CANVAS[theme]);
+      });
     }
   }
 
@@ -185,11 +288,11 @@
 
   // The English of every translatable element, read from the page once.
   var english = [];
+  // Parts of the page that write their own text and repaint when the language changes.
+  var onLang = [];
 
   function collect() {
-    var nodes = document.querySelectorAll("[data-i18n], [data-i18n-html], [data-i18n-attr]");
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
+    each(document.querySelectorAll("[data-i18n], [data-i18n-html], [data-i18n-attr]"), function (el) {
       var entry = { el: el, attrs: [] };
       if (el.hasAttribute("data-i18n")) {
         entry.textKey = el.getAttribute("data-i18n");
@@ -200,21 +303,20 @@
         entry.html = el.innerHTML;
       }
       if (el.hasAttribute("data-i18n-attr")) {
-        var pairs = el.getAttribute("data-i18n-attr").split(";");
-        for (var k = 0; k < pairs.length; k++) {
-          var parts = pairs[k].split(":");
+        each(el.getAttribute("data-i18n-attr").split(";"), function (pair) {
+          var parts = pair.split(":");
           var name = (parts[0] || "").trim();
           var key = (parts[1] || "").trim();
           if (name && key) entry.attrs.push({ name: name, key: key, value: el.getAttribute(name) || "" });
-        }
+        });
       }
       english.push(entry);
-    }
+    });
   }
 
   function translated(key, fallback, next) {
     if (next === "en") return fallback;
-    if (Object.prototype.hasOwnProperty.call(IT, key)) return IT[key];
+    if (has(IT, key)) return IT[key];
     if (window.console) console.warn("[one-ai-memory] missing Italian text: " + key);
     return fallback;
   }
@@ -222,48 +324,439 @@
   function applyLang(next) {
     lang = next;
     root.setAttribute("lang", next);
-    for (var i = 0; i < english.length; i++) {
-      var entry = english[i];
+    each(english, function (entry) {
       if (entry.textKey) entry.el.textContent = translated(entry.textKey, entry.text, next);
       // Only the constant strings above and the page's own markup ever go through innerHTML.
       if (entry.htmlKey) entry.el.innerHTML = translated(entry.htmlKey, entry.html, next);
-      for (var k = 0; k < entry.attrs.length; k++) {
-        var attr = entry.attrs[k];
+      each(entry.attrs, function (attr) {
         entry.el.setAttribute(attr.name, translated(attr.key, attr.value, next));
+      });
+    });
+    each(document.querySelectorAll("[data-set-lang]"), function (button) {
+      button.setAttribute("aria-pressed", String(button.getAttribute("data-set-lang") === next));
+    });
+    each(onLang, function (repaint) {
+      repaint();
+    });
+  }
+
+  /* ---- motion: shared pieces -------------------------------------------------------------- */
+
+  var motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+
+  function reducedMotion() {
+    return !!(motionQuery && motionQuery.matches);
+  }
+
+  // True when enough of a block is on screen: a share of it, or of the screen for tall blocks.
+  function onScreen(entry, share) {
+    if (!entry.isIntersecting) return false;
+    return entry.intersectionRatio >= share || entry.intersectionRect.height >= window.innerHeight * 0.5;
+  }
+
+  var THRESHOLDS = [0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5];
+
+  // A4-A7: each [data-reveal] block gets .is-visible once, when enough of it shows.
+  function setupReveals() {
+    var blocks = document.querySelectorAll("[data-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      each(blocks, function (block) {
+        block.classList.add("is-visible");
+      });
+      return;
+    }
+    var observer = new IntersectionObserver(
+      function (entries) {
+        each(entries, function (entry) {
+          var share = parseFloat(entry.target.getAttribute("data-reveal")) || 0.25;
+          if (onScreen(entry, share)) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: THRESHOLDS }
+    );
+    each(blocks, function (block) {
+      observer.observe(block);
+    });
+  }
+
+  /*
+   * A loop that runs only while it is on screen, the tab is visible, motion is welcome and
+   * the visitor has not pressed Pause. Otherwise its element gets .is-paused, which freezes
+   * its CSS animations where they are.
+   * The Pause button is a toggle: its name stays "Pause…" and aria-pressed="true" means paused
+   * (the icon turns to play).
+   */
+  function makeLoop(el, button, hooks) {
+    var wanted = true;
+    var inView = !("IntersectionObserver" in window);
+
+    function running() {
+      return wanted && inView && !document.hidden && !reducedMotion();
+    }
+
+    function sync() {
+      var run = running();
+      el.classList.toggle("is-paused", !run);
+      if (run) hooks.run();
+      else hooks.stop();
+    }
+
+    function paint() {
+      if (button) button.setAttribute("aria-pressed", String(!wanted));
+    }
+
+    function setWanted(next) {
+      wanted = next;
+      paint();
+      sync();
+    }
+
+    if (button) {
+      button.addEventListener("click", function () {
+        setWanted(!wanted);
+      });
+    }
+
+    if (!inView) {
+      new IntersectionObserver(
+        function (entries) {
+          inView = onScreen(entries[entries.length - 1], 0.25);
+          sync();
+        },
+        { threshold: THRESHOLDS }
+      ).observe(el);
+    }
+
+    paint();
+    sync();
+    return { sync: sync, running: running, setWanted: setWanted };
+  }
+
+  /* ---- A2: the live memory feed in the hero ------------------------------------------------- */
+
+  // Badge color and initials of each assistant.
+  var WRITERS = {
+    claudeWork: ["b-claude", "Cl"],
+    chatgpt: ["b-chatgpt", "GPT"],
+    codex: ["b-codex", "Cx"],
+    cursor: ["b-cursor", "Cu"],
+    claudeCode: ["b-code", "</>"]
+  };
+  // Who writes next, in turn, and the eight sample commits they cycle through.
+  var TURNS = ["claudeWork", "codex", "cursor", "claudeCode", "chatgpt"];
+  var SAMPLES = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
+  var VISIBLE_ROWS = 5;
+  var FEED_START = 1200;
+
+  function setupFeed(live) {
+    var list = live.querySelector(".feed");
+    var button = live.querySelector("[data-loop-toggle]");
+    var lanes = {};
+    each(live.querySelectorAll(".lane"), function (lane) {
+      lanes[lane.getAttribute("data-writer")] = lane;
+    });
+
+    var turn = 0;
+    var busy = false; // a commit is on its way (4.2 s)
+    var slid = false; // ...and its row has already slid in
+    var started = false;
+    var writing = null;
+
+    function span(className, text) {
+      var el = document.createElement("span");
+      el.className = className;
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    // Texts of the rows, in the current language. Ages go by position: the newest is "just now".
+    function paint() {
+      var shift = busy && !slid ? 1 : 0;
+      each(list.children, function (row, i) {
+        var age = Math.max(0, i - shift);
+        if (age >= VISIBLE_ROWS) return;
+        row.querySelector(".commit-msg").textContent = t("feed." + row.getAttribute("data-msg"));
+        row.querySelector(".commit-meta").textContent =
+          t("writer." + row.getAttribute("data-writer")) + " · " + t("feed.age" + age);
+      });
+    }
+
+    // The page's static picture (no motion): the newest row highlighted, its wire lit.
+    function showStatic(on) {
+      var newest = list.firstElementChild;
+      each(list.children, function (row) {
+        row.classList.toggle("is-hl", on && row === newest);
+      });
+      each(live.querySelectorAll(".lane"), function (lane) {
+        lane.classList.toggle("is-last", on && !!newest && lane.getAttribute("data-writer") === newest.getAttribute("data-writer"));
+      });
+    }
+
+    function commit() {
+      var writer = TURNS[turn % TURNS.length];
+      var msg = SAMPLES[turn % SAMPLES.length];
+      turn++;
+      busy = true;
+      slid = false;
+
+      var row = document.createElement("li");
+      row.className = "commit";
+      row.setAttribute("data-writer", writer);
+      row.setAttribute("data-msg", msg);
+      var text = span("commit-text");
+      text.appendChild(span("commit-msg"));
+      text.appendChild(span("commit-meta"));
+      row.appendChild(span("commit-hl"));
+      row.appendChild(span("badge " + WRITERS[writer][0], WRITERS[writer][1]));
+      row.appendChild(text);
+
+      list.insertBefore(row, list.firstChild);
+      var leaving = list.children[VISIBLE_ROWS];
+      if (leaving) leaving.classList.add("is-leaving");
+      paint();
+
+      // The CSS does the rest: wire, dot, ring, slide, fade (see styles.css, A2).
+      writing = lanes[writer];
+      row.classList.add("is-entering");
+      list.classList.add("is-shifting");
+      writing.classList.add("is-writing");
+    }
+
+    function finish() {
+      while (list.children.length > VISIBLE_ROWS) list.removeChild(list.lastElementChild);
+      each(list.querySelectorAll(".is-entering"), function (row) {
+        row.classList.remove("is-entering");
+      });
+      list.classList.remove("is-shifting");
+      if (writing) writing.classList.remove("is-writing");
+      writing = null;
+      busy = false;
+      slid = false;
+      void list.offsetWidth; // so the same classes start their animations afresh next time
+    }
+
+    // The rows slide 1.1 s into the commit: that's when the ages move along.
+    list.addEventListener("animationstart", function (event) {
+      if (event.target !== list) return;
+      slid = true;
+      paint();
+    });
+
+    // A commit ends when its wire has finished (4.2 s); then the next writer's turn.
+    live.addEventListener("animationend", function (event) {
+      if (event.animationName !== "wire-lit" || !event.target.classList.contains("wire-on")) return;
+      finish();
+      if (loop.running()) commit();
+    });
+
+    var loop = makeLoop(live, button, {
+      run: function () {
+        if (started && !busy) commit();
+      },
+      stop: function () {}
+    });
+
+    onLang.push(paint);
+    paint();
+    showStatic(reducedMotion());
+
+    window.setTimeout(function () {
+      started = true;
+      loop.sync();
+    }, FEED_START);
+
+    return {
+      loop: loop,
+      motionChanged: function () {
+        if (reducedMotion()) finish();
+        showStatic(reducedMotion());
+        loop.sync();
       }
+    };
+  }
+
+  /* ---- A3: "See it work", the story of one rule ----------------------------------------------- */
+
+  // Milliseconds. Steps: tell Claude, it lands in the memory, ChatGPT finds it.
+  var STEP_START = [0, 2400, 3600];
+  var STEP_END = [2400, 3600, 5500];
+  var HOLD_END = 9500; // the full story stays on screen 4 s, then the panels fade out...
+  var RESET_AT = 9900; // ...go back to their start while hidden...
+  var CYCLE = 10300; // ...and fade back in.
+
+  function setupStory(story) {
+    var button = document.querySelector("[data-story-toggle]");
+    var cues = [];
+    each(story.querySelectorAll("[data-on]"), function (el) {
+      var off = el.getAttribute("data-off");
+      cues.push({ el: el, on: Number(el.getAttribute("data-on")), off: off === null ? Infinity : Number(off) });
+    });
+    var steps = story.querySelectorAll("[data-step]");
+    var fills = [];
+    var drawn = [];
+    each(steps, function (step, i) {
+      fills.push(step.querySelector(".bar-fill"));
+      drawn.push(null);
+    });
+
+    var time = 0;
+    var last = 0;
+    var frame = 0;
+    var wasReset = false;
+    var shownStep = -1; // the step that has aria-current now
+
+    // Draws the story as it is `at` ms into the cycle (-1: before it starts).
+    function render(at) {
+      var resetting = at >= RESET_AT;
+      var now = resetting ? -1 : at;
+      var snap = resetting && !wasReset;
+      if (snap) story.classList.add("no-anim");
+
+      each(cues, function (cue) {
+        var on = now >= cue.on && now < cue.off;
+        if (cue.el.classList.contains("is-on") !== on) cue.el.classList.toggle("is-on", on);
+      });
+
+      var current = now < STEP_END[0] ? 0 : now < STEP_END[1] ? 1 : 2;
+      var stepChanged = current !== shownStep;
+      shownStep = current;
+      each(steps, function (step, i) {
+        if (stepChanged) {
+          if (i === current) step.setAttribute("aria-current", "step");
+          else step.removeAttribute("aria-current");
+        }
+        var share = (now - STEP_START[i]) / (STEP_END[i] - STEP_START[i]);
+        share = Math.round(Math.min(1, Math.max(0, share)) * 1000) / 1000;
+        if (fills[i] && drawn[i] !== share) {
+          fills[i].style.setProperty("--p", String(share));
+          drawn[i] = share;
+        }
+      });
+
+      if (snap) {
+        void story.offsetWidth;
+        story.classList.remove("no-anim");
+      }
+      story.classList.toggle("is-fading", at >= HOLD_END && at < RESET_AT);
+      wasReset = resetting;
     }
-    var buttons = document.querySelectorAll("[data-set-lang]");
-    for (var b = 0; b < buttons.length; b++) {
-      buttons[b].setAttribute("aria-pressed", String(buttons[b].getAttribute("data-set-lang") === next));
+
+    function tick(stamp) {
+      time += Math.min(Math.max(stamp - last, 0), 250); // no big jump after a stalled frame
+      last = stamp;
+      if (time >= CYCLE) time -= CYCLE;
+      render(time);
+      frame = window.requestAnimationFrame(tick);
     }
+
+    var loop = makeLoop(story, button, {
+      run: function () {
+        if (frame) return;
+        last = window.performance.now();
+        frame = window.requestAnimationFrame(tick);
+      },
+      stop: function () {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = 0;
+        // Never rest on the fade between two cycles: show the whole story instead.
+        if (time >= HOLD_END) {
+          time = STEP_END[2] - 1;
+          render(time);
+        }
+      }
+    });
+
+    // A step button shows the end of that step (the last moment that is still that step) and
+    // pauses the story there. The page ships them disabled, for visitors without JavaScript.
+    each(steps, function (step, i) {
+      step.disabled = false;
+      step.addEventListener("click", function () {
+        time = STEP_END[i] - 1;
+        render(time);
+        loop.setWanted(false);
+      });
+    });
+
+    function showFinalIfStill() {
+      if (!reducedMotion()) return;
+      time = STEP_END[2] - 1;
+      render(time);
+    }
+
+    if (reducedMotion()) showFinalIfStill();
+    else render(-1);
+
+    return {
+      loop: loop,
+      motionChanged: function () {
+        showFinalIfStill();
+        loop.sync();
+      }
+    };
   }
 
   /* ---- wiring ------------------------------------------------------------------------------- */
+
+  // If anything in the motion setup fails, show every illustration in its final state.
+  function showEverything() {
+    each(document.querySelectorAll("[data-reveal]"), function (block) {
+      block.classList.add("is-visible");
+    });
+    each(document.querySelectorAll("[data-on]:not([data-off])"), function (cue) {
+      cue.classList.add("is-on");
+    });
+  }
+
+  function setupMotion() {
+    var parts = [];
+    setupReveals();
+    var live = document.querySelector("[data-live]");
+    if (live) parts.push(setupFeed(live));
+    var story = document.querySelector("[data-story]");
+    if (story) parts.push(setupStory(story));
+
+    document.addEventListener("visibilitychange", function () {
+      each(parts, function (part) {
+        part.loop.sync();
+      });
+    });
+
+    if (motionQuery) {
+      var onMotionChange = function () {
+        each(parts, function (part) {
+          part.motionChanged();
+        });
+      };
+      if (motionQuery.addEventListener) motionQuery.addEventListener("change", onMotionChange);
+      else if (motionQuery.addListener) motionQuery.addListener(onMotionChange);
+    }
+  }
 
   function init() {
     collect();
     applyLang(lang);
     syncTheme();
 
-    var buttons = document.querySelectorAll("[data-set-lang]");
-    for (var i = 0; i < buttons.length; i++) {
-      buttons[i].addEventListener("click", function (event) {
+    each(document.querySelectorAll("[data-set-lang]"), function (button) {
+      button.addEventListener("click", function (event) {
         var next = event.currentTarget.getAttribute("data-set-lang");
         if (next !== "it" && next !== "en") return;
         save(LANG_KEY, next);
         if (next !== lang) applyLang(next);
       });
-    }
+    });
 
-    var toggles = document.querySelectorAll("[data-theme-toggle]");
-    for (var t = 0; t < toggles.length; t++) {
-      toggles[t].addEventListener("click", function () {
+    each(document.querySelectorAll("[data-theme-toggle]"), function (toggle) {
+      toggle.addEventListener("click", function () {
         var next = currentTheme() === "dark" ? "light" : "dark";
         root.setAttribute("data-theme", next);
         save(THEME_KEY, next);
         syncTheme();
       });
-    }
+    });
 
     if (darkQuery) {
       var onSystemChange = function () {
@@ -272,6 +765,13 @@
       if (darkQuery.addEventListener) darkQuery.addEventListener("change", onSystemChange);
       else if (darkQuery.addListener) darkQuery.addListener(onSystemChange);
     }
+
+    try {
+      setupMotion();
+    } catch (error) {
+      if (window.console) console.error("[one-ai-memory] animations off:", error);
+      showEverything();
+    }
   }
 
   function start() {
@@ -279,6 +779,7 @@
       init();
     } finally {
       root.classList.remove("i18n-pending");
+      root.classList.add("is-ready");
     }
   }
 
