@@ -30,6 +30,7 @@
     "cta.note":
       'Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
     "cta.code": "Guarda il codice su GitHub",
+    "cta.star": "Metti una stella su GitHub",
 
     "live.alt":
       "Illustrazione: Claude, ChatGPT, Codex, Cursor e Claude Code scrivono tutti nello stesso repository privato, e ogni modifica compare lì come un commit.",
@@ -151,9 +152,10 @@
 
     "end.title": "Bastano tre minuti",
     "end.motto": "Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.",
-    "footer.code": "Il codice su GitHub",
+    "end.star": "Se ti è utile, una stella su GitHub aiuta altre persone a trovarlo.",
+    "footer.by": "Creato da Andrian Leah",
     "footer.license": "Licenza MIT",
-    "footer.note": "Fatto con cura, senza tracciamento.",
+    "footer.note": "Nessun tracciamento.",
 
     // The two Pause buttons keep one name: aria-pressed="true" says the animation is paused.
     "loop.feed": "Metti in pausa l'animazione della memoria",

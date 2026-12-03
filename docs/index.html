@@ -43,6 +43,7 @@
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3.5V8h4.5"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.63 5.33 5.87.85-4.25 4.15 1 5.85L12 16.92l-5.25 2.76 1-5.85L3.5 9.68l5.87-.85Z"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   </svg>
 
@@ -88,10 +89,16 @@
               <span class="sr-only" data-i18n="cta.newTab">(opens Cloudflare in a new tab)</span>
             </a>
             <p class="cta-note" data-i18n-html="cta.note">Free: all you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.</p>
-            <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
-              <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
-              <span data-i18n="cta.code">See the code on GitHub</span>
-            </a>
+            <div class="code-links">
+              <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
+                <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
+                <span data-i18n="cta.code">See the code on GitHub</span>
+              </a>
+              <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
+                <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+                <span data-i18n="cta.star">Star on GitHub</span>
+              </a>
+            </div>
           </div>
         </div>
 
@@ -486,6 +493,13 @@
             </a>
             <p class="cta-note" data-i18n-html="cta.note">Free: all you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.</p>
           </div>
+          <p class="closing-star">
+            <span data-i18n="end.star">If it helps you, a star on GitHub helps others find it.</span>
+            <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
+              <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+              <span data-i18n="cta.star">Star on GitHub</span>
+            </a>
+          </p>
         </div>
       </div>
     </section>
@@ -499,9 +513,13 @@
         <span>One AI Memory</span>
       </a>
       <div class="footer-links">
-        <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory" data-i18n="footer.code">The code on GitHub</a>
+        <a class="footer-link" href="https://github.com/AndrianLeah" data-i18n="footer.by">Made by Andrian Leah</a>
         <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory/blob/main/LICENSE" data-i18n="footer.license">MIT license</a>
-        <p class="footer-note" data-i18n="footer.note">Made with care. No tracking.</p>
+        <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory">
+          <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+          <span data-i18n="cta.star">Star on GitHub</span>
+        </a>
+        <p class="footer-note" data-i18n="footer.note">No tracking.</p>
       </div>
     </div>
   </footer>

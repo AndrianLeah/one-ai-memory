@@ -687,7 +687,14 @@ h1 {
   margin-top: 36px;
 }
 
-.cta .code-link {
+/* "See the code" and "Star on GitHub", side by side; they wrap on narrow screens. */
+.code-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 24px;
+}
+
+.cta .code-links {
   margin-top: -8px;
 }
 
@@ -2211,6 +2218,19 @@ html:not(.js) .pill-btn {
   padding-top: 16px;
 }
 
+.closing-star {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  column-gap: 12px;
+  margin-top: 20px;
+  color: var(--text-secondary);
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
 @media (max-width: 599px) {
   .closing {
     border-radius: 24px;
@@ -2260,6 +2280,7 @@ html:not(.js) .pill-btn {
 .footer-link {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
   min-height: 44px;
   font-size: 15px;
   font-weight: 500;
@@ -2269,6 +2290,11 @@ html:not(.js) .pill-btn {
 .footer-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.footer-link .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .footer-note {
