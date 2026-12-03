@@ -31,6 +31,7 @@ import {
   rulesOf,
   rulesSectionTitle,
 } from "./proposals.ts";
+import { forgetName, MAX_NAME, readName, saveName } from "./names.ts";
 import { searchFiles, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
@@ -387,9 +388,10 @@ async function api(
         grants.map(async (grant) => {
           const meta = (grant.metadata ?? {}) as Record<string, unknown>;
           const usage = text(meta.connectionId) ? await readUsage(env.OAUTH_KV, text(meta.connectionId)) : null;
+          const renamed = await readName(env.OAUTH_KV, text(meta.connectionId));
           return {
             id: grant.id,
-            label: text(meta.label) || "AI",
+            label: renamed || text(meta.label) || "AI",
             clientName: text(meta.clientName),
             canWrite: grant.scope.includes(SCOPE_WRITE),
             createdAt: new Date(grant.createdAt * 1000).toISOString(),
@@ -408,8 +410,20 @@ async function api(
       if (!grant) throw new HttpError(404, "connectionGone");
       await env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId);
       const connectionId = text((grant.metadata as Record<string, unknown> | undefined)?.connectionId);
-      if (connectionId) await forgetUsage(env.OAUTH_KV, connectionId);
+      if (connectionId) await Promise.all([forgetUsage(env.OAUTH_KV, connectionId), forgetName(env.OAUTH_KV, connectionId)]);
       return json({ revoked: grant.id });
+    }
+
+    // A new name for a connection: shown here and written into its next commits.
+    case "POST /api/connections/rename": {
+      const body = await readJson(request);
+      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
+      const connectionId = text((grant?.metadata as Record<string, unknown> | undefined)?.connectionId);
+      if (!grant || !connectionId) throw new HttpError(404, "connectionGone");
+      const label = oneLine(text(body.label), MAX_NAME);
+      if (!label) throw new HttpError(400, "connectionNameEmpty");
+      await saveName(env.OAUTH_KV, connectionId, label);
+      return json({ id: grant.id, label });
     }
 
     case "PUT /api/settings": {

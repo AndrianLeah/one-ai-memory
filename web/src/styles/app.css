@@ -2718,3 +2718,28 @@ pre,
   font-size: 15px;
   line-height: 1.5;
 }
+
+/* Connections: Rename next to Revoke, and its dialog's field. */
+.connection-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+}
+
+.connection-actions .btn {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.rename-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rename-label {
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}

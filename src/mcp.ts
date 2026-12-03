@@ -9,6 +9,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { type ConfigEnv, type Lang, loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
+import { readName } from "./names.ts";
 import { loadSettings } from "./settings.ts";
 import { GitHubStore, type StoreOptions } from "./store.ts";
 import { LAYOUTS, memoryLangOf } from "./templates.ts";
@@ -67,8 +68,11 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: SERVER_INSTRUCTIONS, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() },
   );
+  // A name the owner gave the connection later wins over the one chosen at consent.
+  const label = (await readName(env.OAUTH_KV, auth.props.connectionId)) ?? auth.props.label;
   registerMemoryTools(server, store, {
     ...auth.props,
+    label,
     canWrite: auth.scope.includes(SCOPE_WRITE),
     protectedPaths: settings.protectedPaths,
     blockSensitive: settings.blockSensitive,

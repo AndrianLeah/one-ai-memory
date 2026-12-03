@@ -40,6 +40,7 @@ const it = {
   ruleInProposals: "Una regola non può finire nel file delle proposte.",
   ruleEmpty: "La regola è vuota.",
   connectionGone: "Questa connessione non esiste più.",
+  connectionNameEmpty: "Scrivi un nome per la connessione.",
   notReady: "La memoria non è ancora pronta: completa l'installazione.",
   githubRefused:
     "GitHub non dà più accesso alla memoria: l'app GitHub potrebbe essere stata sospesa, disinstallata o eliminata. Controlla su github.com/settings/installations.",
@@ -118,6 +119,7 @@ const en: Messages = {
   ruleInProposals: "A rule cannot go into the proposals file.",
   ruleEmpty: "The rule is empty.",
   connectionGone: "This connection no longer exists.",
+  connectionNameEmpty: "Type a name for the connection.",
   notReady: "The memory is not ready yet: finish the setup.",
   githubRefused:
     "GitHub no longer gives access to the memory: the GitHub App may have been suspended, uninstalled or deleted. Check github.com/settings/installations.",

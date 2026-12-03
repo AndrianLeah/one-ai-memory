@@ -23,7 +23,13 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Connections: rename a connection with Rename. The new name shows right away and goes into its next changes; changes already saved keep the old name.
+- Install: the Install button now opens a short guide to Cloudflare's form first, and Continue opens the form in a new tab.
+
 ### Italiano
+
+- Connessioni: rinomina una connessione con Rinomina. Il nuovo nome compare subito e finisce nelle sue prossime modifiche; quelle già salvate mantengono il vecchio nome.
+- Installazione: il pulsante Installa ora apre prima una breve guida al modulo di Cloudflare, e Continua apre il modulo in una nuova scheda.
 
 ## 0.2.0 - 2026-12-03
 

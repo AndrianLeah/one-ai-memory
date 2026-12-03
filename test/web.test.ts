@@ -415,6 +415,33 @@ describe("connections", () => {
     assert.equal(kv.data.has("usage:v1:conn-1"), false);
     assert.equal((await web("POST", "/api/connections/revoke", { id: "g3" })).status, 404);
   });
+
+  it("renames a connection: in the list, in its next commits and in memory_context", async () => {
+    grants.push(
+      { id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude Desktop Private", clientName: "Claude Code", connectionId: "conn-1" }, createdAt: 1_764_700_000 },
+      { id: "g3", clientId: "c3", userId: "99", scope: ["memory:read"], metadata: { label: "Someone else", connectionId: "conn-3" }, createdAt: 1_764_600_000 },
+    );
+    const renamed = await web("POST", "/api/connections/rename", { id: "g1", label: "  Claude Code   home  " });
+    assert.deepEqual([renamed.status, renamed.data.label], [200, "Claude Code home"]);
+    const list = await web("GET", "/api/connections");
+    assert.equal(list.data.connections[0].label, "Claude Code home");
+
+    // The token still carries the old name: the new one wins in commits and in the context.
+    const who = { label: "Claude Desktop Private", clientName: "Claude Code", connectionId: "conn-1" };
+    const saved = await mcpCall("memory_append", { path: "diario/2026-12.md", text: "Prova", reason: "Note di sessione" }, who);
+    assert.equal(saved.isError, false, saved.text);
+    assert.match(github.commits[0]!.message, /\nvia: Claude Code home · Claude Code$/);
+    assert.match((await mcpCall("memory_context", {}, who)).text, /This connection: "Claude Code home"/);
+
+    // Empty names, other accounts' connections and strangers are refused.
+    assert.equal((await web("POST", "/api/connections/rename", { id: "g1", label: "   " })).status, 400);
+    assert.equal((await web("POST", "/api/connections/rename", { id: "g3", label: "Mine" })).status, 404);
+    assert.equal((await web("POST", "/api/connections/rename", { id: "g1", label: "X" }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+
+    // Revoking forgets the name too.
+    await web("POST", "/api/connections/revoke", { id: "g1" });
+    assert.equal(kv.data.has("connection-name:v1:conn-1"), false);
+  });
 });
 
 describe("settings", () => {

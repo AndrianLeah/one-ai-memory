@@ -1,7 +1,7 @@
 /** Connections: every assistant that can use the memory, its permissions, its recent use. */
 
-import { ArrowRight } from "lucide-react";
-import { type CSSProperties, useState } from "react";
+import { ArrowRight, Pencil } from "lucide-react";
+import { type CSSProperties, type FormEvent, useId, useState } from "react";
 import { type Change, type Connection, type Connections, invalidate, request, useApi } from "../api.ts";
 import { AssistantBadge, assistantOf } from "../assistants.tsx";
 import { Button, Dialog, ErrorNote, Loading, Tag, toast } from "../components/ui.tsx";
@@ -84,6 +84,10 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   const t = useT();
   const [revoking, setRevoking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(connection.label);
+  const nameId = useId();
+  const hintId = useId();
   const color = assistantOf(connection.label, connection.clientName).color;
   const max = Math.max(1, ...connection.activity);
   const client = connection.clientName && connection.clientName !== connection.label ? connection.clientName : null;
@@ -100,6 +104,31 @@ function ConnectionCard({ connection }: { connection: Connection }) {
     } finally {
       setBusy(false);
       setRevoking(false);
+    }
+  };
+
+  const openRename = () => {
+    setName(connection.label);
+    setRenaming(true);
+  };
+
+  const rename = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const label = name.trim();
+    if (!label || label === connection.label) {
+      setRenaming(false);
+      return;
+    }
+    setBusy(true);
+    try {
+      await request("POST", "/api/connections/rename", { id: connection.id, label });
+      toast(t("app.connections.renamed", { name: label }));
+      invalidate("/api/connections");
+      setRenaming(false);
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -130,10 +159,50 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           <span className="muted">{t("app.connections.lastUsed")}</span>{" "}
           {connection.lastUsed ? ago(connection.lastUsed) : t("app.connections.notYet")}
         </span>
-        <Button kind="ghost" onClick={() => setRevoking(true)}>
-          {t("app.connections.revoke")}
-        </Button>
+        <span className="connection-actions">
+          <Button kind="ghost" onClick={openRename}>
+            <Pencil size={15} aria-hidden />
+            {t("app.connections.rename")}
+          </Button>
+          <Button kind="ghost" onClick={() => setRevoking(true)}>
+            {t("app.connections.revoke")}
+          </Button>
+        </span>
       </footer>
+      <Dialog
+        open={renaming}
+        onClose={() => setRenaming(false)}
+        title={t("app.connections.renameTitle")}
+        footer={
+          <>
+            <Button kind="ghost" onClick={() => setRenaming(false)}>
+              {t("app.common.cancel")}
+            </Button>
+            <Button kind="primary" busy={busy} disabled={!name.trim()} onClick={() => void rename()}>
+              {t("app.connections.renameSave")}
+            </Button>
+          </>
+        }
+      >
+        <form className="rename-form" onSubmit={rename}>
+          <label className="rename-label" htmlFor={nameId}>
+            {t("app.connections.renameLabel")}
+          </label>
+          <input
+            id={nameId}
+            className="input"
+            value={name}
+            maxLength={40}
+            onChange={(e) => setName(e.target.value)}
+            onFocus={(e) => e.target.select()}
+            aria-describedby={hintId}
+            autoFocus
+          />
+          <p id={hintId} className="muted small">
+            {t("app.connections.renameHint")}
+          </p>
+        </form>
+      </Dialog>
       <Dialog
         open={revoking}
         onClose={() => setRevoking(false)}
