@@ -150,7 +150,7 @@ html {
   text-size-adjust: 100%;
 }
 
-/* While main.js switches the page to English, before the first paint. */
+/* While main.js switches the page to Italian, before the first paint. */
 html.i18n-pending body {
   visibility: hidden;
 }

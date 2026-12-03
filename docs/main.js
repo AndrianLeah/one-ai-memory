@@ -1,8 +1,8 @@
 /*
- * One AI Memory, the landing page: language (Italian or English) and theme (light or dark).
+ * One AI Memory, the landing page: language (English or Italian) and theme (light or dark).
  * Loaded in <head> on purpose: it sets the theme and the language before the first paint.
- * The Italian text lives in index.html, so the page reads fine without JavaScript; the
- * English text is below. Nothing leaves the browser: the two choices stay in localStorage.
+ * The English text lives in index.html, so the page reads fine without JavaScript; the
+ * Italian text is below. Nothing leaves the browser: the two choices stay in localStorage.
  */
 (function () {
   "use strict";
@@ -12,113 +12,113 @@
   var THEME_KEY = "one-ai-memory-landing:theme";
   var CANVAS = { light: "#f1ede4", dark: "#111114" };
 
-  var EN = {
-    "meta.title": "One AI Memory · One memory for all your AI assistants",
+  var IT = {
+    "meta.title": "One AI Memory · Una sola memoria per tutti i tuoi assistenti AI",
     "meta.description":
-      "One memory for Claude, ChatGPT, Codex, Cursor, Gemini and your other AI assistants: Markdown notes in your private GitHub repository, on a server of your own. Free, open source, installs in three minutes.",
-    "skip": "Skip to content",
-    "lang.label": "Language",
-    "theme.label": "Dark theme",
+      "Una sola memoria per Claude, ChatGPT, Codex, Cursor, Gemini e gli altri assistenti AI: note Markdown nel tuo repository GitHub privato, su un server tuo. Gratis, open source, si installa in tre minuti.",
+    "skip": "Vai al contenuto",
+    "lang.label": "Lingua",
+    "theme.label": "Tema scuro",
 
-    "hero.promise": "One memory for all your AI assistants.",
+    "hero.promise": "Una sola memoria per tutti i tuoi assistenti AI.",
     "hero.lede":
-      "Claude, ChatGPT, Codex, Cursor and the others read and write the same notes: what one of them stores, the others can find again. The notes are yours, in a private GitHub repository.",
-    "cta.button": "Install in 3 minutes",
-    "cta.newTab": "(opens Cloudflare in a new tab)",
+      "Claude, ChatGPT, Codex, Cursor e gli altri leggono e scrivono le stesse note: quello che uno mette in memoria, gli altri lo ritrovano. Le note sono tue, in un repository GitHub privato.",
+    "cta.button": "Installa in 3 minuti",
+    "cta.newTab": "(si apre Cloudflare in una nuova scheda)",
     "cta.note":
-      'Free: all you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.',
-    "cta.code": "See the code on GitHub",
+      'Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
+    "cta.code": "Guarda il codice su GitHub",
 
-    "glance.claudeWork": "Claude work",
-    "glance.claudeHome": "Claude personal",
-    "glance.repo": "your-name/ai-memory",
-    "glance.private": "private",
-    "glance.protected": "protected",
-    "glance.f2": "projects/website.md",
-    "glance.f3": "lessons.md",
-    "glance.f4": "proposals.md",
-    "glance.via": "via: Claude work · Claude",
-    "glance.when": "2 min ago",
+    "glance.claudeWork": "Claude lavoro",
+    "glance.claudeHome": "Claude personale",
+    "glance.repo": "tuo-nome/memoria-ai",
+    "glance.private": "privato",
+    "glance.protected": "protetto",
+    "glance.f2": "progetti/sito-web.md",
+    "glance.f3": "lezioni.md",
+    "glance.f4": "proposte.md",
+    "glance.via": "via: Claude lavoro · Claude",
+    "glance.when": "2 min fa",
 
-    "how.title": "How it works",
-    "how.lede": "Three steps. Nothing to install on your computer, no tokens or keys to copy.",
-    "art1.value": "jane-doe",
-    "art1.hint": "Your GitHub username",
-    "how.s1.title": "Press the button",
+    "how.title": "Come funziona",
+    "how.lede": "Tre passi. Niente da installare sul computer, nessun token o chiave da copiare.",
+    "art1.value": "mario-rossi",
+    "art1.hint": "Il tuo nome utente GitHub",
+    "how.s1.title": "Premi il pulsante",
     "how.s1.text":
-      "Cloudflare opens: it copies the project into your GitHub and creates your server. It asks for one thing only, your GitHub username: only that account will be able to sign in.",
-    "art2.url": "one-ai-memory.your-name.workers.dev",
-    "art2.s1": "Connect GitHub",
-    "art2.s2": "Create the memory",
-    "art2.private": "private",
-    "art2.s3": "Introduce yourself",
-    "art2.s4": "Connect your assistants",
-    "how.s2.title": "Open your address",
+      "Si apre Cloudflare: copia il progetto nel tuo GitHub e crea il tuo server. Ti chiede una cosa sola, il tuo nome utente GitHub: solo quell'account potrà entrare.",
+    "art2.url": "one-ai-memory.tuo-nome.workers.dev",
+    "art2.s1": "Collega GitHub",
+    "art2.s2": "Crea la memoria",
+    "art2.private": "privata",
+    "art2.s3": "Presentati",
+    "art2.s4": "Collega gli assistenti",
+    "how.s2.title": "Apri il tuo indirizzo",
     "how.s2.text":
-      "When it's done, Cloudflare shows you an address ending in .workers.dev. Open it: the guided installer has you create your app and the private memory repository on GitHub, in a few clicks. Then it asks your name and which rules every assistant should follow.",
-    "art3.add": "Add",
-    "art3.install": "Install",
-    "art3.connected": "Connected",
-    "how.s3.title": "Connect your assistants",
+      "Alla fine Cloudflare ti mostra un indirizzo che finisce con .workers.dev. Aprilo: l'installazione guidata ti fa creare su GitHub, in pochi clic, la tua app e il repository privato della memoria. Poi ti chiede come ti chiami e quali regole valgono per tutti gli assistenti.",
+    "art3.add": "Aggiungi",
+    "art3.install": "Installa",
+    "art3.connected": "Collegato",
+    "how.s3.title": "Collega gli assistenti",
     "how.s3.text":
-      "Claude takes one click, once per account. The others get an install button, a ready-made command to copy or a few guided steps. The first time, you name the connection and choose whether the assistant may also write.",
-    "how.resume": "Stopped halfway? Open your address again and pick up where you left off.",
+      "Claude con un clic, una volta per account. Per gli altri c'è un pulsante di installazione, un comando pronto da copiare o qualche passo guidato. La prima volta dai un nome al collegamento e scegli se l'assistente può anche scrivere.",
+    "how.resume": "Ti fermi a metà? Riapri il tuo indirizzo e riparti da dove eri.",
 
-    "ai.title": "Which assistants it works with",
-    "ai.lede": "These, and any other app that connects to remote MCP servers with OAuth. They all get the same rules, in the same way.",
-    "ai.claude": "web, desktop and phone",
+    "ai.title": "Con quali assistenti",
+    "ai.lede": "Con questi, e con ogni altra app che si collega a server MCP remoti con OAuth. Tutti ricevono le stesse regole, nello stesso modo.",
+    "ai.claude": "web, desktop e telefono",
     "ai.other": "Zed, Warp, Raycast, Devin…",
     "ai.note":
-      "More than one Claude account? Each one gets its own connection, with its own name. ChatGPT offers the full connection on the Business, Enterprise and Edu plans.",
+      "Più account Claude? Ognuno ha il suo collegamento, con il suo nome. Con ChatGPT il collegamento completo c'è sui piani Business, Enterprise ed Edu.",
 
-    "trust.title": "Why you can trust it",
-    "trust.lede": "The memory is yours in every sense: where it lives, who reads it, what goes into it.",
-    "trust.repo.title": "Private, in your GitHub",
+    "trust.title": "Perché fidarsi",
+    "trust.lede": "La memoria è tua in ogni senso: dove sta, chi la legge, cosa ci finisce dentro.",
+    "trust.repo.title": "Nel tuo GitHub, privata",
     "trust.repo.text":
-      "The notes are Markdown files in a private repository in your account: read them, edit them, open them in Obsidian. A public repository is refused.",
-    "trust.commit.title": "Every change is a commit",
+      "Le note sono file Markdown in un repository privato del tuo account: le leggi, le modifichi, le apri in Obsidian. Un repository pubblico viene rifiutato.",
+    "trust.commit.title": "Ogni modifica è un commit",
     "trust.commit.text":
-      "Each one says where it came from, for example “via: Claude work · Claude”. Nothing gets lost: the history keeps every version.",
-    "trust.server.title": "The server runs on your Cloudflare",
+      "Ogni commit dice da dove arriva, per esempio «via: Claude lavoro · Claude». Non si perde niente: la cronologia conserva ogni versione.",
+    "trust.server.title": "Il server è sul tuo Cloudflare",
     "trust.server.text":
-      "It runs on your account, nobody else's. The project has no server of its own for your notes to pass through, and there's no subscription.",
-    "trust.owner.title": "Only you get in",
+      "Gira sul tuo account, non su quello di qualcun altro. Il progetto non ha un server suo da cui passano le tue note, e non c'è nessun abbonamento.",
+    "trust.owner.title": "Entri solo tu",
     "trust.owner.text":
-      "Only your GitHub account can open the memory and connect an assistant. Every connection needs your consent, and you can revoke it in one click.",
-    "trust.sensitive.title": "No sensitive data",
+      "Solo il tuo account GitHub può aprire la memoria e collegare un assistente. Ogni collegamento chiede il tuo consenso, e lo revochi con un clic.",
+    "trust.sensitive.title": "Niente dati sensibili",
     "trust.sensitive.text":
-      "Passwords, API keys, tokens, card numbers, IBANs and Italian tax codes are blocked before they reach the memory. If you want to save one anyway, you have the last word.",
+      "Password, chiavi API, token, numeri di carta, IBAN e codici fiscali vengono bloccati prima di finire in memoria. Se vuoi salvarne uno lo stesso, l'ultima parola è tua.",
     "trust.open.title": "Open source",
     "trust.open.text":
-      'The code is public: you can read what it does, check it and improve it, <a href="https://github.com/AndrianLeah/one-ai-memory">on GitHub</a>.',
+      'Il codice è pubblico: puoi leggere cosa fa, verificarlo e migliorarlo, <a href="https://github.com/AndrianLeah/one-ai-memory">su GitHub</a>.',
 
-    "faq.title": "Common questions",
-    "faq.cost.q": "How much does it cost?",
+    "faq.title": "Domande frequenti",
+    "faq.cost.q": "Quanto costa?",
     "faq.cost.a":
-      "Nothing. One AI Memory is free and open source, and for personal use the free plans of GitHub and Cloudflare are enough.",
-    "faq.data.q": "Where does my data go?",
+      "Niente. One AI Memory è gratuito e open source, e per l'uso personale bastano i piani gratuiti di GitHub e di Cloudflare.",
+    "faq.data.q": "Dove finiscono i miei dati?",
     "faq.data.a":
-      "Your notes live in your private GitHub repository. Your Cloudflare account holds a cached copy and the connections, with the tokens encrypted. There's no other server in between: the notes only reach the assistants you connect, when they read them.",
-    "faq.accounts.q": "I have two Claude accounts: does that work?",
+      "Le note stanno nel tuo repository GitHub privato. Sul tuo account Cloudflare ci sono una copia in cache e i collegamenti, con i token cifrati. Non c'è nessun altro server in mezzo: le note arrivano solo agli assistenti che colleghi tu, quando le leggono.",
+    "faq.accounts.q": "Ho due account Claude: si può?",
     "faq.accounts.a":
-      "Yes. You connect each account once, with its own name, for example “Claude work” and “Claude personal”. They share the same memory, and every change says which account it came from.",
-    "faq.write.q": "Can I write notes myself?",
+      "Sì. Colleghi ogni account una volta, con un nome diverso, per esempio «Claude lavoro» e «Claude personale». Usano la stessa memoria, e ogni modifica dice da quale account arriva.",
+    "faq.write.q": "Posso scrivere le note anche io?",
     "faq.write.a":
-      "Of course. From the web interface, on your phone too, or directly on GitHub, in Obsidian or in any editor: they're plain Markdown files. Only you can change the rules that apply to everyone: the assistants can propose them, and you approve or reject each one.",
-    "faq.skills.q": "Do I need to know how to code?",
+      "Certo. Dall'interfaccia web, anche dal telefono, oppure direttamente su GitHub, in Obsidian o in qualsiasi editor: sono normali file Markdown. Le regole che valgono per tutti le cambi solo tu: gli assistenti possono proporle, e tu le approvi o le scarti.",
+    "faq.skills.q": "Devo saper programmare?",
     "faq.skills.a":
-      "No. Press the button, type your GitHub username and follow the guided installer. To connect the assistants that live in the terminal, like Codex or Claude Code, you paste a ready-made command.",
-    "faq.uninstall.q": "How do I uninstall it?",
+      "No. Premi il pulsante, scrivi il tuo nome utente GitHub e segui l'installazione guidata. Per collegare gli assistenti che vivono nel terminale, come Codex o Claude Code, incolli un comando che trovi già pronto.",
+    "faq.uninstall.q": "Come lo disinstallo?",
     "faq.uninstall.a":
-      "On GitHub, under Settings → Applications → Installed GitHub Apps, uninstall the memory's app: from then on no assistant can read or write it. Then delete the Worker from the Cloudflare dashboard and, if you like, the app itself under Settings → Developer settings → GitHub Apps. The repository with your notes stays yours: keep it or delete it, like the copy of the project Cloudflare created in your GitHub.",
-    "faq.terminal.q": "I'd rather install it from the terminal",
+      "Su GitHub, in Settings → Applications → Installed GitHub Apps, disinstalla l'app della memoria: da quel momento nessun assistente può più leggerla o scriverla. Poi elimina il Worker dalla dashboard di Cloudflare e, se vuoi, l'app stessa da Settings → Developer settings → GitHub Apps. Il repository con le tue note resta tuo: tienilo o eliminalo, come la copia del progetto che Cloudflare ha creato nel tuo GitHub.",
+    "faq.terminal.q": "Preferisco installarlo dal terminale",
     "faq.terminal.a":
-      'Clone the repository and, with Node 22.18 or newer, run <code>npm install</code> and then <code>npm run setup</code>. The <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> also explains the manual installation.',
+      'Clona il repository e, con Node 22.18 o più recente, esegui <code>npm install</code> e poi <code>npm run setup</code>. Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> spiega anche l\'installazione manuale.',
 
-    "end.title": "Three minutes is all it takes",
-    "end.motto": "Like a squirrel, it tucks away what matters and finds it again when you need it.",
-    "footer.code": "The code on GitHub",
-    "footer.note": "Made with care. No tracking."
+    "end.title": "Bastano tre minuti",
+    "end.motto": "Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.",
+    "footer.code": "Il codice su GitHub",
+    "footer.note": "Fatto con cura, senza tracciamento."
   };
 
   function load(key) {
@@ -174,17 +174,17 @@
       if (code === "it" || code.indexOf("it-") === 0) return "it";
       if (code === "en" || code.indexOf("en-") === 0) return "en";
     }
-    // Neither Italian nor English among the browser's languages: English is the likelier to be read.
+    // Neither Italian nor English among the browser's languages: English, the page's own language.
     return "en";
   }
 
   var lang = preferredLang();
   root.setAttribute("lang", lang);
   root.classList.add("js");
-  if (lang !== "it") root.classList.add("i18n-pending");
+  if (lang !== "en") root.classList.add("i18n-pending");
 
-  // The Italian of every translatable element, read from the page once.
-  var italian = [];
+  // The English of every translatable element, read from the page once.
+  var english = [];
 
   function collect() {
     var nodes = document.querySelectorAll("[data-i18n], [data-i18n-html], [data-i18n-attr]");
@@ -208,22 +208,22 @@
           if (name && key) entry.attrs.push({ name: name, key: key, value: el.getAttribute(name) || "" });
         }
       }
-      italian.push(entry);
+      english.push(entry);
     }
   }
 
   function translated(key, fallback, next) {
-    if (next === "it") return fallback;
-    if (Object.prototype.hasOwnProperty.call(EN, key)) return EN[key];
-    if (window.console) console.warn("[one-ai-memory] missing English text: " + key);
+    if (next === "en") return fallback;
+    if (Object.prototype.hasOwnProperty.call(IT, key)) return IT[key];
+    if (window.console) console.warn("[one-ai-memory] missing Italian text: " + key);
     return fallback;
   }
 
   function applyLang(next) {
     lang = next;
     root.setAttribute("lang", next);
-    for (var i = 0; i < italian.length; i++) {
-      var entry = italian[i];
+    for (var i = 0; i < english.length; i++) {
+      var entry = english[i];
       if (entry.textKey) entry.el.textContent = translated(entry.textKey, entry.text, next);
       // Only the constant strings above and the page's own markup ever go through innerHTML.
       if (entry.htmlKey) entry.el.innerHTML = translated(entry.htmlKey, entry.html, next);
