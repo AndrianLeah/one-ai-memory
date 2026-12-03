@@ -1,4 +1,4 @@
-/** Connessioni: every assistant that can use the memory, its permissions, its recent use. */
+/** Connections: every assistant that can use the memory, its permissions, its recent use. */
 
 import { ArrowRight } from "lucide-react";
 import { type CSSProperties, useState } from "react";

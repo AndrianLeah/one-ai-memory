@@ -217,8 +217,8 @@ async function finishLogin(request: Request, env: WebEnv, rt: Runtime): Promise<
     return new Response(null, { status: 302, headers });
   };
   const state = params.get("state") ?? "";
-  if (params.get("error")) return back("?accesso=annullato");
-  if (!state || state !== readCookie(request, LOGIN_COOKIE)) return back("?accesso=scaduto");
+  if (params.get("error")) return back("?signin=cancelled");
+  if (!state || state !== readCookie(request, LOGIN_COOKIE)) return back("?signin=expired");
   const key = `web-login:v1:${state}`;
   const pending = (await env.OAUTH_KV.get(key, "json")) as PendingLogin | null;
   await env.OAUTH_KV.delete(key);
@@ -226,14 +226,14 @@ async function finishLogin(request: Request, env: WebEnv, rt: Runtime): Promise<
   const oauth = pending?.pin?.oauth ?? rt.oauth;
   const allowedUserId = pending?.pin?.allowedUserId ?? rt.allowedUserId;
   const baseUrl = pending?.pin?.baseUrl ?? rt.baseUrl;
-  if (!pending?.verifier || !code || !oauth) return back("?accesso=scaduto");
+  if (!pending?.verifier || !code || !oauth) return back("?signin=expired");
 
   const token = await exchangeCode(oauth, code, pending.verifier, `${baseUrl}/callback`);
   const user = await fetchGithubUser(token);
   await revokeGithubToken(oauth, token); // only needed to learn who signed in
   if (!allowedUserId || String(user.id) !== allowedUserId) {
     console.warn(`Web sign-in refused for GitHub user ${user.login} (${user.id})`);
-    return back("?accesso=negato");
+    return back("?signin=denied");
   }
   return back("", await createSession(env, { id: String(user.id), login: user.login }));
 }

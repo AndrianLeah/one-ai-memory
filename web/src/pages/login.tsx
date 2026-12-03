@@ -2,17 +2,17 @@ import squirrel from "../assets/squirrel.svg";
 import { Segmented } from "../components/ui.tsx";
 import { LANGUAGES, type Lang, type MessageKey, setLang, useLang, useT } from "../i18n/index.ts";
 
-/** Why the last sign-in failed: the server sends ?accesso=<reason> (src/web.ts). */
+/** Why the last sign-in failed: the server sends ?signin=<reason> (src/web.ts). */
 const REASONS: Record<string, MessageKey> = {
-  negato: "app.login.reason.denied",
-  scaduto: "app.login.reason.expired",
-  annullato: "app.login.reason.canceled",
+  denied: "app.login.reason.denied",
+  expired: "app.login.reason.expired",
+  cancelled: "app.login.reason.canceled",
 };
 
 export function LoginPage() {
   const t = useT();
   const lang = useLang();
-  const reason = REASONS[new URLSearchParams(location.search).get("accesso") ?? ""];
+  const reason = REASONS[new URLSearchParams(location.search).get("signin") ?? ""];
   const message = reason ? t(reason) : undefined;
   return (
     <div className="login">

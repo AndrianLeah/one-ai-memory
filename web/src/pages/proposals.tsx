@@ -1,4 +1,4 @@
-/** Proposte: rules suggested by assistants, waiting for the owner's decision. */
+/** Proposals: rules suggested by assistants, waiting for the owner's decision. */
 
 import { Check, X } from "lucide-react";
 import { useEffect, useState } from "react";

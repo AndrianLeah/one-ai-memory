@@ -22,7 +22,7 @@ export const connectIt = {
   "connect.readyIn3": "Pronto in tre passaggi",
   "connect.readyIn5": "Pronto in cinque passaggi",
   "connect.addTo": "Aggiungi a {app}",
-  "connect.prefilled": "Si apre {app} con il server «memoria» già configurato.",
+  "connect.prefilled": "Si apre {app} con il server «memory» già configurato.",
   "connect.prefilledStep": "Nome e indirizzo sono già scritti: non devi copiare niente.",
   "connect.signIn": "Entra con GitHub",
   "connect.allowStep": "Consenti l'accesso ed entra con GitHub",
@@ -56,12 +56,12 @@ export const connectIt = {
   // ---- Cursor · Grok Build ----
   "connect.cursor.sub": "Editor di codice",
   "connect.cursor.desc": "Nell'editor basta un clic; nel terminale, con Grok Build, un comando.",
-  "connect.cursor.actionText": "Si apre l'editor con il server «memoria» già configurato.",
+  "connect.cursor.actionText": "Si apre l'editor con il server «memory» già configurato.",
   "connect.cursor.action": "Aggiungi all'editor",
   "connect.cursor.step1": "Conferma l'installazione nell'editor",
   "connect.cursor.step1Text": "Nome e indirizzo sono già scritti: premi «Install».",
   "connect.cursor.delegate":
-    "Aggiungi alla tua configurazione utente il server MCP remoto «memoria» all'indirizzo {url}: esegui {command}. Dimmi quando devo entrare con GitHub.",
+    "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: esegui {command}. Dimmi quando devo entrare con GitHub.",
   "connect.cursor.note": "Cursor ora si chiama Grok Build: queste istruzioni valgono con tutti e due i nomi.",
 
   // ---- VS Code ----
@@ -81,23 +81,23 @@ export const connectIt = {
   "connect.claudeCode.sub": "Nel terminale",
   "connect.claudeCode.desc": "Un comando e il collegamento vale in tutti i tuoi progetti.",
   "connect.claudeCode.delegate":
-    "Aggiungi alla tua configurazione utente il server MCP remoto «memoria» all'indirizzo {url}: esegui {command}. Poi ricordami di scrivere /mcp e scegliere memoria per entrare con GitHub.",
+    "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: esegui {command}. Poi ricordami di scrivere /mcp e scegliere memory per entrare con GitHub.",
   "connect.claudeCode.then":
-    "Poi scrivi {cmd} in Claude Code e scegli memoria. Si apre il browser: dai un nome al collegamento, per esempio «Claude Code», premi «Consenti» ed entra con GitHub.",
+    "Poi scrivi {cmd} in Claude Code e scegli memory. Si apre il browser: dai un nome al collegamento, per esempio «Claude Code», premi «Consenti» ed entra con GitHub.",
   "connect.claudeCode.note": "Hai già collegato Claude con l'account che usi in Claude Code? Allora Claude Code trova il collegamento da solo.",
 
   // ---- Codex ----
   "connect.codex.sub": "Terminale, editor e app ChatGPT",
   "connect.codex.desc": "Terminale, estensione per l'editor e app ChatGPT usano la stessa configurazione: basta una volta.",
   "connect.codex.delegate":
-    "Aggiungi alla tua configurazione utente il server MCP remoto «memoria» all'indirizzo {url}: esegui {command} e poi {login}. Dimmi quando devo entrare con GitHub.",
+    "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: esegui {command} e poi {login}. Dimmi quando devo entrare con GitHub.",
 
   // ---- Gemini CLI · Antigravity ----
   "connect.gemini.sub": "Nel terminale",
   "connect.gemini.desc": "Gemini CLI si collega con un comando, Antigravity con una voce nel suo file di configurazione.",
   "connect.gemini.agent": "Gemini CLI o Antigravity",
   "connect.gemini.delegate":
-    "Aggiungi alla tua configurazione utente il server MCP remoto «memoria» all'indirizzo {url}: in Gemini CLI esegui {command}, in Antigravity aggiungilo al file {file} con la chiave serverUrl. Poi dimmi come entrare con GitHub.",
+    "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: in Gemini CLI esegui {command}, in Antigravity aggiungilo al file {file} con la chiave serverUrl. Poi dimmi come entrare con GitHub.",
   "connect.gemini.then": "Poi, dentro Gemini CLI, scrivi {cmd} ed entra con GitHub.",
   "connect.gemini.file": "Per Antigravity, nel file {path}",
   "connect.gemini.note": "Google ha spostato i piani personali da Gemini CLI ad Antigravity.",
@@ -110,7 +110,7 @@ export const connectIt = {
   "connect.chatgpt.step1": "Apri la pagina dei plugin",
   "connect.chatgpt.step2": "Premi + e scegli «Add custom MCP server»",
   "connect.chatgpt.step3": "Compila il modulo",
-  "connect.chatgpt.step3Text": "Nome «Memoria», autenticazione OAuth e questo indirizzo:",
+  "connect.chatgpt.step3Text": "Nome «One AI Memory», autenticazione OAuth e questo indirizzo:",
   "connect.chatgpt.step4": "Accetta l'avviso e premi «Create»",
   "connect.chatgpt.step4Text": "Poi installa il plugin.",
   "connect.chatgpt.notePlans": "Lettura e scrittura complete solo con i piani Business, Enterprise ed Edu: con Pro, ChatGPT può solo leggere.",

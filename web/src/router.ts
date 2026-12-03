@@ -20,26 +20,26 @@ function subscribe(listener: () => void): () => void {
 
 export function parseRoute(pathname: string): Route {
   const decoded = decodeURIComponent(pathname);
-  if (decoded === "/proposte") return { page: "proposals" };
-  if (decoded === "/connessioni") return { page: "connections" };
-  if (decoded === "/connessioni/collega") return { page: "connect" };
-  if (decoded === "/impostazioni") return { page: "settings" };
-  if (decoded.startsWith("/memoria/")) return { page: "memory", path: decoded.slice("/memoria/".length) || null };
+  if (decoded === "/proposals") return { page: "proposals" };
+  if (decoded === "/connections") return { page: "connections" };
+  if (decoded === "/connections/new") return { page: "connect" };
+  if (decoded === "/settings") return { page: "settings" };
+  if (decoded.startsWith("/memory/")) return { page: "memory", path: decoded.slice("/memory/".length) || null };
   return { page: "memory", path: null };
 }
 
 export function hrefOf(route: Route): string {
   switch (route.page) {
     case "proposals":
-      return "/proposte";
+      return "/proposals";
     case "connections":
-      return "/connessioni";
+      return "/connections";
     case "connect":
-      return "/connessioni/collega";
+      return "/connections/new";
     case "settings":
-      return "/impostazioni";
+      return "/settings";
     case "memory":
-      return route.path ? `/memoria/${route.path.split("/").map(encodeURIComponent).join("/")}` : "/";
+      return route.path ? `/memory/${route.path.split("/").map(encodeURIComponent).join("/")}` : "/";
   }
 }
 

@@ -26,7 +26,7 @@ export const setupEn: Record<keyof typeof setupIt, string> = {
   "setup.step4.name": "Connect your assistants",
   "setup.step4.sub": "Claude, ChatGPT, Codex…",
 
-  // ---- notices from a redirect (?setup=… / ?accesso=…)
+  // ---- notices from a redirect (?setup=… / ?signin=…)
   "setup.notice.expired": "The request to GitHub expired: please try again.",
   "setup.notice.failed": "Something went wrong while talking to GitHub: please try again.",
   "setup.notice.denied": "The GitHub account you signed in with isn't the allowed one: sign out of GitHub and sign in as “{login}”.",

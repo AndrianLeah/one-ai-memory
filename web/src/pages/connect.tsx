@@ -1,4 +1,4 @@
-/** "Collega un assistente": pick an app, get its ready-made instructions (design/mockup/*-07-collega-*.png). */
+/** "Connect an assistant": pick an app, get its ready-made instructions (design/mockup/*-07-collega-*.png). */
 
 import "../styles/connect.css";
 import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";

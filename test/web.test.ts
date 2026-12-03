@@ -161,9 +161,9 @@ describe("web sessions", () => {
     // Without this browser's cookie the answer is refused, and the page says the sign-in expired.
     const foreign = await handleWeb(new Request(`${BASE}/callback?state=${state}&code=abc`), env);
     assert.equal(foreign.status, 302);
-    assert.equal(foreign.headers.get("Location"), "/?accesso=scaduto");
+    assert.equal(foreign.headers.get("Location"), "/?signin=expired");
     const cancelled = await handleWeb(new Request(`${BASE}/callback?state=${state}&error=access_denied`, { headers: { Cookie: loginCookie } }), env);
-    assert.equal(cancelled.headers.get("Location"), "/?accesso=annullato");
+    assert.equal(cancelled.headers.get("Location"), "/?signin=cancelled");
   });
 });
 

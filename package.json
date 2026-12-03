@@ -45,10 +45,10 @@
   "cloudflare": {
     "bindings": {
       "OWNER_GITHUB_LOGIN": {
-        "description": "Your GitHub username (for example `octocat`): only this account will be able to set up and open the memory. · Il tuo nome utente GitHub: solo questo account potrà installare e aprire la memoria."
+        "description": "Your GitHub username (for example `octocat`): only this account will be able to set up and open the memory."
       },
       "OAUTH_KV": {
-        "description": "Storage for sign-ins, the setup and a cache of the memory. · Archivio per accessi, installazione e cache della memoria."
+        "description": "Storage for sign-ins, the setup and a cache of the memory."
       }
     }
   }

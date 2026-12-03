@@ -1,4 +1,4 @@
-/** Impostazioni: what assistants may change, the sensitive-data check, the look and language, where the memory lives. */
+/** Settings: what assistants may change, the sensitive-data check, the look and language, where the memory lives. */
 
 import { ArrowRight, ExternalLink, Lock, Plus, X } from "lucide-react";
 import { useState } from "react";

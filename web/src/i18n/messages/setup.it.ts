@@ -24,7 +24,7 @@ export const setupIt = {
   "setup.step4.name": "Collega gli assistenti",
   "setup.step4.sub": "Claude, ChatGPT, Codex…",
 
-  // ---- notices from a redirect (?setup=… / ?accesso=…)
+  // ---- notices from a redirect (?setup=… / ?signin=…)
   "setup.notice.expired": "La richiesta a GitHub è scaduta: riprova.",
   "setup.notice.failed": "Qualcosa è andato storto mentre parlavo con GitHub: riprova.",
   "setup.notice.denied": "L'account GitHub con cui sei entrato non è quello autorizzato: esci da GitHub ed entra come «{login}».",

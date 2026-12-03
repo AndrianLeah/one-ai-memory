@@ -1,4 +1,4 @@
-/** Memoria: the library on the left, the note in the middle, its outline and authors on the right. */
+/** Memory: the library on the left, the note in the middle, its outline and authors on the right. */
 
 import { ArrowRight, BookOpen, Clock, ExternalLink, FileText, Inbox, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";

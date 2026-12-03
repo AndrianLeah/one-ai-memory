@@ -1,10 +1,10 @@
 /**
- * The apps that can use the memory, and how to connect each one ("Collega un assistente"
+ * The apps that can use the memory, and how to connect each one ("Connect an assistant"
  * and the setup wizard's last step). Every guide is built from the MCP URL and the
  * interface language: texts come from the t() it receives, so call it again after a
  * language change (components get t from useT(), which re-renders them).
  *
- * The server is called "memoria" in the apps' configurations, in every language, and the
+ * The server is called "memory" in the apps' configurations, in every language, and the
  * assistants' messages refer to it by that name. Claude's link names it "One AI Memory"
  * instead, so the custom instruction (connect.prefs.instruction) names no server: it asks
  * for the memory's memory_context tool.
@@ -15,7 +15,7 @@ import type { t as translate } from "./i18n/index.ts";
 export type Translate = typeof translate;
 
 /** The server's name in every app's configuration. */
-export const SERVER_NAME = "memoria";
+export const SERVER_NAME = "memory";
 
 export type ClientId = "claude" | "cursor" | "vscode" | "lmstudio" | "claude-code" | "codex" | "gemini" | "chatgpt" | "other";
 

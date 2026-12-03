@@ -31,7 +31,7 @@ const RAIL: ReadonlyArray<{ name: MessageKey; sub: MessageKey }> = [
 export function SetupPage({ status, reload }: { status: SetupStatus; reload: () => void }) {
   const t = useT();
   const lang = useLang();
-  // Read once, then kept here: the address loses its ?setup=… / ?accesso=… right away.
+  // Read once, then kept here: the address loses its ?setup=… / ?signin=… right away.
   const [notice, setNotice] = useState<Notice | null>(readNotice);
   const installation = useInstallationReturn(status, reload);
 
@@ -165,7 +165,7 @@ interface WrongAccount {
 type Notice = { kind: SimpleNotice } | WrongAccount;
 
 /** The query parameters of the notices: dropped from the address once read. */
-const NOTICE_PARAMS = ["setup", "app", "account", "type", "accesso"];
+const NOTICE_PARAMS = ["setup", "app", "account", "type", "signin"];
 
 /** GitHub names: letters, digits and hyphens. Anything else in the address is ignored. */
 const GITHUB_NAME = /^[A-Za-z0-9-]{1,100}$/;
@@ -185,12 +185,12 @@ function readNotice(): Notice | null {
     case "wrong_account":
       return { kind: "wrongAccount", app: name("app"), account: name("account"), organization: params.get("type") === "Organization" };
   }
-  switch (params.get("accesso")) {
-    case "negato":
+  switch (params.get("signin")) {
+    case "denied":
       return { kind: "denied" };
-    case "scaduto":
+    case "expired":
       return { kind: "signinExpired" };
-    case "annullato":
+    case "cancelled":
       return { kind: "cancelled" };
   }
   return null;
