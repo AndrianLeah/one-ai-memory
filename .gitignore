@@ -6,3 +6,6 @@ dist/
 !.dev.vars.example
 .env
 *.log
+
+# Rendered images are exports, not sources: keep them out of git
+*.png
