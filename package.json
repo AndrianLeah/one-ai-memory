@@ -6,23 +6,40 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
-    "typecheck": "tsc --noEmit",
+    "dev": "vite build && wrangler dev",
+    "dev:web": "vite",
+    "build": "vite build",
+    "deploy": "vite build && wrangler deploy",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "test": "node --test \"test/**/*.test.ts\"",
     "types": "wrangler types --include-env=false",
     "smoke:worker": "wrangler dev test/smoke/worker.ts --port 8788",
     "smoke:client": "node test/smoke/client.ts http://localhost:8788/mcp",
-    "check": "tsc --noEmit && npm test && wrangler deploy --dry-run --outdir dist"
+    "demo": "vite build && wrangler dev test/smoke/demo.ts --port 8790",
+    "check": "npm run typecheck && npm test && vite build && wrangler deploy --dry-run --outdir dist/worker"
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.6",
     "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@fontsource-variable/geist": "5.3.0",
+    "@fontsource-variable/geist-mono": "5.3.0",
+    "@fontsource-variable/newsreader": "5.3.0",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "lucide-react": "1.75.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "unist-util-visit": "5.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@types/mdast": "4.0.4",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.0",
     "typescript": "7.0.2",
+    "vite": "8.3.8",
     "wrangler": "4.165.0"
   }
 }

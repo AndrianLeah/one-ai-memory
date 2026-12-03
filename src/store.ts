@@ -47,6 +47,17 @@ export interface CacheKV {
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 }
 
+/** The part of KVNamespace the web interface uses (settings, sessions, usage). */
+export interface AppKV extends CacheKV {
+  delete(key: string): Promise<void>;
+}
+
+/** The last commit that touched a file. */
+export interface FileChange {
+  date: string;
+  author: string;
+}
+
 export interface StoreOptions {
   repo: string;
   branch: string;
@@ -62,6 +73,7 @@ export class ConflictError extends MemoryError {
 
 const API = "https://api.github.com";
 const SNAPSHOT_TTL_SECONDS = 7 * 24 * 3600;
+const CHANGES_PER_QUERY = 200;
 
 interface ContentsResponse {
   content?: { sha?: string } | null;
@@ -75,6 +87,8 @@ export class GitHubStore {
   readonly #cache: CacheKV | undefined;
   readonly #fetch: (input: string, init?: RequestInit) => Promise<Response>;
   #snapshot: Snapshot | undefined;
+  /** When GITHUB_TOKEN expires, as GitHub reports it on every answer ("2026-12-15 00:00:00 UTC"). */
+  tokenExpiration: string | undefined;
 
   constructor(options: StoreOptions) {
     if (!/^[\w.-]+\/[\w.-]+$/.test(options.repo)) throw new Error('MEMORY_REPO must look like "owner/name".');
@@ -110,6 +124,58 @@ export class GitHubStore {
 
   async read(path: string): Promise<MemoryFile | undefined> {
     return (await this.snapshot()).files[path];
+  }
+
+  /** Forgets the snapshot, so the next read sees changes made meanwhile by someone else. */
+  invalidate(): void {
+    this.#snapshot = undefined;
+  }
+
+  /**
+   * When each file last changed and who changed it: one GraphQL request per
+   * 200 files, cached by commit. Best effort: an empty result on failure.
+   */
+  async lastChanges(): Promise<Record<string, FileChange>> {
+    const { commit, files } = await this.snapshot();
+    const key = `memory-changes:v1:${this.repo}:${commit}`;
+    try {
+      const cached = (await this.#cache?.get(key, "json")) as Record<string, FileChange> | null | undefined;
+      if (cached && typeof cached === "object") return cached;
+    } catch {
+      // a broken cache entry is rebuilt below
+    }
+    const [owner, name] = this.repo.split("/");
+    const paths = Object.keys(files).sort();
+    const changes: Record<string, FileChange> = {};
+    for (let start = 0; start < paths.length; start += CHANGES_PER_QUERY) {
+      const chunk = paths.slice(start, start + CHANGES_PER_QUERY);
+      const fields = chunk
+        .map((path, i) => `f${i}: history(first: 1, path: ${JSON.stringify(path)}) { nodes { committedDate author { name } } }`)
+        .join(" ");
+      const query = `query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { object(expression: $ref) { ... on Commit { ${fields} } } } }`;
+      const response = await this.#call(`${API}/graphql`, {
+        method: "POST",
+        body: JSON.stringify({ query, variables: { owner, name, ref: commit } }),
+        headers: { "Content-Type": "application/json" },
+      });
+      if (!response.ok) return changes;
+      type Node = { committedDate?: string; author?: { name?: string } | null };
+      const body = (await response.json().catch(() => ({}))) as {
+        data?: { repository?: { object?: Record<string, { nodes?: Node[] } | undefined> | null } | null };
+      };
+      const object = body.data?.repository?.object;
+      if (!object) return changes;
+      chunk.forEach((path, i) => {
+        const node = object[`f${i}`]?.nodes?.[0];
+        if (node?.committedDate) changes[path] = { date: node.committedDate, author: node.author?.name ?? "" };
+      });
+    }
+    try {
+      await this.#cache?.put(key, JSON.stringify(changes), { expirationTtl: SNAPSHOT_TTL_SECONDS });
+    } catch (error) {
+      console.warn("Could not cache the file dates", error);
+    }
+    return changes;
   }
 
   async headCommit(): Promise<string> {
@@ -271,12 +337,19 @@ export class GitHubStore {
   }
 
   #request(path: string, init: RequestInit = {}, accept = "application/vnd.github+json"): Promise<Response> {
+    return this.#call(`${API}/repos/${this.repo}${path}`, init, accept);
+  }
+
+  async #call(url: string, init: RequestInit = {}, accept = "application/vnd.github+json"): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${this.#token}`);
     headers.set("Accept", accept);
     headers.set("X-GitHub-Api-Version", "2022-11-28");
     headers.set("User-Agent", "one-ai-memory");
-    return this.#fetch(`${API}/repos/${this.repo}${path}`, { ...init, headers });
+    const response = await this.#fetch(url, { ...init, headers });
+    const expiration = response.headers.get("github-authentication-token-expiration");
+    if (expiration) this.tokenExpiration = expiration;
+    return response;
   }
 
   async #fail(response: Response, action: string): Promise<never> {

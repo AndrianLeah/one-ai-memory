@@ -6,6 +6,25 @@
   // global_fetch_strictly_public: required by the OAuth library to safely fetch
   // Client ID Metadata Documents (how newer MCP clients identify themselves).
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // The web interface (web/), built by `vite build` into dist/web. Requests for
+  // these paths run the Worker first; everything else is a file of the app, and
+  // any other page address gets the app's index.html.
+  "assets": {
+    "directory": "./dist/web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/mcp",
+      "/mcp/*",
+      "/authorize",
+      "/callback",
+      "/callback/*",
+      "/oauth/*",
+      "/.well-known/*",
+      "/login",
+      "/api/*"
+    ]
+  },
   "kv_namespaces": [
     // Holds OAuth clients, grants and hashed tokens, plus a cache of the memory
     // snapshot. Create it with: npx wrangler kv namespace create OAUTH_KV

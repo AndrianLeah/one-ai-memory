@@ -2,6 +2,8 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 export interface Env {
   OAUTH_KV: KVNamespace;
+  /** The web interface (web/, built into dist/web), served as static assets. */
+  ASSETS?: Fetcher;
   /** Injected by OAuthProvider into the default (authorization) handler. */
   OAUTH_PROVIDER: OAuthHelpers;
   PUBLIC_URL: string;
@@ -23,6 +25,8 @@ export interface AuthProps {
   label: string;
   /** Name the client registered with (self-asserted), e.g. "Claude". */
   clientName: string;
+  /** Random id of this connection, also in the grant metadata: links usage records to the grant. */
+  connectionId?: string;
 }
 
 export const SCOPE_READ = "memory:read";

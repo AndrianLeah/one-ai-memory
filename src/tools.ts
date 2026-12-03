@@ -23,6 +23,8 @@ export interface Session {
   canWrite: boolean;
   /** Lowercased protected files ("context.md") and folders ("regole/"): only the user changes them. */
   protectedPaths: readonly string[];
+  /** Refuse what looks like secrets or sensitive data unless the user insists (default true). */
+  blockSensitive?: boolean;
 }
 
 export const CONTEXT_FILE = "context.md";
@@ -41,6 +43,12 @@ export const SERVER_INSTRUCTIONS =
   "preferences or projects could matter, call memory_context first: it returns the user's global rules and the rules " +
   "for using this memory, which apply to every assistant equally.";
 
+/** One protected entry: a file ("context.md") or a folder ending in "/" ("regole/"), lowercased. */
+export function normalizeProtectedPath(entry: string): string {
+  const trimmed = entry.trim();
+  return (trimmed.endsWith("/") ? normalizePrefix(trimmed) : normalizePath(trimmed)).toLowerCase();
+}
+
 /** Parses PROTECTED_PATHS ("context.md, regole/"). Unset means context.md; an empty string disables protection. */
 export function parseProtectedPaths(value: string | undefined): string[] {
   if (value === undefined) return [CONTEXT_FILE];
@@ -50,7 +58,7 @@ export function parseProtectedPaths(value: string | undefined): string[] {
     .filter(Boolean)
     .map((entry) => {
       try {
-        return (entry.endsWith("/") ? normalizePrefix(entry) : normalizePath(entry)).toLowerCase();
+        return normalizeProtectedPath(entry);
       } catch {
         // Fail closed and loudly: a typo must not silently remove a protection.
         throw new Error(`PROTECTED_PATHS contains an invalid entry: "${entry}".`);
@@ -127,11 +135,25 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     name: oneLine(session.label, 60) || "AI assistant",
     email: `${session.githubId}+${session.login}@users.noreply.github.com`,
   };
-  const commitMessage = (reason: string, overridden: string | null = null) =>
+  const blockSensitive = session.blockSensitive !== false;
+  /** Runs the sensitive-data check; describes a let-through for the commit and the reply, if any. */
+  const sensitiveCheck = (parts: ReadonlyArray<readonly [string, string]>, allow: boolean | undefined) => {
+    const kind = checkSensitive(parts, allow === true || !blockSensitive);
+    if (!kind) return null;
+    return allow === true
+      ? {
+          trailer: `Sensitive-data check overridden at the user's request: ${kind}`,
+          note: ` · saved despite the sensitive-data check (${kind}), as the user asked`,
+        }
+      : {
+          trailer: `Sensitive-data check disabled in settings: ${kind}`,
+          note: ` · it seems to contain ${kind}: the user turned the sensitive-data check off`,
+        };
+  };
+  const commitMessage = (reason: string, sensitive: { trailer: string } | null = null) =>
     `${oneLine(reason, 100)}\n\nvia: ${oneLine(session.label, 60)} · ${oneLine(session.clientName, 60)}` +
-    (overridden ? `\nSensitive-data check overridden at the user's request: ${overridden}` : "");
-  const overrideNote = (overridden: string | null) =>
-    overridden ? ` · saved despite the sensitive-data check (${overridden}), as the user asked` : "";
+    (sensitive ? `\n${sensitive.trailer}` : "");
+  const overrideNote = (sensitive: { note: string } | null) => sensitive?.note ?? "";
 
   const notFound = async (path: string): Promise<never> => {
     const { files } = await store.snapshot();
@@ -301,7 +323,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         const normalized = normalizePath(path);
         assertWritable(normalized);
         assertSize(content);
-        const overridden = checkSensitive([["content", content], ["reason", reason]], allow_sensitive === true);
+        const overridden = sensitiveCheck([["content", content], ["reason", reason]], allow_sensitive);
         const existing = await store.read(normalized);
         if (existing && !version) {
           throw new ConflictError(`"${normalized}" already exists. Read it with memory_read, then pass its version, or use memory_append.`);
@@ -338,7 +360,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       run(async () => {
         const normalized = normalizePath(path);
         assertWritable(normalized);
-        const overridden = checkSensitive([["text", text], ["reason", reason]], allow_sensitive === true);
+        const overridden = sensitiveCheck([["text", text], ["reason", reason]], allow_sensitive);
         const date = new Date().toISOString().slice(0, 10);
         const block = dated === false ? text.trim() : `### ${date} · ${oneLine(session.label, 60)}\n\n${text.trim()}`;
         const result = await store.append(normalized, block, { message: commitMessage(reason, overridden), author });

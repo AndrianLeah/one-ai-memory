@@ -31,7 +31,7 @@ beforeEach(() => {
 
 async function connect(scope: string[], who: AuthProps = props): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(new URL("https://memory.test/mcp"), {
-    fetch: (url, init) => handleMcp(new Request(url, init), env, { props: who, scope }, github.fetch),
+    fetch: (url, init) => handleMcp(new Request(url, init), env, { props: who, scope }, { fetch: github.fetch }),
   });
   const client = new Client({ name: "test-client", version: "1.0.0" });
   await client.connect(transport);

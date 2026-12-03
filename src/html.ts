@@ -1,4 +1,4 @@
-/** The few HTML pages the server shows: home, consent, messages. */
+/** The few HTML pages the server renders itself: the consent page for a new assistant, and messages. */
 
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 
@@ -6,15 +6,16 @@ export const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const STYLE = `
-:root{color-scheme:light dark;--bg:#f7f7f5;--card:#fff;--fg:#1d1d1b;--muted:#6b6b66;--line:#e3e3de;--accent:#2f5d50;--warn:#8a4b00}
-@media (prefers-color-scheme:dark){:root{--bg:#141413;--card:#1f1f1d;--fg:#ececea;--muted:#a3a39e;--line:#33332f;--accent:#7fb5a3;--warn:#f0b35a}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:520px;margin:48px auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px}
-h1{font-size:1.3rem;margin:0 0 12px}p{margin:0 0 12px}.muted{color:var(--muted);font-size:.9rem}.warn{color:var(--warn)}
-label{display:block;margin:0 0 10px}input[type=text]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit}
-fieldset{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:16px 0}legend{padding:0 4px;color:var(--muted);font-size:.9rem}
-.row{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}code{font-size:.9em;word-break:break-all}`;
+:root{color-scheme:light;--bg:#f1ede4;--card:#faf8f3;--raised:#fffefb;--fg:#0b0b0c;--soft:#4d4940;--muted:#69645a;--line:rgb(11 11 12/.15);--accent:#4c57be;--on-accent:#fff;--warn:#87560f;--warn-bg:#fbf0dc}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111114;--card:#18181d;--raised:#1e1e24;--fg:#efe9dc;--soft:#bcb5a7;--muted:#958f82;--line:rgb(239 233 220/.17);--accent:#8e99f4;--on-accent:#0b0b0c;--warn:#edbe6e;--warn-bg:#3a2e17}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:540px;margin:56px auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px 30px}
+h1{font:500 1.75rem/1.2 ui-serif,Georgia,"Times New Roman",serif;letter-spacing:-.01em;margin:0 0 14px}p{margin:0 0 12px;color:var(--soft)}strong{color:var(--fg)}
+.muted{color:var(--muted);font-size:.9rem}.warn{color:var(--warn);background:var(--warn-bg);padding:10px 14px;border-radius:12px}
+label{display:block;margin:0 0 10px;color:var(--fg);font-weight:500}input[type=text]{width:100%;margin-top:6px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:inherit;font:inherit;font-weight:400}
+input[type=checkbox]{accent-color:var(--accent);margin-right:8px}fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:18px 0}legend{padding:0 6px;color:var(--muted);font-size:.9rem}
+.row{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}button{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:inherit;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}code{font-size:.9em;word-break:break-all}`;
 
 /** Security headers for every page; consent pages also carry the library's own anti-framing headers. */
 export function htmlHeaders(headers = new Headers()): Headers {
@@ -29,16 +30,6 @@ export function htmlHeaders(headers = new Headers()): Headers {
 function layout(title: string, body: string): string {
   return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><main><div class="card">${body}</div></main></body></html>`;
-}
-
-export function homePage(baseUrl: string): string {
-  return layout(
-    "One AI Memory",
-    `<h1>One AI Memory</h1>
-<p>Server MCP attivo. Per collegare un assistente, aggiungi questo indirizzo come connettore personalizzato:</p>
-<p><code>${escapeHtml(baseUrl)}/mcp</code></p>
-<p class="muted">L'accesso richiede il consenso su questa pagina e il login con l'unico account GitHub autorizzato.</p>`,
-  );
 }
 
 export function messagePage(title: string, message: string): string {

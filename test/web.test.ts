@@ -1,0 +1,358 @@
+/**
+ * The web interface's API, end to end against an in-memory GitHub, KV and
+ * OAuth grant store: sessions, same-origin writes, notes, proposals,
+ * connections and settings (which also change what assistants may do).
+ */
+
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { AuthProps } from "../src/env.ts";
+import { handleMcp } from "../src/mcp.ts";
+import { formatRule, insertRule, parseProposals, rulesOf } from "../src/proposals.ts";
+import { createSession, handleWeb, type WebEnv } from "../src/web.ts";
+import { FakeGitHub, FakeKV } from "./helpers.ts";
+
+const BASE = "https://memory.test";
+
+interface FakeGrant {
+  id: string;
+  clientId: string;
+  userId: string;
+  scope: string[];
+  metadata: Record<string, string>;
+  createdAt: number;
+}
+
+let github: FakeGitHub;
+let kv: FakeKV;
+let grants: FakeGrant[];
+let env: WebEnv;
+let cookie: string;
+
+const PROPOSALS = `# Proposte di regole
+
+Formato di ogni proposta: …
+
+### 2026-12-02 · ChatGPT
+
+- Regola: Quando scrivi codice per i miei progetti, usa TypeScript invece di JavaScript
+- Dove: \`context.md\`
+- Quando si applica: ogni volta che scrivi codice
+- Perché: i progetti attivi sono in TypeScript
+
+### 2026-12-03 · Claude lavoro
+
+Rispondi in modo conciso: prima la risposta, poi i dettagli.
+`;
+
+beforeEach(async () => {
+  github = new FakeGitHub({
+    "context.md": "# Chi sono\n\n## Regole globali\n\nValgono ovunque.\n\n- Rispondi in italiano.\n\n## Progetti attivi\n\n- String Tuner\n",
+    "progetti/string-tuner.md": "# String Tuner\n\nAccordatore.\n",
+    "proposte.md": PROPOSALS,
+  });
+  kv = new FakeKV();
+  grants = [];
+  env = {
+    PUBLIC_URL: BASE,
+    MEMORY_REPO: github.repo,
+    MEMORY_BRANCH: "main",
+    GITHUB_TOKEN: github.token,
+    ALLOWED_GITHUB_USER_ID: "42",
+    GITHUB_CLIENT_ID: "client",
+    GITHUB_CLIENT_SECRET: "secret",
+    OAUTH_KV: kv,
+    OAUTH_PROVIDER: {
+      listUserGrants: async (userId: string) => ({ items: grants.filter((g) => g.userId === userId) as never[] }),
+      revokeGrant: async (grantId: string, userId: string) => {
+        grants = grants.filter((g) => !(g.id === grantId && g.userId === userId));
+      },
+    },
+  };
+  cookie = (await createSession(env, { id: "42", login: "me" })).split(";")[0]!;
+});
+
+async function web(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  const init: RequestInit = { method, headers: { Cookie: cookie, "Sec-Fetch-Site": "same-origin", ...headers } };
+  if (body !== undefined) {
+    init.body = JSON.stringify(body);
+    (init.headers as Record<string, string>)["Content-Type"] = "application/json";
+  }
+  const response = await handleWeb(new Request(`${BASE}${path}`, init), env, { fetch: github.fetch });
+  const data = response.headers.get("Content-Type")?.includes("json") ? ((await response.json()) as Record<string, any>) : {};
+  return { status: response.status, data, headers: response.headers };
+}
+
+async function readFile(path: string) {
+  return (await web("GET", `/api/file?path=${encodeURIComponent(path)}`)).data as { content: string; version: string };
+}
+
+async function mcpCall(name: string, args: Record<string, unknown>, props: Partial<AuthProps> = {}) {
+  const who: AuthProps = { githubId: "42", login: "me", label: "Claude lavoro", clientName: "Claude", ...props };
+  const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), {
+    fetch: (url, init) =>
+      handleMcp(new Request(url, init), env, { props: who, scope: ["memory:read", "memory:write"] }, { fetch: github.fetch }),
+  });
+  const client = new Client({ name: "test", version: "1.0.0" });
+  await client.connect(transport);
+  const result = await client.callTool({ name, arguments: args });
+  await client.close();
+  return {
+    text: (result.content as Array<{ text: string }>).map((c) => c.text).join("\n"),
+    isError: result.isError === true,
+  };
+}
+
+describe("web sessions", () => {
+  it("requires a session, and checks the account against the current configuration", async () => {
+    const anonymous = await handleWeb(new Request(`${BASE}/api/session`), env, { fetch: github.fetch });
+    assert.equal(anonymous.status, 401);
+    const me = await web("GET", "/api/session");
+    assert.equal(me.status, 200);
+    assert.equal(me.data.login, "me");
+    assert.equal(me.data.mcpUrl, `${BASE}/mcp`);
+    env.ALLOWED_GITHUB_USER_ID = "7";
+    assert.equal((await web("GET", "/api/session")).status, 401);
+  });
+
+  it("refuses writes that do not come from the app itself", async () => {
+    const body = { path: "nuova.md", content: "# Nuova\n" };
+    assert.equal((await web("PUT", "/api/file", body, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+    const noFetchMetadata = await handleWeb(
+      new Request(`${BASE}/api/file`, {
+        method: "PUT",
+        headers: { Cookie: cookie, "Content-Type": "application/json", Origin: "https://evil.example" },
+        body: JSON.stringify(body),
+      }),
+      env,
+      { fetch: github.fetch },
+    );
+    assert.equal(noFetchMetadata.status, 403);
+    assert.equal(github.files.has("nuova.md"), false);
+  });
+
+  it("logs out by forgetting the session", async () => {
+    const out = await web("POST", "/api/logout");
+    assert.equal(out.status, 200);
+    assert.match(out.headers.get("Set-Cookie") ?? "", /Max-Age=0/);
+    assert.equal((await web("GET", "/api/session")).status, 401);
+  });
+
+  it("starts the GitHub sign-in tied to this browser, and rejects a foreign answer", async () => {
+    const login = await handleWeb(new Request(`${BASE}/login`), env);
+    assert.equal(login.status, 302);
+    const location = new URL(login.headers.get("Location")!);
+    assert.equal(location.origin, "https://github.com");
+    assert.equal(location.searchParams.get("redirect_uri"), `${BASE}/callback/web`);
+    assert.equal(location.searchParams.get("code_challenge_method"), "S256");
+    assert.match(login.headers.get("Set-Cookie") ?? "", /^__Host-oam-login=[\w-]+; Path=\/; .*HttpOnly; Secure; SameSite=Lax/);
+
+    const state = location.searchParams.get("state");
+    const foreign = await handleWeb(new Request(`${BASE}/callback/web?state=${state}&code=abc`), env);
+    assert.equal(foreign.status, 302);
+    assert.equal(foreign.headers.get("Location"), "/?accesso=scaduto");
+  });
+});
+
+describe("notes", () => {
+  it("lists the memory with titles, last change and protection", async () => {
+    github.now = "2026-12-03T08:00:00Z";
+    github.externalEdit("progetti/string-tuner.md", "# String Tuner\n\nAggiornato.\n", "Aggiorna lo stato", "Claude lavoro");
+    const { data } = await web("GET", "/api/memory");
+    const tuner = data.files.find((f: { path: string }) => f.path === "progetti/string-tuner.md");
+    assert.deepEqual(
+      { title: tuner.title, updated: tuner.updated, updatedBy: tuner.updatedBy, protected: tuner.protected },
+      { title: "String Tuner", updated: "2026-12-03T08:00:00Z", updatedBy: "Claude lavoro", protected: false },
+    );
+    assert.equal(data.files.find((f: { path: string }) => f.path === "context.md").protected, true);
+    assert.equal(data.proposals, 2);
+    // Cached by commit: a second listing asks GitHub for the dates no more.
+    await web("GET", "/api/memory");
+    assert.equal(github.count("POST /graphql"), 1);
+  });
+
+  it("lets the owner change a protected file, with the version", async () => {
+    const { content, version } = await readFile("context.md");
+    const saved = await web("PUT", "/api/file", { path: "context.md", content: `${content}\nAggiunta.\n`, version, reason: "Aggiunta" });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.match(github.text("context.md")!, /Aggiunta\.\n$/);
+    assert.match(github.commits[0]!.message, /^Aggiunta\n\nvia: me · web$/);
+    assert.equal(github.commits[0]!.author.name, "me");
+
+    const stale = await web("PUT", "/api/file", { path: "context.md", content: "vecchio", version, reason: "x" });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.conflict, true);
+    const duplicate = await web("PUT", "/api/file", { path: "progetti/string-tuner.md", content: "x" });
+    assert.equal(duplicate.status, 409);
+  });
+
+  it("warns about sensitive data, and saves it only when the owner insists", async () => {
+    const body = { path: "note.md", content: "IBAN IT60X0542811101000000123456", reason: "Conto" };
+    const refused = await web("PUT", "/api/file", body);
+    assert.equal(refused.status, 422);
+    assert.equal(refused.data.sensitive, "an IBAN");
+    assert.equal(github.files.has("note.md"), false);
+    const forced = await web("PUT", "/api/file", { ...body, allowSensitive: true });
+    assert.equal(forced.status, 200);
+    assert.match(github.commits[0]!.message, /Sensitive-data check overridden by the owner: an IBAN$/);
+  });
+
+  it("searches, shows history and deletes", async () => {
+    const hits = await web("GET", "/api/search?q=accordatore");
+    assert.equal(hits.data.hits[0].path, "progetti/string-tuner.md");
+    assert.equal(hits.data.hits[0].title, "String Tuner");
+    assert.deepEqual((await web("GET", "/api/search?q=a")).data.hits, []);
+
+    const { version } = await readFile("progetti/string-tuner.md");
+    assert.equal((await web("DELETE", `/api/file?path=progetti/string-tuner.md&version=${version}`)).status, 200);
+    assert.equal(github.files.has("progetti/string-tuner.md"), false);
+    const history = await web("GET", "/api/history?limit=5");
+    assert.deepEqual(
+      { subject: history.data.commits[0].subject, label: history.data.commits[0].label, client: history.data.commits[0].client },
+      { subject: "Elimina progetti/string-tuner.md", label: "me", client: "web" },
+    );
+  });
+});
+
+describe("rule proposals", () => {
+  it("reads proposals in the documented format and in free form", async () => {
+    const [first, second] = await parseProposals(PROPOSALS);
+    assert.deepEqual(
+      { date: first!.date, author: first!.author, rule: first!.rule, target: first!.target, when: first!.when, why: first!.why },
+      {
+        date: "2026-12-02",
+        author: "ChatGPT",
+        rule: "Quando scrivi codice per i miei progetti, usa TypeScript invece di JavaScript",
+        target: "context.md",
+        when: "ogni volta che scrivi codice",
+        why: "i progetti attivi sono in TypeScript",
+      },
+    );
+    assert.equal(second!.rule, "Rispondi in modo conciso: prima la risposta, poi i dettagli.");
+    assert.equal(second!.author, "Claude lavoro");
+    assert.notEqual(first!.id, second!.id);
+  });
+
+  it("approves a rule into the rules section of context.md and removes the proposal", async () => {
+    const { data } = await web("GET", "/api/proposals");
+    assert.equal(data.pending.length, 2);
+    assert.deepEqual(data.globalRules, ["Rispondi in italiano."]);
+    const proposal = data.pending[0];
+    assert.equal(proposal.target, "context.md");
+    assert.equal(
+      proposal.line,
+      "Quando scrivi codice per i miei progetti, usa TypeScript invece di JavaScript. Quando: ogni volta che scrivi codice. Perché: i progetti attivi sono in TypeScript.",
+    );
+
+    const approved = await web("POST", "/api/proposals/approve", { id: proposal.id, rule: "Scrivi il codice in TypeScript." });
+    assert.equal(approved.status, 200, JSON.stringify(approved.data));
+    assert.equal(
+      github.text("context.md"),
+      "# Chi sono\n\n## Regole globali\n\nValgono ovunque.\n\n- Rispondi in italiano.\n- Scrivi il codice in TypeScript.\n\n## Progetti attivi\n\n- String Tuner\n",
+    );
+    assert.doesNotMatch(github.text("proposte.md")!, /ChatGPT/);
+    assert.match(github.text("proposte.md")!, /^# Proposte di regole\n\nFormato di ogni proposta: …\n\n### 2026-12-03 · Claude lavoro\n/);
+    assert.equal(github.commits[0]!.message.split("\n")[0], "Proposta approvata: Scrivi il codice in TypeScript.");
+    assert.equal(github.commits[1]!.message.split("\n")[0], "Nuova regola: Scrivi il codice in TypeScript.");
+
+    const again = await web("POST", "/api/proposals/approve", { id: proposal.id });
+    assert.equal(again.status, 409);
+  });
+
+  it("discards a proposal and keeps count of decisions in the history", async () => {
+    const { data } = await web("GET", "/api/proposals");
+    assert.equal((await web("POST", "/api/proposals/discard", { id: data.pending[1].id })).status, 200);
+    const after = await web("GET", "/api/proposals");
+    assert.equal(after.data.pending.length, 1);
+    assert.deepEqual(
+      after.data.decided.map((d: { decision: string; rule: string }) => [d.decision, d.rule]),
+      [["discarded", "Rispondi in modo conciso: prima la risposta, poi i dettagli."]],
+    );
+  });
+
+  it("keeps a proposal appended meanwhile by an assistant", async () => {
+    const { data } = await web("GET", "/api/proposals");
+    const originalFetch = github.fetch;
+    let injected = false;
+    github.fetch = async (input, init) => {
+      if (!injected && init?.method === "PUT" && String(input).endsWith("/proposte.md")) {
+        injected = true;
+        github.externalEdit("proposte.md", `${github.text("proposte.md")}\n### 2026-12-03 · Gemini CLI\n\nUsa date ISO.\n`);
+      }
+      return originalFetch(input, init);
+    };
+    assert.equal((await web("POST", "/api/proposals/discard", { id: data.pending[0].id })).status, 200);
+    const text = github.text("proposte.md")!;
+    assert.doesNotMatch(text, /ChatGPT/);
+    assert.match(text, /Gemini CLI/);
+    assert.match(text, /Claude lavoro/);
+  });
+
+  it("formats and inserts rules, creating the section when missing", () => {
+    assert.equal(formatRule({ rule: "Usa pnpm", when: "installazione", why: "il lockfile è pnpm" }), "Usa pnpm. Quando: installazione. Perché: il lockfile è pnpm.");
+    assert.equal(insertRule("# Plant Care\n\nApp.\n", "progetti/plant-care.md", "Usa Expo."), "# Plant Care\n\nApp.\n\n## Regole del progetto\n\n- Usa Expo.\n");
+    assert.equal(
+      insertRule("# P\n\n## Regole del progetto\n\nNessuna per ora.\n\n## Stato\n\nOk.\n", "progetti/p.md", "Usa Expo."),
+      "# P\n\n## Regole del progetto\n\nNessuna per ora.\n\n- Usa Expo.\n\n## Stato\n\nOk.\n",
+    );
+    assert.deepEqual(rulesOf("## Regole globali\n\n- Uno.\n- …  Quando: …\n* Due.\n", "context.md"), ["Uno.", "Due."]);
+  });
+});
+
+describe("connections", () => {
+  it("lists connections with their last use, and revokes them", async () => {
+    grants.push(
+      { id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude lavoro", clientName: "Claude", connectionId: "conn-1" }, createdAt: 1_764_700_000 },
+      { id: "g2", clientId: "c2", userId: "42", scope: ["memory:read"], metadata: { label: "Gemini CLI", clientName: "gemini-cli", connectionId: "conn-2" }, createdAt: 1_764_600_000 },
+      { id: "g3", clientId: "c3", userId: "99", scope: ["memory:read"], metadata: { label: "Someone else" }, createdAt: 1_764_600_000 },
+    );
+    await mcpCall("memory_search", { query: "accordatore" }, { connectionId: "conn-1" });
+    await mcpCall("memory_search", { query: "accordatore" }, { connectionId: "conn-1" }); // same 10-minute period
+
+    const { data } = await web("GET", "/api/connections");
+    assert.deepEqual(
+      data.connections.map((c: { id: string; label: string; canWrite: boolean }) => [c.id, c.label, c.canWrite]),
+      [["g1", "Claude lavoro", true], ["g2", "Gemini CLI", false]],
+    );
+    assert.ok(data.connections[0].lastUsed);
+    assert.equal(data.connections[0].activity.length, 14);
+    assert.equal(data.connections[0].activity.at(-1), 1);
+    assert.equal(data.connections[1].lastUsed, null);
+
+    assert.equal((await web("POST", "/api/connections/revoke", { id: "g1" })).status, 200);
+    assert.deepEqual(grants.map((g) => g.id), ["g2", "g3"]);
+    assert.equal(kv.data.has("usage:v1:conn-1"), false);
+    assert.equal((await web("POST", "/api/connections/revoke", { id: "g3" })).status, 404);
+  });
+});
+
+describe("settings", () => {
+  it("change what assistants may do, at once", async () => {
+    const before = await web("GET", "/api/settings");
+    assert.deepEqual([before.data.protectedPaths, before.data.blockSensitive, before.data.source], [["context.md"], true, "default"]);
+
+    const saved = await web("PUT", "/api/settings", { protectedPaths: ["context.md", "Regole/"], blockSensitive: false });
+    assert.deepEqual(saved.data, { protectedPaths: ["context.md", "regole/"], blockSensitive: false });
+
+    const blocked = await mcpCall("memory_append", { path: "regole/codice.md", text: "x", reason: "Prova" });
+    assert.equal(blocked.isError, true);
+    assert.match(blocked.text, /protected/);
+    const sensitive = await mcpCall("memory_write", { path: "conto.md", content: "IBAN IT60X0542811101000000123456", reason: "Conto" });
+    assert.equal(sensitive.isError, false, sensitive.text);
+    assert.match(github.commits[0]!.message, /Sensitive-data check disabled in settings: an IBAN$/);
+
+    const after = await web("GET", "/api/settings");
+    assert.equal(after.data.sensitiveExceptions.length, 1);
+    assert.equal(after.data.source, "saved");
+    assert.equal((await web("PUT", "/api/settings", { protectedPaths: ["../x"], blockSensitive: true })).status, 400);
+  });
+
+  it("reports when the GitHub token expires", async () => {
+    github.tokenExpiration = "2026-12-15 00:00:00 UTC";
+    const { data } = await web("GET", "/api/settings");
+    assert.equal(data.tokenExpiresAt, "2026-12-15T00:00:00.000Z");
+    assert.equal(data.repo, github.repo);
+  });
+});

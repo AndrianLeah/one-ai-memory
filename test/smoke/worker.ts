@@ -17,7 +17,7 @@ export default {
       request,
       { MEMORY_REPO: github.repo, MEMORY_BRANCH: "main", GITHUB_TOKEN: github.token, ALLOWED_GITHUB_USER_ID: "42", OAUTH_KV: kv },
       { props: { githubId: "42", login: "me", label: "workerd smoke", clientName: "smoke" }, scope: ["memory:read", "memory:write"] },
-      github.fetch,
+      { fetch: github.fetch },
     );
   },
 };

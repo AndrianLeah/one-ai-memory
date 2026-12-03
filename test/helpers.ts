@@ -1,7 +1,7 @@
 /** Test doubles: a tar builder, an in-memory GitHub repository and a Map-backed KV. */
 
 import { fromBase64, fromUtf8, gitBlobSha, utf8 } from "../src/bytes.ts";
-import type { CacheKV } from "../src/store.ts";
+import type { AppKV } from "../src/store.ts";
 
 // ---- tar ----------------------------------------------------------------------
 
@@ -72,7 +72,7 @@ export async function gzip(data: Uint8Array): Promise<Uint8Array> {
 
 // ---- KV -----------------------------------------------------------------------
 
-export class FakeKV implements CacheKV {
+export class FakeKV implements AppKV {
   readonly data = new Map<string, string>();
   puts = 0;
   async get(key: string, _type: "json"): Promise<unknown> {
@@ -82,6 +82,9 @@ export class FakeKV implements CacheKV {
   async put(key: string, value: string): Promise<void> {
     this.puts++;
     this.data.set(key, value);
+  }
+  async delete(key: string): Promise<void> {
+    this.data.delete(key);
   }
 }
 
@@ -109,6 +112,10 @@ export class FakeGitHub {
   readonly files = new Map<string, Uint8Array>();
   readonly commits: FakeCommit[] = [];
   readonly calls: string[] = [];
+  /** Date given to the next commits. */
+  now = "2026-12-03T10:00:00Z";
+  /** Sent back like GitHub does for tokens that expire. */
+  tokenExpiration: string | undefined;
 
   constructor(initial: Record<string, string> = {}) {
     const paths = Object.keys(initial);
@@ -126,9 +133,9 @@ export class FakeGitHub {
   }
 
   /** A change made by someone else (another assistant, or the user on github.com). */
-  externalEdit(path: string, content: string): void {
+  externalEdit(path: string, content: string, message = "External edit", author = "someone"): void {
     this.files.set(path, utf8(content));
-    this.#commit("External edit", { name: "someone", email: "x@example.com" }, [path]);
+    this.#commit(message, { name: author, email: "x@example.com" }, [path]);
   }
 
   #commit(message: string, author: { name: string; email: string }, changed: string[]): FakeCommit {
@@ -137,7 +144,7 @@ export class FakeGitHub {
       parent: this.head ?? null,
       message,
       author,
-      date: "2026-12-03T10:00:00Z",
+      date: this.now,
       changed,
     };
     this.commits.unshift(commit);
@@ -149,9 +156,27 @@ export class FakeGitHub {
   }
 
   fetch = async (input: string, init?: RequestInit): Promise<Response> => {
+    const response = await this.#handle(input, init);
+    if (this.tokenExpiration) response.headers.set("github-authentication-token-expiration", this.tokenExpiration);
+    return response;
+  };
+
+  async #handle(input: string, init?: RequestInit): Promise<Response> {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const base = `/repos/${this.repo}`;
+    if (url.href === "https://api.github.com/graphql" && request.method === "POST") {
+      if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
+      this.calls.push("POST /graphql");
+      const { query } = (await request.json()) as { query: string };
+      const object: Record<string, unknown> = {};
+      for (const match of query.matchAll(/(f\d+): history\(first: 1, path: ("(?:[^"\\]|\\.)*")\)/g)) {
+        const path = JSON.parse(match[2]!) as string;
+        const last = this.commits.find((c) => c.changed.includes(path));
+        object[match[1]!] = { nodes: last ? [{ committedDate: last.date, author: { name: last.author.name } }] : [] };
+      }
+      return json(200, { data: { repository: { object } } });
+    }
     if (url.origin !== "https://api.github.com" || !url.pathname.startsWith(base)) return json(404, { message: "Not Found" });
     if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
     const route = url.pathname.slice(base.length);
@@ -208,5 +233,5 @@ export class FakeGitHub {
       });
     }
     return json(404, { message: `No fake for ${request.method} ${route}` });
-  };
+  }
 }

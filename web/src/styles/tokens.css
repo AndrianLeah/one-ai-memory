@@ -1,0 +1,97 @@
+/*
+ * Design tokens, exported from the "Tema" variables of design/one-ai-memory-ui.figcraft
+ * (modes Chiaro and Scuro). Change them there first, then here.
+ */
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f1ede4;
+  --surface-panel: #faf8f3;
+  --surface-paper: #fcfaf5;
+  --surface-raised: #fffefb;
+  --surface-sunken: #ebe5d8;
+  --surface-hover: rgb(27 26 23 / 0.039);
+  --line-hairline: rgb(11 11 12 / 0.078);
+  --line-strong: rgb(11 11 12 / 0.149);
+  --text-primary: #0b0b0c;
+  --text-secondary: #4d4940;
+  --text-tertiary: #69645a;
+  --accent: #4c57be;
+  --accent-soft: #e4e6f8;
+  --accent-text: #3c46a6;
+  --on-accent: #ffffff;
+  --ai-claude: #d97757;
+  --ai-chatgpt: #12a37f;
+  --ai-gemini: #4f7df3;
+  --ai-code: #d9951e;
+  --success: #1d7350;
+  --success-soft: #e2f3ea;
+  --warning: #87560f;
+  --warning-soft: #fbf0dc;
+  --danger: #b83a30;
+  --danger-soft: #fbe6e3;
+  --white: #ffffff;
+  --brand-periwinkle: #6875e8;
+  --brand-ivory: #efe9dc;
+  --brand-ink: #0b0b0c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-canvas: #111114;
+    --surface-panel: #18181d;
+    --surface-paper: #141418;
+    --surface-raised: #1e1e24;
+    --surface-sunken: #1b1b21;
+    --surface-hover: rgb(255 255 255 / 0.051);
+    --line-hairline: rgb(239 233 220 / 0.090);
+    --line-strong: rgb(239 233 220 / 0.169);
+    --text-primary: #efe9dc;
+    --text-secondary: #bcb5a7;
+    --text-tertiary: #958f82;
+    --accent: #8e99f4;
+    --accent-soft: #23264b;
+    --accent-text: #b7beff;
+    --on-accent: #0b0b0c;
+    --ai-claude: #ec9374;
+    --ai-chatgpt: #43cba2;
+    --ai-gemini: #86a6ff;
+    --ai-code: #f0bc5e;
+    --success: #5cc79e;
+    --success-soft: #17322a;
+    --warning: #edbe6e;
+    --warning-soft: #3a2e17;
+    --danger: #f28f84;
+    --danger-soft: #3b1f1d;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #111114;
+  --surface-panel: #18181d;
+  --surface-paper: #141418;
+  --surface-raised: #1e1e24;
+  --surface-sunken: #1b1b21;
+  --surface-hover: rgb(255 255 255 / 0.051);
+  --line-hairline: rgb(239 233 220 / 0.090);
+  --line-strong: rgb(239 233 220 / 0.169);
+  --text-primary: #efe9dc;
+  --text-secondary: #bcb5a7;
+  --text-tertiary: #958f82;
+  --accent: #8e99f4;
+  --accent-soft: #23264b;
+  --accent-text: #b7beff;
+  --on-accent: #0b0b0c;
+  --ai-claude: #ec9374;
+  --ai-chatgpt: #43cba2;
+  --ai-gemini: #86a6ff;
+  --ai-code: #f0bc5e;
+  --success: #5cc79e;
+  --success-soft: #17322a;
+  --warning: #edbe6e;
+  --warning-soft: #3a2e17;
+  --danger: #f28f84;
+  --danger-soft: #3b1f1d;
+}

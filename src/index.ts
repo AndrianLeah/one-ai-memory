@@ -2,19 +2,33 @@
  * One AI Memory: one shared memory for all your AI assistants.
  *
  *   /mcp                         the MCP endpoint (OAuth-protected)
- *   /authorize, /callback        consent page and GitHub sign-in (src/auth.ts)
+ *   /authorize, /callback        connecting an assistant: consent and GitHub sign-in (src/auth.ts)
  *   /oauth/token, /oauth/register, /.well-known/*   served by the OAuth library
+ *   /login, /callback/web, /api/*   the web interface's sign-in and API (src/web.ts)
+ *   anything else                the web interface itself (static assets from dist/web)
  */
 
 import { OAuthProvider, type OAuthResourceAuth } from "@cloudflare/workers-oauth-provider";
 import { authHandler } from "./auth.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { handleMcp } from "./mcp.ts";
+import { handleWeb, isWebRoute } from "./web.ts";
 
 const apiHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "fetch"> = {
   fetch(request, env, ctx) {
     const { props, auth } = ctx as unknown as { props: AuthProps; auth?: OAuthResourceAuth };
-    return handleMcp(request, env, { props, scope: auth?.scope ?? [] });
+    return handleMcp(request, env, { props, scope: auth?.scope ?? [] }, { waitUntil: (p) => ctx.waitUntil(p) });
+  },
+};
+
+/** Everything the OAuth library does not handle itself. */
+const defaultHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "fetch"> = {
+  fetch(request, env, ctx) {
+    const { pathname } = new URL(request.url);
+    if (isWebRoute(pathname)) return handleWeb(request, env);
+    if (pathname === "/authorize" || pathname === "/callback") return authHandler.fetch!(request, env, ctx);
+    if (env.ASSETS) return env.ASSETS.fetch(request);
+    return new Response("Not found", { status: 404 });
   },
 };
 
@@ -28,7 +42,7 @@ function getProvider(env: Env): OAuthProvider<Env> {
     provider = new OAuthProvider<Env>({
       apiRoute: "/mcp",
       apiHandler,
-      defaultHandler: authHandler,
+      defaultHandler,
       authorizeEndpoint: "/authorize",
       tokenEndpoint: "/oauth/token",
       clientRegistrationEndpoint: "/oauth/register",
