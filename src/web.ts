@@ -34,7 +34,7 @@ import { searchFiles, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
-import { proposalsFileOf } from "./templates.ts";
+import { memoryLangOf, proposalsFileOf } from "./templates.ts";
 import { CONTEXT_FILE, isProtected } from "./tools.ts";
 import { forgetUsage, readUsage } from "./usage.ts";
 
@@ -316,13 +316,20 @@ async function api(
       fetch: options.fetch,
       access: rt.access.kind,
     }));
-  /** The language the memory is written in: commit subjects and new rules follow it. */
-  const memLang: Lang = rt.installation?.lang ?? "it";
+  const memoryPaths = async () => Object.keys((await (await getStore()).snapshot()).files);
+  /**
+   * The language the memory is written in: commit subjects and new rules follow it.
+   * The wizard stores it; in manual mode the memory's own file names tell it, else
+   * English. Asked only by the routes that need it, from the request's one snapshot.
+   */
+  let memLangFound: Lang | undefined;
+  const memoryLang = async (): Promise<Lang> =>
+    (memLangFound ??= rt.installation?.lang ?? memoryLangOf(await memoryPaths()) ?? "en");
   const author: CommitAuthor = { name: session.login, email: `${session.githubId}+${session.login}@users.noreply.github.com` };
   const message = (reason: string, trailer?: string) =>
     `${oneLine(reason, 100)}\n\nvia: ${session.login} · web` + (trailer ? `\n${trailer}` : "");
   const query = url.searchParams;
-  const proposalsFile = async () => proposalsFileOf(Object.keys((await (await getStore()).snapshot()).files), memLang);
+  const proposalsFile = async () => proposalsFileOf(await memoryPaths(), await memoryLang());
 
   /** The owner gets the same guardrail as assistants, with the same way out. */
   const sensitiveTrailer = async (texts: string[], allow: unknown): Promise<string | undefined> => {
@@ -360,7 +367,8 @@ async function api(
         repo: rt.repo,
         branch: rt.branch,
         mcpUrl: `${rt.baseUrl}/mcp`,
-        memoryLang: memLang,
+        // The session must load even when GitHub refuses the token: English then.
+        memoryLang: await memoryLang().catch((): Lang => "en"),
         mode: rt.mode,
       });
 
@@ -449,7 +457,7 @@ async function api(
       const content = text(body.content);
       const version = text(body.version) || undefined;
       assertSize(content);
-      const reason = oneLine(text(body.reason), 100) || `${t(memLang, version ? "update" : "create")} ${path}`;
+      const reason = oneLine(text(body.reason), 100) || `${t(await memoryLang(), version ? "update" : "create")} ${path}`;
       const trailer = await sensitiveTrailer([content, reason], body.allowSensitive);
       const existing = await store.read(path);
       if (existing && !version) throw new HttpError(409, "noteExists", { conflict: true });
@@ -466,7 +474,7 @@ async function api(
       const existing = await store.read(path);
       if (!existing) throw new HttpError(404, "noteMissing");
       if (existing.version !== version) throw new ConflictError("changed");
-      const result = await store.remove(path, { version, message: message(`${t(memLang, "delete")} ${path}`), author });
+      const result = await store.remove(path, { version, message: message(`${t(await memoryLang(), "delete")} ${path}`), author });
       return json({ path, commit: result.commit });
     }
 
@@ -494,6 +502,7 @@ async function api(
     case "GET /api/proposals": {
       const { files } = await store.snapshot();
       const pFile = await proposalsFile();
+      const memLang = await memoryLang();
       const file = files[pFile];
       const pending = file ? await parseProposals(file.content) : [];
       const decided = (await store.history(pFile, 100)).map(describeCommit).flatMap((c) => {
@@ -523,6 +532,7 @@ async function api(
       const body = await readJson(request);
       const proposalId = text(body.id);
       const pFile = await proposalsFile();
+      const memLang = await memoryLang();
       const file = await store.read(pFile);
       const found = file ? await removeProposal(file.content, proposalId) : null;
       if (!found) throw new HttpError(409, "proposalChanged");
@@ -545,6 +555,7 @@ async function api(
     case "POST /api/proposals/discard": {
       const body = await readJson(request);
       const pFile = await proposalsFile();
+      const memLang = await memoryLang();
       const proposal = await removeEntry(pFile, text(body.id), (p) => `${t(memLang, "proposalDiscarded")}: ${oneLine(p.rule || "—", 80)}`);
       return json({ discarded: proposal.id });
     }

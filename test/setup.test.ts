@@ -206,6 +206,11 @@ describe("setup wizard", () => {
     const memory = await handleWeb(new Request(`${BASE}/api/memory`, { headers: { Cookie: session } }), env, { fetch: github.fetch });
     assert.equal(memory.status, 200);
     assert.equal(((await memory.json()) as { proposalsFile: string }).proposalsFile, "proposte.md");
+    // The wizard stored the memory's language: the session tells it without reading the memory.
+    const heads = github.count("GET /commits/main");
+    const me = await handleWeb(new Request(`${BASE}/api/session`, { headers: { Cookie: session } }), env, { fetch: github.fetch });
+    assert.equal(((await me.json()) as { memoryLang: string }).memoryLang, "it");
+    assert.equal(github.count("GET /commits/main"), heads);
     const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), {
       fetch: (url, init) =>
         handleMcp(new Request(url, init), env, { props: { githubId: "42", login: "me", label: "Claude", clientName: "Claude" }, scope: ["memory:read"] }, { fetch: github.fetch }),

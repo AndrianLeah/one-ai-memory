@@ -29,73 +29,70 @@ function commit(path: string, content: string, msAgo: number, message: string, a
   github.externalEdit(path, content, message, author);
 }
 
-const CONTEXT = `# Chi sono
+const CONTEXT = `# About me
 
-- Nome: Andrea
-- Lavoro: sviluppatore di app mobili e web
-- Lingua delle risposte: italiano
+- Name: Andrea
+- Work: mobile and web app developer
+- Answer language: English
 
-## Regole globali
+## Global rules
 
-Valgono per ogni assistente e ogni conversazione.
+They apply to every assistant and every conversation.
 
-- Rispondi in italiano. Perché: è la mia lingua di lavoro.
-- Non salvare dati sensibili nella memoria.
-- Prima di proporre codice, leggi le regole del progetto.
+- Answer in English. Why: it is my working language.
+- Do not store sensitive data in the memory.
+- Before proposing code, read the project's rules.
 
-## Progetti attivi
+## Active projects
 
-- [String Tuner](progetti/string-tuner.md): calibrazione del microfono su Android.
-- [Plant Care](progetti/plant-care.md): promemoria delle annaffiature.
+- [String Tuner](projects/string-tuner.md): microphone calibration on Android.
+- [Plant Care](projects/plant-care.md): watering reminders.
 
-## Mappa della memoria
+## Memory map
 
-| Cosa | Dove |
+| What | Where |
 |---|---|
-| Chi sono, regole globali | \`context.md\` (lo modifico solo io) |
-| Un progetto | \`progetti/<nome>.md\` |
-| Lezioni riusabili | \`lezioni.md\` |
-| Proposte di regole | \`proposte.md\` |
+| Who I am, global rules | \`context.md\` (only I edit it) |
+| A project | \`projects/<name>.md\` |
+| Reusable lessons | \`lessons.md\` |
+| Rule proposals | \`proposals.md\` |
+| Session notes | \`journal/YYYY-MM.md\` |
 `;
 
 const TUNER = `# String Tuner
 
-Un accordatore per chitarra e basso, preciso al centesimo, per Android e per il web.
+A tuner for guitar and bass, accurate to the cent, for Android and the web.
 
-## Regole del progetto
+## Project rules
 
-- Usa pnpm, non npm. Quando: installazione e build. Perché: il lockfile è pnpm.
-- Le frequenze di riferimento stanno in \`src/tuning.ts\`. Quando: modifiche alle accordature.
+- Use pnpm, not npm. When: installing and building. Why: the lockfile is pnpm.
+- The reference frequencies live in \`src/tuning.ts\`. When: changing the tunings.
 
-## Stato
+## Status
 
-Il rilevamento del pitch è completo e testato su desktop. Manca la calibrazione del microfono su Android, dove il segnale arriva in ritardo.
+Pitch detection is complete and tested on desktop. Microphone calibration on Android is still missing: the signal arrives late there.
 
-> **Nota di Claude Code:** il ritardo misurato va da 35 a 48 ms secondo il dispositivo: conviene calibrarlo all'avvio.
+> **Note from Claude Code:** the measured delay ranges from 35 to 48 ms depending on the device: calibrate it at startup.
 
-## Prossimi passi
+## Next steps
 
-- [x] Test su Pixel 8 e Galaxy S24
-- [ ] Calibrare il ritardo del microfono su Android
-- [ ] Pubblicare la beta sul Play Store
+- [x] Test on Pixel 8 and Galaxy S24
+- [ ] Calibrate the microphone delay on Android
+- [ ] Publish the beta on the Play Store
 `;
 
-const proposals = () => `# Proposte di regole
+/** proposals.md holding the given entries, newest first. */
+const proposals = (...entries: string[]) => `# Rule proposals
 
-Gli assistenti non possono modificare \`context.md\`: quando una regola globale andrebbe aggiunta o cambiata, la propongono qui.
-
-### ${at(3 * HOUR).slice(0, 10)} · ChatGPT
-
-- Regola: Quando scrivi codice per i miei progetti, usa TypeScript invece di JavaScript
-- Dove: \`context.md\`
-- Quando si applica: ogni volta che scrivi codice
-- Perché: i progetti attivi sono in TypeScript
-
-### ${at(DAY).slice(0, 10)} · Claude lavoro
-
-- Regola: Rispondi in modo conciso: prima la risposta, poi i dettagli solo se servono
-- Quando si applica: sempre
-`;
+Assistants cannot change \`context.md\`: when a global rule should be added or changed, they propose it here.
+${entries.join("")}`;
+const entry = (msAgo: number, who: string, lines: string) => `\n### ${at(msAgo).slice(0, 10)} · ${who}\n\n${lines}`;
+const TYPESCRIPT = () =>
+  entry(3 * HOUR, "ChatGPT", "- Rule: When you write code for my projects, use TypeScript instead of JavaScript\n- Where: `context.md`\n- When: every time you write code\n- Why: the active projects are in TypeScript\n");
+const CONCISE = () => entry(DAY, "Claude work", "- Rule: Answer concisely: the answer first, then the details only if needed\n- When: always\n");
+// Two proposals already decided this month, so the Proposals page shows some history.
+const READ_RULES = () => entry(20 * HOUR, "Claude Code", "- Rule: Before proposing code, read the project's rules\n- Where: `context.md`\n");
+const TABS = () => entry(19 * HOUR, "ChatGPT", "- Rule: Indent code with tabs\n- Where: `context.md`\n- Why: it is my editor's default\n");
 
 
 interface DemoGrant {
@@ -115,21 +112,28 @@ function seed(): void {
   if (seeded) return;
   seeded = true;
   github.tokenExpiration = new Date(Date.now() + 12 * DAY).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
-  commit("context.md", CONTEXT, 40 * DAY, "Prima versione della memoria", "Andrea");
-  commit("progetti/_modello.md", "# Nome del progetto\n\nUna riga su cosa fa.\n\n## Regole del progetto\n\n## Stato\n\n## Prossimi passi\n", 40 * DAY, "Modello di progetto", "Andrea");
-  commit("progetti/string-tuner.md", TUNER.replace("\n## Regole del progetto\n\n- Usa pnpm, non npm. Quando: installazione e build. Perché: il lockfile è pnpm.\n", "\n## Regole del progetto\n"), 6 * DAY, via("Crea la scheda del progetto", "ChatGPT", "ChatGPT"), "ChatGPT");
-  commit("lezioni.md", "# Lezioni imparate\n\n### 2026-11-20 · Claude Code\n\nAudioRecord su Android: il buffer minimo non basta, usa il doppio.\n\n### 2026-11-28 · ChatGPT\n\nGradle: svuota la cache dopo aver cambiato la versione del JDK.\n", 5 * DAY, via("Aggiunge una lezione su Gradle", "ChatGPT", "ChatGPT"), "ChatGPT");
-  commit("progetti/one-ai-memory.md", "# One AI Memory\n\nUna memoria condivisa per tutti gli assistenti AI.\n\n## Stato\n\nServer MCP e interfaccia web pronti.\n", 3 * DAY, via("Aggiorna lo stato", "Claude personale", "Claude"), "Claude personale");
-  commit("diario/2026-12.md", "# Diario di dicembre\n\n### 2026-12-01 · Claude lavoro\n\nSessione sul microfono di String Tuner.\n", 2 * DAY, via("Note di sessione", "Claude lavoro", "Claude"), "Claude lavoro");
-  commit("progetti/string-tuner.md", TUNER.replace("\n> **Nota di Claude Code:** il ritardo misurato va da 35 a 48 ms secondo il dispositivo: conviene calibrarlo all'avvio.\n", "\n"), 2 * DAY, via("Aggiunge la regola su pnpm", "ChatGPT", "ChatGPT"), "ChatGPT");
-  commit("progetti/string-tuner.md", TUNER.replace("- [x] Test", "- [ ] Test"), DAY + 3 * HOUR, via("Aggiunge la nota sul ritardo", "Claude Code", "claude-code"), "Claude Code");
-  commit("progetti/plant-care.md", "# Plant Care\n\nPromemoria per annaffiare le piante, con foto e calendario.\n\n## Regole del progetto\n\n- Usa Expo per le build. Perché: serve anche iOS.\n\n## Stato\n\nIn pausa fino a gennaio.\n", DAY + 2 * HOUR, via("Mette in pausa il progetto", "ChatGPT", "ChatGPT"), "ChatGPT");
-  commit("proposte.md", proposals(), 3 * HOUR, via("Propone una regola su TypeScript", "ChatGPT", "ChatGPT"), "ChatGPT");
-  commit("progetti/string-tuner.md", TUNER, 2 * HOUR, via("Aggiorna lo stato dopo i test", "Claude lavoro", "Claude"), "Claude lavoro");
+  commit("context.md", CONTEXT.replace("- Before proposing code, read the project's rules.\n", ""), 40 * DAY, "First version of the memory", "Andrea");
+  commit("projects/_template.md", "# Project name\n\nOne line on what it does.\n\n## Project rules\n\n## Status\n\n## Next steps\n", 40 * DAY, "Project template", "Andrea");
+  commit("projects/string-tuner.md", TUNER.replace("\n## Project rules\n\n- Use pnpm, not npm. When: installing and building. Why: the lockfile is pnpm.\n", "\n## Project rules\n"), 6 * DAY, via("Create the project note", "ChatGPT", "ChatGPT"), "ChatGPT");
+  commit("lessons.md", "# Lessons learned\n\n### 2026-11-20 · Claude Code\n\nAudioRecord on Android: the minimum buffer is not enough, use twice that.\n\n### 2026-11-28 · ChatGPT\n\nGradle: clear the cache after changing the JDK version.\n", 5 * DAY, via("Add a lesson about Gradle", "ChatGPT", "ChatGPT"), "ChatGPT");
+  commit("projects/one-ai-memory.md", "# One AI Memory\n\nOne shared memory for all my AI assistants.\n\n## Status\n\nMCP server and web interface ready.\n", 3 * DAY, via("Update the status", "Claude personal", "Claude"), "Claude personal");
+  commit("journal/2026-12.md", "# Journal, December 2026\n\n### 2026-12-01 · Claude work\n\nSession on String Tuner's microphone.\n", 2 * DAY, via("Session notes", "Claude work", "Claude"), "Claude work");
+  commit("projects/string-tuner.md", TUNER.replace("\n> **Note from Claude Code:** the measured delay ranges from 35 to 48 ms depending on the device: calibrate it at startup.\n", "\n"), 2 * DAY, via("Add the pnpm rule", "ChatGPT", "ChatGPT"), "ChatGPT");
+  commit("projects/string-tuner.md", TUNER.replace("- [x] Test", "- [ ] Test"), DAY + 3 * HOUR, via("Add the note on the delay", "Claude Code", "claude-code"), "Claude Code");
+  commit("projects/plant-care.md", "# Plant Care\n\nWatering reminders for houseplants, with photos and a calendar.\n\n## Project rules\n\n- Use Expo for the builds. Why: iOS is needed too.\n\n## Status\n\nPaused until January.\n", DAY + 2 * HOUR, via("Pause the project", "ChatGPT", "ChatGPT"), "ChatGPT");
+  commit("proposals.md", proposals(CONCISE()), DAY, via("Propose a rule about concise answers", "Claude work", "Claude"), "Claude work");
+  commit("proposals.md", proposals(READ_RULES(), CONCISE()), 20 * HOUR, via("Propose a rule about project rules", "Claude Code", "claude-code"), "Claude Code");
+  commit("proposals.md", proposals(TABS(), READ_RULES(), CONCISE()), 19 * HOUR, via("Propose a rule about indentation", "ChatGPT", "ChatGPT"), "ChatGPT");
+  // Approved and discarded in the web interface: commits under the user's name, as the real routes make them.
+  commit("context.md", CONTEXT, 6 * HOUR, "New rule: Before proposing code, read the project's rules.", "Andrea");
+  commit("proposals.md", proposals(TABS(), CONCISE()), 6 * HOUR, "Proposal approved: Before proposing code, read the project's rules.", "Andrea");
+  commit("proposals.md", proposals(CONCISE()), 5 * HOUR, "Proposal discarded: Indent code with tabs", "Andrea");
+  commit("proposals.md", proposals(TYPESCRIPT(), CONCISE()), 3 * HOUR, via("Propose a rule about TypeScript", "ChatGPT", "ChatGPT"), "ChatGPT");
+  commit("projects/string-tuner.md", TUNER, 2 * HOUR, via("Update the status after the tests", "Claude work", "Claude"), "Claude work");
   github.now = at(0);
   grants = [
-    ["g1", "Claude lavoro", "Claude", true, 2 * 60_000, [1, 0, 2, 3, 1, 2, 4, 1, 2, 5, 6, 3, 7, 8]],
-    ["g2", "Claude personale", "Claude", true, DAY, [0, 1, 2, 0, 1, 2, 0, 0, 1, 2, 0, 1, 0, 0]],
+    ["g1", "Claude work", "Claude", true, 2 * 60_000, [1, 0, 2, 3, 1, 2, 4, 1, 2, 5, 6, 3, 7, 8]],
+    ["g2", "Claude personal", "Claude", true, DAY, [0, 1, 2, 0, 1, 2, 0, 0, 1, 2, 0, 1, 0, 0]],
     ["g3", "ChatGPT", "ChatGPT", true, 3 * HOUR, [1, 2, 3, 3, 2, 4, 3, 5, 4, 5, 6, 4, 6, 0]],
     ["g4", "Gemini CLI", "gemini-cli", false, 3 * DAY, [0, 1, 0, 2, 1, 0, 2, 1, 0, 1, 2, 0, 0, 0]],
     ["g5", "Claude Code", "claude-code", true, 5 * 60_000, [2, 3, 4, 3, 5, 6, 4, 6, 7, 5, 7, 8, 6, 0]],
@@ -215,15 +219,15 @@ function wizardStatus(step: WizardStep, origin: string) {
     signedIn,
     ownerLogin: step === "owner-missing" ? null : "andrea",
     ownerMissing: step === "owner-missing",
-    lang: signedIn ? "it" : null,
+    lang: signedIn ? "en" : null,
     mcpUrl: `${origin}/mcp`,
-    newRepoUrl: "https://github.com/new?name=memoria-ai&visibility=private&owner=%40me",
+    newRepoUrl: "https://github.com/new?name=ai-memory&visibility=private&owner=%40me",
     installUrl: signedIn ? "https://github.com/apps/one-ai-memory-andrea/installations/new" : null,
     installationUrl: signedIn && step !== "repo" ? "https://github.com/settings/installations/7" : null,
     app: signedIn ? { name: "one-ai-memory-andrea", htmlUrl: "https://github.com/apps/one-ai-memory-andrea" } : null,
-    repo: step === "profile" || step === "connect" ? "andrea/memoria-ai" : null,
-    repoCandidates: step === "choose" ? ["andrea/memoria-ai", "andrea/appunti"] : [],
-    publicRepos: step === "public" ? ["andrea/memoria-ai"] : [],
+    repo: step === "profile" || step === "connect" ? "andrea/ai-memory" : null,
+    repoCandidates: step === "choose" ? ["andrea/ai-memory", "andrea/notes"] : [],
+    publicRepos: step === "public" ? ["andrea/ai-memory"] : [],
     error: step === "public" ? "repo_public" : step === "all" ? "all_repos" : step === "gone" ? "app_gone" : null,
   };
 }

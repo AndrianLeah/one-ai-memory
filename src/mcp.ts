@@ -7,11 +7,11 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
-import { type ConfigEnv, loadRuntime } from "./config.ts";
+import { type ConfigEnv, type Lang, loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { loadSettings } from "./settings.ts";
 import { GitHubStore, type StoreOptions } from "./store.ts";
-import { LAYOUTS } from "./templates.ts";
+import { LAYOUTS, memoryLangOf } from "./templates.ts";
 import { registerMemoryTools, SERVER_INSTRUCTIONS } from "./tools.ts";
 import { recordUse } from "./usage.ts";
 
@@ -59,6 +59,8 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     else await recorded;
   }
   const settings = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
+  // The wizard stores the memory's language (from its own files when it already existed).
+  const layout = LAYOUTS[rt.installation?.lang ?? (await manualMemoryLang(store))];
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: SERVER_INSTRUCTIONS, jsonSchemaValidator: new CfWorkerJsonSchemaValidator() },
@@ -68,9 +70,8 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     canWrite: auth.scope.includes(SCOPE_WRITE),
     protectedPaths: settings.protectedPaths,
     blockSensitive: settings.blockSensitive,
-    // The wizard sets the language from the memory's own files when it already existed.
-    proposalsFile: LAYOUTS[rt.installation?.lang ?? "it"].proposals,
-    projectsFolder: LAYOUTS[rt.installation?.lang ?? "it"].projects,
+    proposalsFile: layout.proposals,
+    projectsFolder: layout.projects,
   });
 
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -82,5 +83,18 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     return await transport.handleRequest(request);
   } finally {
     await server.close();
+  }
+}
+
+/**
+ * Manual mode stores no language: the memory's own file names tell it, else English.
+ * The tools then reuse this snapshot; an empty or unreachable memory falls back to
+ * English, and the tools explain the problem themselves.
+ */
+async function manualMemoryLang(store: GitHubStore): Promise<Lang> {
+  try {
+    return memoryLangOf(Object.keys((await store.snapshot()).files)) ?? "en";
+  } catch {
+    return "en";
   }
 }

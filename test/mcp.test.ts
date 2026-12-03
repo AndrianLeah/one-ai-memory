@@ -21,6 +21,7 @@ let kv: FakeKV;
 let env: McpEnv;
 
 beforeEach(() => {
+  // An Italian memory without a wizard installation: its file names (progetti/) give its language.
   github = new FakeGitHub({
     "context.md": "# Chi sono\n\nAndrian. Preferisce risposte in italiano.\n",
     "progetti/string-tuner.md": "# String Tuner\n\nAccordatore per chitarra. Perché: precisione.\n",
@@ -321,5 +322,46 @@ describe("rules that hold the same way for every client", () => {
     assert.throws(() => parseProtectedPaths("context.md, ../x"), /invalid entry/);
     assert.equal(isProtected("REGOLE/a.md", ["regole/"]), true);
     assert.equal(isProtected("regole.md", ["regole/"]), false);
+  });
+});
+
+describe("the memory's language without a wizard installation", () => {
+  const writeTool = async (client: Client) => (await client.listTools()).tools.find((t) => t.name === "memory_write")!;
+
+  it("teaches an English memory's own files", async () => {
+    github = new FakeGitHub({
+      "context.md": "# About me\n\nAndrian. Prefers answers in English.\n",
+      "projects/string-tuner.md": "# String Tuner\n\nA guitar tuner.\n",
+    });
+    const client = await connect(READ_WRITE);
+    const tool = await writeTool(client);
+    assert.match(tool.description ?? "", /context\.md.*proposals\.md/);
+    assert.match(JSON.stringify(tool.inputSchema), /projects\/string-tuner\.md/);
+    const refused = await call(client, "memory_append", { path: "context.md", text: "Always use pnpm.", reason: "Add rule" });
+    assert.match(refused.text, /memory_append on proposals\.md/);
+
+    const proposal = await call(client, "memory_append", {
+      path: "proposals.md",
+      text: "Rule: use pnpm. Where: projects/string-tuner.md. When: build. Why: pnpm lockfile.",
+      reason: "Propose rule",
+    });
+    assert.equal(proposal.isError, false, proposal.text);
+    const { text } = await call(client, "memory_context");
+    assert.match(text, /Rule proposals waiting for the user's review in proposals\.md: 1\./);
+  });
+
+  it("falls back to English when the file names do not tell the language", async () => {
+    github = new FakeGitHub({ "context.md": "# Chi sono\n\nAndrian.\n", "appunti.md": "# Appunti\n" });
+    const description = (await writeTool(await connect(READ_WRITE))).description ?? "";
+    assert.match(description, /proposals\.md/);
+    assert.doesNotMatch(description, /proposte\.md/);
+  });
+
+  it("reads the language from the snapshot the tool call needs anyway", async () => {
+    const client = await connect(READ);
+    const heads = github.count("GET /commits/main");
+    const { text } = await call(client, "memory_search", { query: "chitarra" });
+    assert.match(text, /progetti\/string-tuner\.md/);
+    assert.equal(github.count("GET /commits/main"), heads + 1);
   });
 });

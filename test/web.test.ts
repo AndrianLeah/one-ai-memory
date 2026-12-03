@@ -48,6 +48,7 @@ Rispondi in modo conciso: prima la risposta, poi i dettagli.
 `;
 
 beforeEach(async () => {
+  // An Italian memory without a wizard installation: its file names (progetti/, proposte.md) give its language.
   github = new FakeGitHub({
     "context.md": "# Chi sono\n\n## Regole globali\n\nValgono ovunque.\n\n- Rispondi in italiano.\n\n## Progetti attivi\n\n- String Tuner\n",
     "progetti/string-tuner.md": "# String Tuner\n\nAccordatore.\n",
@@ -113,6 +114,7 @@ describe("web sessions", () => {
     assert.equal(me.status, 200);
     assert.equal(me.data.login, "me");
     assert.equal(me.data.mcpUrl, `${BASE}/mcp`);
+    assert.equal(me.data.memoryLang, "it");
     env.ALLOWED_GITHUB_USER_ID = "7";
     assert.equal((await web("GET", "/api/session")).status, 401);
   });
@@ -309,6 +311,82 @@ describe("rule proposals", () => {
       "# P\n\n## Regole del progetto\n\nNessuna per ora.\n\n- Usa Expo.\n\n## Stato\n\nOk.\n",
     );
     assert.deepEqual(rulesOf("## Regole globali\n\n- Uno.\n- …  Quando: …\n* Due.\n", "context.md"), ["Uno.", "Due."]);
+  });
+});
+
+describe("the memory's language without a wizard installation", () => {
+  const ENGLISH_PROPOSALS = `# Rule proposals
+
+Format of each proposal: …
+
+### 2026-12-02 · ChatGPT
+
+- Rule: Use pnpm, not npm
+- Where: \`projects/string-tuner.md\`
+- When: installing and building
+- Why: the lockfile is pnpm
+
+### 2026-12-03 · Claude work
+
+Answer concisely: the answer first, then the details.
+`;
+  const subject = (index = 0) => github.commits[index]!.message.split("\n")[0];
+
+  beforeEach(() => {
+    github = new FakeGitHub({
+      "context.md": "# About me\n\n## Global rules\n\n- Answer in English.\n",
+      "projects/string-tuner.md": "# String Tuner\n\nA guitar tuner.\n",
+      "proposals.md": ENGLISH_PROPOSALS,
+    });
+  });
+
+  it("writes an English memory's commit subjects and rules in English, from one snapshot per request", async () => {
+    assert.equal((await web("GET", "/api/session")).data.memoryLang, "en");
+
+    let heads = github.count("GET /commits/main");
+    const { data } = await web("GET", "/api/proposals");
+    assert.equal(github.count("GET /commits/main"), heads + 1);
+    assert.equal(data.proposalsFile, "proposals.md");
+    const [pnpm, concise] = data.pending;
+    const line = "Use pnpm, not npm. When: installing and building. Why: the lockfile is pnpm.";
+    assert.deepEqual([pnpm.target, pnpm.section, pnpm.line], ["projects/string-tuner.md", "Project rules", line]);
+    assert.deepEqual([concise.target, concise.section], ["context.md", "Global rules"]);
+
+    heads = github.count("GET /commits/main");
+    const approved = await web("POST", "/api/proposals/approve", { id: pnpm.id });
+    assert.equal(approved.status, 200, JSON.stringify(approved.data));
+    assert.equal(github.count("GET /commits/main"), heads + 1);
+    assert.equal(github.text("projects/string-tuner.md"), `# String Tuner\n\nA guitar tuner.\n\n## Project rules\n\n- ${line}\n`);
+    assert.deepEqual([subject(1), subject(0)], [`New rule: ${line}`, `Proposal approved: ${line}`]);
+
+    assert.equal((await web("POST", "/api/proposals/discard", { id: concise.id })).status, 200);
+    assert.equal(subject(), "Proposal discarded: Answer concisely: the answer first, then the details.");
+    const decided = (await web("GET", "/api/proposals")).data.decided as Array<{ decision: string }>;
+    assert.deepEqual(decided.map((d) => d.decision), ["discarded", "approved"]);
+
+    assert.equal((await web("PUT", "/api/file", { path: "projects/plant-care.md", content: "# Plant Care\n" })).status, 200);
+    assert.equal(subject(), "Create projects/plant-care.md");
+    let { version } = await readFile("projects/plant-care.md");
+    assert.equal((await web("PUT", "/api/file", { path: "projects/plant-care.md", content: "# Plant Care\n\nPaused.\n", version })).status, 200);
+    assert.equal(subject(), "Update projects/plant-care.md");
+    ({ version } = await readFile("projects/plant-care.md"));
+    assert.equal((await web("DELETE", `/api/file?path=projects/plant-care.md&version=${version}`)).status, 200);
+    assert.equal(subject(), "Delete projects/plant-care.md");
+  });
+
+  it("falls back to English when the file names do not tell the language", async () => {
+    github = new FakeGitHub({ "context.md": "# Chi sono\n\n- Rispondi in italiano.\n", "appunti.md": "# Appunti\n" });
+    assert.equal((await web("GET", "/api/session")).data.memoryLang, "en");
+    assert.equal((await web("GET", "/api/memory")).data.proposalsFile, "proposals.md");
+    assert.equal((await web("PUT", "/api/file", { path: "idee.md", content: "# Idee\n" })).status, 200);
+    assert.equal(subject(), "Create idee.md");
+  });
+
+  it("still opens the session when GitHub refuses the token", async () => {
+    env.GITHUB_TOKEN = "revoked";
+    const me = await web("GET", "/api/session");
+    assert.equal(me.status, 200);
+    assert.deepEqual([me.data.login, me.data.memoryLang], ["me", "en"]);
   });
 });
 
