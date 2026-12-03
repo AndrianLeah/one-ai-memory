@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-i18n="meta.title">One AI Memory · Una sola memoria per tutti i tuoi assistenti AI</title>
+  <meta name="description" content="Una sola memoria per Claude, ChatGPT, Codex, Cursor, Gemini e gli altri assistenti AI: note Markdown nel tuo repository GitHub privato, su un server tuo. Gratis, open source, si installa in tre minuti." data-i18n-attr="content:meta.description">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f1ede4" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://andrianleah.github.io/one-ai-memory/">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="One AI Memory">
+  <meta property="og:title" content="One AI Memory">
+  <meta property="og:description" content="Una sola memoria per tutti i tuoi assistenti AI, nel tuo GitHub privato. Gratis e open source: si installa in tre minuti.">
+  <meta property="og:url" content="https://andrianleah.github.io/one-ai-memory/">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="twitter:card" content="summary">
+  <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script src="main.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">Vai al contenuto</a>
+
+  <header class="topbar">
+    <a class="brand" href="./">
+      <img class="brand-mark" src="favicon.svg" width="34" height="34" alt="">
+      <span>One AI Memory</span>
+    </a>
+    <div class="controls">
+      <div class="segmented" role="group" aria-label="Lingua" data-i18n-attr="aria-label:lang.label">
+        <button type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="true">IT</button>
+        <button type="button" data-set-lang="en" lang="en" aria-label="English" aria-pressed="false">EN</button>
+      </div>
+      <button class="icon-btn" type="button" data-theme-toggle aria-pressed="false" aria-label="Tema scuro" title="Tema scuro" data-i18n-attr="aria-label:theme.label;title:theme.label">
+        <svg class="icon icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6Z"/></svg>
+        <svg class="icon icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ================================================================ hero -->
+    <section class="hero" aria-labelledby="title">
+      <div class="wrap hero-inner">
+        <img class="hero-icon" src="one-ai-memory.svg" width="120" height="120" alt="" fetchpriority="high">
+        <h1 id="title">One AI Memory</h1>
+        <p class="hero-promise" data-i18n="hero.promise">Una sola memoria per tutti i tuoi assistenti AI.</p>
+        <p class="hero-lede" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor e gli altri leggono e scrivono le stesse note: quello che uno mette in memoria, gli altri lo ritrovano. Le note sono tue, in un repository GitHub privato.</p>
+
+        <div class="cta">
+          <a class="btn-install" href="https://deploy.workers.cloudflare.com/?url=https://github.com/AndrianLeah/one-ai-memory" target="_blank" rel="noopener">
+            <span data-i18n="cta.button">Installa in 3 minuti</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg>
+            <span class="sr-only" data-i18n="cta.newTab">(si apre Cloudflare in una nuova scheda)</span>
+          </a>
+          <p class="cta-note" data-i18n-html="cta.note">Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.</p>
+          <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg>
+            <span data-i18n="cta.code">Guarda il codice su GitHub</span>
+          </a>
+        </div>
+
+        <!-- What it is, at a glance: several assistants, one private memory. -->
+        <div class="glance" aria-hidden="true">
+          <ul class="glance-sources">
+            <li><span class="badge b-claude">Cl</span><span data-i18n="glance.claudeWork">Claude lavoro</span></li>
+            <li><span class="badge b-claude">Cl</span><span data-i18n="glance.claudeHome">Claude personale</span></li>
+            <li><span class="badge b-chatgpt">GPT</span><span>ChatGPT</span></li>
+            <li><span class="badge b-codex">Cx</span><span>Codex</span></li>
+            <li><span class="badge b-code">&lt;/&gt;</span><span>Claude Code</span></li>
+          </ul>
+          <span class="glance-arrow">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+          </span>
+          <div class="mini glance-memory">
+            <div class="mini-bar">
+              <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>
+              <span class="mini-url" data-i18n="glance.repo">tuo-nome/memoria-ai</span>
+              <span class="mini-tag" data-i18n="glance.private">privato</span>
+            </div>
+            <div class="glance-files">
+              <div class="glance-file"><span class="file-dot"></span><span class="mono">context.md</span><span class="mini-tag tag-accent" data-i18n="glance.protected">protetto</span></div>
+              <div class="glance-file"><span class="file-dot"></span><span class="mono" data-i18n="glance.f2">progetti/sito-web.md</span></div>
+              <div class="glance-file"><span class="file-dot"></span><span class="mono" data-i18n="glance.f3">lezioni.md</span></div>
+              <div class="glance-file"><span class="file-dot"></span><span class="mono" data-i18n="glance.f4">proposte.md</span></div>
+            </div>
+            <div class="glance-commit">
+              <span class="badge badge-sm b-claude">Cl</span>
+              <span class="glance-commit-text"><span class="mono" data-i18n="glance.via">via: Claude lavoro · Claude</span></span>
+              <span class="glance-when" data-i18n="glance.when">2 min fa</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ how it works -->
+    <section class="section" id="come-funziona" aria-labelledby="how-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="how-title" data-i18n="how.title">Come funziona</h2>
+          <p class="section-lede" data-i18n="how.lede">Tre passi. Niente da installare sul computer, nessun token o chiave da copiare.</p>
+        </div>
+
+        <ol class="steps" role="list">
+          <li class="step">
+            <div class="step-art" aria-hidden="true">
+              <div class="mini">
+                <div class="mini-bar"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-url">deploy.workers.cloudflare.com</span></div>
+                <div class="mini-body">
+                  <span class="mini-label mono">OWNER_GITHUB_LOGIN</span>
+                  <span class="mini-input"><span data-i18n="art1.value">mario-rossi</span><span class="mini-caret"></span></span>
+                  <span class="mini-hint" data-i18n="art1.hint">Il tuo nome utente GitHub</span>
+                  <span class="mini-btn mini-btn-ink">Deploy</span>
+                </div>
+              </div>
+            </div>
+            <div class="step-text">
+              <h3><span class="step-mark">1</span><span data-i18n="how.s1.title">Premi il pulsante</span></h3>
+              <p data-i18n="how.s1.text">Si apre Cloudflare: copia il progetto nel tuo GitHub e crea il tuo server. Ti chiede una cosa sola, il tuo nome utente GitHub: solo quell'account potrà entrare.</p>
+            </div>
+          </li>
+
+          <li class="step">
+            <div class="step-art" aria-hidden="true">
+              <div class="mini">
+                <div class="mini-bar"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-url" data-i18n="art2.url">one-ai-memory.tuo-nome.workers.dev</span></div>
+                <div class="mini-body mini-steps">
+                  <span class="mini-step is-done"><span class="mini-mark"><svg class="icon" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></svg></span><span data-i18n="art2.s1">Collega GitHub</span></span>
+                  <span class="mini-step is-done"><span class="mini-mark"><svg class="icon" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></svg></span><span data-i18n="art2.s2">Crea la memoria</span><span class="mini-tag" data-i18n="art2.private">privata</span></span>
+                  <span class="mini-step is-current"><span class="mini-mark">3</span><span data-i18n="art2.s3">Presentati</span></span>
+                  <span class="mini-step is-todo"><span class="mini-mark">4</span><span data-i18n="art2.s4">Collega gli assistenti</span></span>
+                </div>
+              </div>
+            </div>
+            <div class="step-text">
+              <h3><span class="step-mark">2</span><span data-i18n="how.s2.title">Apri il tuo indirizzo</span></h3>
+              <p data-i18n="how.s2.text">Alla fine Cloudflare ti mostra un indirizzo che finisce con .workers.dev. Aprilo: l'installazione guidata ti fa creare su GitHub, in pochi clic, la tua app e il repository privato della memoria. Poi ti chiede come ti chiami e quali regole valgono per tutti gli assistenti.</p>
+            </div>
+          </li>
+
+          <li class="step">
+            <div class="step-art" aria-hidden="true">
+              <div class="mini">
+                <div class="mini-body mini-clients">
+                  <span class="mini-row"><span class="badge b-claude">Cl</span><span class="mini-name">Claude</span><span class="mini-btn" data-i18n="art3.add">Aggiungi</span></span>
+                  <span class="mini-row mini-row-cmd"><span class="badge b-codex">Cx</span><span class="mini-name">Codex</span><span class="mini-cmd mono">codex mcp add memoria --url …</span></span>
+                  <span class="mini-row"><span class="badge b-cursor">Cu</span><span class="mini-name">Cursor</span><span class="mini-btn mini-btn-quiet" data-i18n="art3.install">Installa</span></span>
+                  <span class="mini-row"><span class="badge b-gemini">Ge</span><span class="mini-name">Gemini CLI</span><span class="mini-ok"><svg class="icon" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></svg><span data-i18n="art3.connected">Collegato</span></span></span>
+                </div>
+              </div>
+            </div>
+            <div class="step-text">
+              <h3><span class="step-mark">3</span><span data-i18n="how.s3.title">Collega gli assistenti</span></h3>
+              <p data-i18n="how.s3.text">Claude con un clic, una volta per account. Per gli altri c'è un pulsante di installazione, un comando pronto da copiare o qualche passo guidato. La prima volta dai un nome al collegamento e scegli se l'assistente può anche scrivere.</p>
+            </div>
+          </li>
+        </ol>
+
+        <p class="aside-note" data-i18n="how.resume">Ti fermi a metà? Riapri il tuo indirizzo e riparti da dove eri.</p>
+      </div>
+    </section>
+
+    <!-- ================================================================ assistants -->
+    <section class="section section-tight" id="assistenti" aria-labelledby="ai-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="ai-title" data-i18n="ai.title">Con quali assistenti</h2>
+          <p class="section-lede" data-i18n="ai.lede">Con questi, e con ogni altra app che si collega a server MCP remoti con OAuth. Tutti ricevono le stesse regole, nello stesso modo.</p>
+        </div>
+        <ul class="ai-list" role="list">
+          <li class="ai"><span class="badge b-claude" aria-hidden="true">Cl</span><span>Claude</span><span class="ai-sub" data-i18n="ai.claude">web, desktop e telefono</span></li>
+          <li class="ai"><span class="badge b-chatgpt" aria-hidden="true">GPT</span><span>ChatGPT</span></li>
+          <li class="ai"><span class="badge b-codex" aria-hidden="true">Cx</span><span>Codex</span></li>
+          <li class="ai"><span class="badge b-code" aria-hidden="true">&lt;/&gt;</span><span>Claude Code</span></li>
+          <li class="ai"><span class="badge b-cursor" aria-hidden="true">Cu</span><span>Cursor · Grok Build</span></li>
+          <li class="ai"><span class="badge b-vscode" aria-hidden="true">VS</span><span>VS Code · Copilot</span></li>
+          <li class="ai"><span class="badge b-gemini" aria-hidden="true">Ge</span><span>Gemini CLI · Antigravity</span></li>
+          <li class="ai"><span class="badge b-lm" aria-hidden="true">LM</span><span>LM Studio</span></li>
+          <li class="ai ai-other"><span class="badge b-other" aria-hidden="true">+</span><span data-i18n="ai.other">Zed, Warp, Raycast, Devin…</span></li>
+        </ul>
+        <p class="aside-note" data-i18n="ai.note">Più account Claude? Ognuno ha il suo collegamento, con il suo nome. Con ChatGPT il collegamento completo c'è sui piani Business, Enterprise ed Edu.</p>
+      </div>
+    </section>
+
+    <!-- ================================================================ trust -->
+    <section class="section band" id="sicurezza" aria-labelledby="trust-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="trust-title" data-i18n="trust.title">Perché fidarsi</h2>
+          <p class="section-lede" data-i18n="trust.lede">La memoria è tua in ogni senso: dove sta, chi la legge, cosa ci finisce dentro.</p>
+        </div>
+        <ul class="trust" role="list">
+          <li class="trust-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg></span>
+            <h3 data-i18n="trust.repo.title">Nel tuo GitHub, privata</h3>
+            <p data-i18n="trust.repo.text">Le note sono file Markdown in un repository privato del tuo account: le leggi, le modifichi, le apri in Obsidian. Un repository pubblico viene rifiutato.</p>
+          </li>
+          <li class="trust-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/></svg></span>
+            <h3 data-i18n="trust.commit.title">Ogni modifica è un commit</h3>
+            <p data-i18n="trust.commit.text">Ogni commit dice da dove arriva, per esempio «via: Claude lavoro · Claude». Non si perde niente: la cronologia conserva ogni versione.</p>
+          </li>
+          <li class="trust-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M7.5 19h9.5a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 9.6 4.75 4.75 0 0 0 7.5 19Z"/></svg></span>
+            <h3 data-i18n="trust.server.title">Il server è sul tuo Cloudflare</h3>
+            <p data-i18n="trust.server.text">Gira sul tuo account, non su quello di qualcun altro. Il progetto non ha un server suo da cui passano le tue note, e non c'è nessun abbonamento.</p>
+          </li>
+          <li class="trust-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></span>
+            <h3 data-i18n="trust.owner.title">Entri solo tu</h3>
+            <p data-i18n="trust.owner.text">Solo il tuo account GitHub può aprire la memoria e collegare un assistente. Ogni collegamento chiede il tuo consenso, e lo revochi con un clic.</p>
+          </li>
+          <li class="trust-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg></span>
+            <h3 data-i18n="trust.sensitive.title">Niente dati sensibili</h3>
+            <p data-i18n="trust.sensitive.text">Password, chiavi API, token, numeri di carta, IBAN e codici fiscali vengono bloccati prima di finire in memoria. Se vuoi salvarne uno lo stesso, l'ultima parola è tua.</p>
+          </li>
+          <li class="trust-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></svg></span>
+            <h3 data-i18n="trust.open.title">Open source</h3>
+            <p data-i18n-html="trust.open.text">Il codice è pubblico: puoi leggere cosa fa, verificarlo e migliorarlo, <a href="https://github.com/AndrianLeah/one-ai-memory">su GitHub</a>.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================================================================ FAQ -->
+    <section class="section" id="domande" aria-labelledby="faq-title">
+      <div class="wrap">
+        <div class="section-head">
+          <h2 id="faq-title" data-i18n="faq.title">Domande frequenti</h2>
+        </div>
+        <div class="faq">
+          <details>
+            <summary data-i18n="faq.cost.q">Quanto costa?</summary>
+            <p data-i18n="faq.cost.a">Niente. One AI Memory è gratuito e open source, e per l'uso personale bastano i piani gratuiti di GitHub e di Cloudflare.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.data.q">Dove finiscono i miei dati?</summary>
+            <p data-i18n="faq.data.a">Le note stanno nel tuo repository GitHub privato. Sul tuo account Cloudflare ci sono una copia in cache e i collegamenti, con i token cifrati. Non c'è nessun altro server in mezzo: le note arrivano solo agli assistenti che colleghi tu, quando le leggono.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.accounts.q">Ho due account Claude: si può?</summary>
+            <p data-i18n="faq.accounts.a">Sì. Colleghi ogni account una volta, con un nome diverso, per esempio «Claude lavoro» e «Claude personale». Usano la stessa memoria, e ogni modifica dice da quale account arriva.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.write.q">Posso scrivere le note anche io?</summary>
+            <p data-i18n="faq.write.a">Certo. Dall'interfaccia web, anche dal telefono, oppure direttamente su GitHub, in Obsidian o in qualsiasi editor: sono normali file Markdown. Le regole che valgono per tutti le cambi solo tu: gli assistenti possono proporle, e tu le approvi o le scarti.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.skills.q">Devo saper programmare?</summary>
+            <p data-i18n="faq.skills.a">No. Premi il pulsante, scrivi il tuo nome utente GitHub e segui l'installazione guidata. Per collegare gli assistenti che vivono nel terminale, come Codex o Claude Code, incolli un comando che trovi già pronto.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.uninstall.q">Come lo disinstallo?</summary>
+            <p data-i18n="faq.uninstall.a">Su GitHub, in Settings → Applications → Installed GitHub Apps, disinstalla l'app della memoria: da quel momento nessun assistente può più leggerla o scriverla. Poi elimina il Worker dalla dashboard di Cloudflare e, se vuoi, l'app stessa da Settings → Developer settings → GitHub Apps. Il repository con le tue note resta tuo: tienilo o eliminalo, come la copia del progetto che Cloudflare ha creato nel tuo GitHub.</p>
+          </details>
+          <details>
+            <summary data-i18n="faq.terminal.q">Preferisco installarlo dal terminale</summary>
+            <p data-i18n-html="faq.terminal.a">Clona il repository e, con Node 22.18 o più recente, esegui <code>npm install</code> e poi <code>npm run setup</code>. Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> spiega anche l'installazione manuale.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ closing call to action -->
+    <section class="section section-last" aria-labelledby="end-title">
+      <div class="wrap">
+        <div class="closing">
+          <h2 id="end-title" data-i18n="end.title">Bastano tre minuti</h2>
+          <p class="closing-motto" data-i18n="end.motto">Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.</p>
+          <a class="btn-install" href="https://deploy.workers.cloudflare.com/?url=https://github.com/AndrianLeah/one-ai-memory" target="_blank" rel="noopener">
+            <span data-i18n="cta.button">Installa in 3 minuti</span>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8.5 7H17v8.5"/></svg>
+            <span class="sr-only" data-i18n="cta.newTab">(si apre Cloudflare in una nuova scheda)</span>
+          </a>
+          <p class="cta-note" data-i18n-html="cta.note">Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <a class="brand brand-small" href="./">
+        <img class="brand-mark" src="favicon.svg" width="28" height="28" alt="">
+        <span>One AI Memory</span>
+      </a>
+      <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory" data-i18n="footer.code">Il codice su GitHub</a>
+      <p class="footer-note" data-i18n="footer.note">Fatto con cura, senza tracciamento.</p>
+    </div>
+  </footer>
+</body>
+</html>
