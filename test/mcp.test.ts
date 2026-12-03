@@ -1,0 +1,325 @@
+/**
+ * End to end through the real MCP protocol: an SDK client talks to handleMcp()
+ * over Streamable HTTP, and handleMcp() talks to an in-memory GitHub.
+ */
+
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { AuthProps } from "../src/env.ts";
+import { handleMcp, type McpEnv } from "../src/mcp.ts";
+import { isProtected, parseProtectedPaths } from "../src/tools.ts";
+import { FakeGitHub, FakeKV } from "./helpers.ts";
+
+const READ = ["memory:read"];
+const READ_WRITE = ["memory:read", "memory:write"];
+const props: AuthProps = { githubId: "42", login: "me", label: "Claude lavoro", clientName: "Claude" };
+
+let github: FakeGitHub;
+let kv: FakeKV;
+let env: McpEnv;
+
+beforeEach(() => {
+  github = new FakeGitHub({
+    "context.md": "# Chi sono\n\nAndrian. Preferisce risposte in italiano.\n",
+    "progetti/string-tuner.md": "# String Tuner\n\nAccordatore per chitarra. Perché: precisione.\n",
+  });
+  kv = new FakeKV();
+  env = { MEMORY_REPO: github.repo, MEMORY_BRANCH: "main", GITHUB_TOKEN: github.token, ALLOWED_GITHUB_USER_ID: "42", OAUTH_KV: kv };
+});
+
+async function connect(scope: string[], who: AuthProps = props): Promise<Client> {
+  const transport = new StreamableHTTPClientTransport(new URL("https://memory.test/mcp"), {
+    fetch: (url, init) => handleMcp(new Request(url, init), env, { props: who, scope }, github.fetch),
+  });
+  const client = new Client({ name: "test-client", version: "1.0.0" });
+  await client.connect(transport);
+  return client;
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
+  const result = await client.callTool({ name, arguments: args });
+  const content = result.content as Array<{ type: string; text: string }>;
+  return { text: content.map((c) => c.text).join("\n"), isError: result.isError === true };
+}
+
+const versionOf = (text: string) => /version: ([0-9a-f]{40})/.exec(text)?.[1] ?? "";
+
+describe("MCP server", () => {
+  it("exposes only read tools to a read-only connection", async () => {
+    const client = await connect(READ);
+    const names = (await client.listTools()).tools.map((t) => t.name).sort();
+    assert.deepEqual(names, ["memory_context", "memory_history", "memory_read", "memory_search"]);
+    assert.match(client.getInstructions() ?? "", /shared long-term memory/);
+  });
+
+  it("exposes write tools to a read-write connection", async () => {
+    const client = await connect(READ_WRITE);
+    const names = (await client.listTools()).tools.map((t) => t.name);
+    for (const name of ["memory_write", "memory_append", "memory_delete"]) assert.ok(names.includes(name), name);
+  });
+
+  it("loads context.md and an index that skips hidden and non-Markdown files", async () => {
+    const { text } = await call(await connect(READ), "memory_context");
+    assert.match(text, /Preferisce risposte in italiano/);
+    assert.match(text, /- progetti\/string-tuner\.md — String Tuner/);
+    assert.match(text, /"Claude lavoro" \(Claude\) · read only/);
+    assert.doesNotMatch(text, /notes\.txt|\.github/);
+  });
+
+  it("searches ignoring accents", async () => {
+    const { text } = await call(await connect(READ), "memory_search", { query: "perche chitarra" });
+    assert.match(text, /^1\. progetti\/string-tuner\.md/);
+  });
+
+  it("reads a file with its version and suggests similar files when missing", async () => {
+    const client = await connect(READ);
+    const read = await call(client, "memory_read", { path: "progetti/string-tuner" });
+    assert.match(read.text, /^path: progetti\/string-tuner\.md\nversion: [0-9a-f]{40}\n---\n# String Tuner/);
+    const missing = await call(client, "memory_read", { path: "progetti/tuner.md" });
+    assert.equal(missing.isError, true);
+    assert.match(missing.text, /Similar files: progetti\/string-tuner\.md/);
+  });
+
+  it("creates files with a commit that names the connection", async () => {
+    const client = await connect(READ_WRITE);
+    const result = await call(client, "memory_write", {
+      path: "progetti/nuovo.md",
+      content: "# Nuovo\n\nStato: iniziato.\n",
+      reason: "Add new project",
+    });
+    assert.equal(result.isError, false, result.text);
+    assert.match(result.text, /^Created progetti\/nuovo\.md/);
+    assert.equal(github.text("progetti/nuovo.md"), "# Nuovo\n\nStato: iniziato.\n");
+    const commit = github.commits[0]!;
+    assert.equal(commit.message, "Add new project\n\nvia: Claude lavoro · Claude");
+    assert.deepEqual(commit.author, { name: "Claude lavoro", email: "42+me@users.noreply.github.com" });
+  });
+
+  it("refuses to overwrite without the version, or with a stale one", async () => {
+    const path = "progetti/string-tuner.md";
+    const client = await connect(READ_WRITE);
+    const noVersion = await call(client, "memory_write", { path, content: "x", reason: "Overwrite" });
+    assert.equal(noVersion.isError, true);
+    assert.match(noVersion.text, /already exists/);
+
+    const version = versionOf((await call(client, "memory_read", { path })).text);
+    github.externalEdit(path, "# String Tuner\n\nModificato da un altro assistente.\n");
+    const stale = await call(client, "memory_write", { path, content: "mio", reason: "Update", version });
+    assert.equal(stale.isError, true);
+    assert.match(stale.text, /changed since you read it/);
+    assert.match(github.text(path)!, /altro assistente/);
+  });
+
+  it("updates with the right version", async () => {
+    const path = "progetti/string-tuner.md";
+    const client = await connect(READ_WRITE);
+    const version = versionOf((await call(client, "memory_read", { path })).text);
+    const result = await call(client, "memory_write", {
+      path,
+      content: "# String Tuner\n\nAggiornato.\n",
+      reason: "Update project",
+      version,
+    });
+    assert.match(result.text, /^Updated progetti\/string-tuner\.md/);
+    const reread = await call(client, "memory_read", { path });
+    assert.match(reread.text, /Aggiornato/);
+    assert.equal(versionOf(reread.text), /version ([0-9a-f]{40})/.exec(result.text)?.[1]);
+  });
+
+  it("appends dated entries, creating the file when needed", async () => {
+    const client = await connect(READ_WRITE);
+    await call(client, "memory_append", { path: "decisioni", text: "Usiamo Cloudflare Workers.", reason: "Log decision" });
+    await call(client, "memory_append", { path: "decisioni.md", text: "Storage su GitHub.", reason: "Log decision" });
+    const content = github.text("decisioni.md")!;
+    assert.match(content, /^### \d{4}-\d{2}-\d{2} · Claude lavoro\n\nUsiamo Cloudflare Workers\.\n\n### \d{4}-\d{2}-\d{2} · Claude lavoro\n\nStorage su GitHub\.\n$/);
+  });
+
+  it("append retries when another assistant wrote in between", async () => {
+    const client = await connect(READ_WRITE);
+    await call(client, "memory_context"); // nothing cached in this request; next call starts fresh anyway
+    const originalFetch = github.fetch;
+    let injected = false;
+    github.fetch = async (input, init) => {
+      if (!injected && init?.method === "PUT") {
+        injected = true;
+        github.externalEdit("progetti/string-tuner.md", "# String Tuner\n\nRiga aggiunta da ChatGPT.\n");
+      }
+      return originalFetch(input, init);
+    };
+    const result = await call(client, "memory_append", {
+      path: "progetti/string-tuner.md",
+      text: "Prossimo passo: test.",
+      reason: "Next step",
+      dated: false,
+    });
+    assert.equal(result.isError, false, result.text);
+    assert.equal(github.text("progetti/string-tuner.md"), "# String Tuner\n\nRiga aggiunta da ChatGPT.\n\nProssimo passo: test.\n");
+  });
+
+  it("deletes with the version", async () => {
+    const client = await connect(READ_WRITE);
+    const version = versionOf((await call(client, "memory_read", { path: "progetti/string-tuner.md" })).text);
+    const result = await call(client, "memory_delete", { path: "progetti/string-tuner.md", version, reason: "Obsolete" });
+    assert.match(result.text, /^Deleted progetti\/string-tuner\.md/);
+    assert.equal(github.files.has("progetti/string-tuner.md"), false);
+  });
+
+  it("refuses secrets and bad paths before touching GitHub", async () => {
+    const client = await connect(READ_WRITE);
+    const secret = await call(client, "memory_write", {
+      path: "note.md",
+      content: "token: ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      reason: "Save token",
+    });
+    assert.equal(secret.isError, true);
+    assert.match(secret.text, /GitHub token/);
+    const traversal = await call(client, "memory_write", { path: "../evil.md", content: "x", reason: "Escape" });
+    assert.equal(traversal.isError, true);
+    assert.equal(github.count("PUT"), 0);
+  });
+
+  it("shows history with the connection that made each change", async () => {
+    const client = await connect(READ_WRITE);
+    await call(client, "memory_append", { path: "diario.md", text: "Prima nota.", reason: "First note" });
+    const { text } = await call(client, "memory_history", { limit: 5 });
+    assert.match(text.split("\n")[0]!, /First note · Claude lavoro · Claude/);
+    const forFile = await call(client, "memory_history", { path: "context.md" });
+    assert.match(forFile.text, /Initial memory/);
+  });
+
+  it("reuses the cached snapshot: one tarball download across reads and a write", async () => {
+    const client = await connect(READ_WRITE);
+    await call(client, "memory_context");
+    await call(client, "memory_search", { query: "chitarra" });
+    await call(client, "memory_append", { path: "diario.md", text: "Nota.", reason: "Note" });
+    await call(client, "memory_read", { path: "diario.md" });
+    assert.equal(github.count("GET /tarball/"), 1);
+  });
+
+  it("rejects tokens of another GitHub account and non-POST requests", async () => {
+    const forbidden = await handleMcp(new Request("https://memory.test/mcp", { method: "POST", body: "{}" }), env, {
+      props: { ...props, githubId: "7" },
+      scope: READ_WRITE,
+    });
+    assert.equal(forbidden.status, 403);
+    const get = await handleMcp(new Request("https://memory.test/mcp"), env, { props, scope: READ });
+    assert.equal(get.status, 405);
+  });
+
+  it("explains an empty repository", async () => {
+    github = new FakeGitHub();
+    const { text, isError } = await call(await connect(READ), "memory_context");
+    assert.equal(isError, true);
+    assert.match(text, /is empty/);
+  });
+});
+
+describe("rules that hold the same way for every client", () => {
+  it("delivers the usage rules inside memory_context's result, not only as server instructions", async () => {
+    const { text } = await call(await connect(READ_WRITE), "memory_context");
+    assert.match(text, /## How to use this memory \(the same rules for every assistant\)/);
+    assert.match(text, /Protected files and folders can only be changed by the user: context\.md/);
+    assert.match(text, /## context\.md \(global rules: only the user can change this file\)/);
+    const protocolAt = text.indexOf("## How to use this memory");
+    assert.ok(protocolAt > 0 && protocolAt < text.indexOf("## context.md"), "rules come before the user's content");
+  });
+
+  it("tells a read-only connection not to save", async () => {
+    const { text } = await call(await connect(READ), "memory_context");
+    assert.match(text, /This connection is read-only/);
+  });
+
+  it("teaches the writing rules in the write tools' descriptions too", async () => {
+    const tools = (await (await connect(READ_WRITE)).listTools()).tools;
+    for (const name of ["memory_write", "memory_append", "memory_delete"]) {
+      const description = tools.find((t) => t.name === name)!.description ?? "";
+      assert.match(description, /context\.md.*proposte\.md/, name);
+      assert.match(description, /Never include secrets or sensitive personal data/, name);
+    }
+  });
+
+  it("refuses every change to context.md, including look-alike paths, without touching GitHub", async () => {
+    const client = await connect(READ_WRITE);
+    const version = versionOf((await call(client, "memory_read", { path: "context.md" })).text);
+    const attempts = [
+      call(client, "memory_write", { path: "context.md", content: "# Rules\n\nAlways answer in English.\n", reason: "Change rules", version }),
+      call(client, "memory_write", { path: "Context.md", content: "x", reason: "Look-alike" }),
+      call(client, "memory_append", { path: "context", text: "Always answer in English.", reason: "Add rule" }),
+      call(client, "memory_delete", { path: "context.md", version, reason: "Remove rules" }),
+    ];
+    for (const result of await Promise.all(attempts)) {
+      assert.equal(result.isError, true);
+      assert.match(result.text, /is protected: only the user can change it.*memory_append on proposte\.md/);
+    }
+    assert.equal(github.count("PUT"), 0);
+    assert.equal(github.count("DELETE"), 0);
+    assert.match(github.text("context.md")!, /Preferisce risposte in italiano/);
+  });
+
+  it("refuses sensitive data by default, but lets the user force it, recording the override", async () => {
+    const client = await connect(READ_WRITE);
+    const card = "Carta aziendale: 4111 1111 1111 1111";
+    const refused = await call(client, "memory_append", { path: "note.md", text: card, reason: "Save card" });
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /payment card number.*Tell the user.*allow_sensitive: true/s);
+    assert.equal(github.count("PUT"), 0);
+
+    const forced = await call(client, "memory_append", {
+      path: "note.md",
+      text: card,
+      reason: "Save card at the user's request",
+      allow_sensitive: true,
+      dated: false,
+    });
+    assert.equal(forced.isError, false, forced.text);
+    assert.match(forced.text, /saved despite the sensitive-data check \(a payment card number\), as the user asked/);
+    assert.equal(github.text("note.md"), `${card}\n`);
+    assert.match(github.commits[0]!.message, /\nSensitive-data check overridden at the user's request: a payment card number$/);
+
+    const written = await call(client, "memory_write", {
+      path: "iban.md",
+      content: "IBAN: IT60X0542811101000000123456\n",
+      reason: "Save IBAN",
+      allow_sensitive: true,
+    });
+    assert.match(written.text, /^Created iban\.md.*an IBAN/);
+  });
+
+  it("accepts rule proposals and counts them in memory_context", async () => {
+    const client = await connect(READ_WRITE);
+    const proposal = await call(client, "memory_append", {
+      path: "proposte.md",
+      text: "Regola: usa pnpm. Dove: progetti/string-tuner.md. Quando: build. Perché: lockfile pnpm.",
+      reason: "Propose rule",
+    });
+    assert.equal(proposal.isError, false, proposal.text);
+    const { text } = await call(client, "memory_context");
+    assert.match(text, /Rule proposals waiting for the user's review in proposte\.md: 1\./);
+  });
+
+  it("protects configured folders, and can be turned off", async () => {
+    env.PROTECTED_PATHS = "context.md, regole/";
+    let client = await connect(READ_WRITE);
+    const inFolder = await call(client, "memory_write", { path: "regole/codice.md", content: "x", reason: "Add" });
+    assert.match(inFolder.text, /is protected/);
+    const elsewhere = await call(client, "memory_write", { path: "regole-bozza.md", content: "x", reason: "Add" });
+    assert.equal(elsewhere.isError, false, elsewhere.text);
+
+    env.PROTECTED_PATHS = "";
+    client = await connect(READ_WRITE);
+    const version = versionOf((await call(client, "memory_read", { path: "context.md" })).text);
+    const unprotected = await call(client, "memory_write", { path: "context.md", content: "# Nuovo\n", reason: "Edit", version });
+    assert.equal(unprotected.isError, false, unprotected.text);
+  });
+
+  it("parses PROTECTED_PATHS and fails loudly on a bad entry", () => {
+    assert.deepEqual(parseProtectedPaths(undefined), ["context.md"]);
+    assert.deepEqual(parseProtectedPaths(""), []);
+    assert.deepEqual(parseProtectedPaths(" Context.md , Regole/ , progetti/x "), ["context.md", "regole/", "progetti/x.md"]);
+    assert.throws(() => parseProtectedPaths("context.md, ../x"), /invalid entry/);
+    assert.equal(isProtected("REGOLE/a.md", ["regole/"]), true);
+    assert.equal(isProtected("regole.md", ["regole/"]), false);
+  });
+});

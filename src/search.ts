@@ -1,0 +1,88 @@
+/** Accent- and case-insensitive keyword search over the memory files. */
+
+import { MemoryError } from "./guard.ts";
+
+export interface SearchHit {
+  path: string;
+  score: number;
+  snippet: string;
+}
+
+/** Lowercase and strip diacritics, so "perche" finds "perché". */
+export function fold(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+}
+
+export function queryTerms(query: string): string[] {
+  const terms = fold(query)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((t) => t.length >= 2);
+  return [...new Set(terms)].slice(0, 12);
+}
+
+/** First Markdown heading, or else the first non-empty line. */
+export function titleOf(content: string): string {
+  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const heading = lines.find((l) => /^#{1,6}\s/.test(l));
+  return (heading ?? lines[0] ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
+}
+
+function count(haystack: string, needle: string, cap: number): number {
+  let n = 0;
+  for (let i = haystack.indexOf(needle); i !== -1 && n < cap; i = haystack.indexOf(needle, i + needle.length)) n++;
+  return n;
+}
+
+function snippetFor(content: string, terms: string[], maxLength: number): string {
+  const lines = content.split(/\r?\n/);
+  const folded = lines.map(fold);
+  let best = -1;
+  let bestHits = 0;
+  // Pick the three-line window that contains the most distinct query terms.
+  for (let i = 0; i < lines.length; i++) {
+    const window = folded.slice(Math.max(0, i - 1), i + 2).join(" ");
+    const hits = terms.filter((t) => window.includes(t)).length;
+    if (hits > bestHits) {
+      bestHits = hits;
+      best = i;
+    }
+  }
+  if (best === -1) return "";
+  const around = lines.slice(Math.max(0, best - 1), best + 2).join(" ").replace(/\s+/g, " ").trim();
+  return around.length > maxLength ? `${around.slice(0, maxLength - 1)}…` : around;
+}
+
+export function searchFiles(
+  files: ReadonlyMap<string, string>,
+  query: string,
+  options: { prefix?: string; limit?: number } = {},
+): SearchHit[] {
+  const terms = queryTerms(query);
+  if (terms.length === 0) throw new MemoryError("The query needs at least one word of two or more letters.");
+  const phrase = fold(query).replace(/\s+/g, " ").trim();
+  const hits: SearchHit[] = [];
+
+  for (const [path, content] of files) {
+    if (options.prefix && !path.startsWith(options.prefix)) continue;
+    const body = fold(content);
+    const foldedPath = fold(path);
+    const title = fold(titleOf(content));
+    let score = 0;
+    let matched = 0;
+    for (const term of terms) {
+      const inBody = count(body, term, 20);
+      const inPath = foldedPath.includes(term);
+      const inTitle = title.includes(term);
+      if (inBody || inPath) matched++;
+      score += Math.min(inBody, 10) + (inPath ? 6 : 0) + (inTitle ? 4 : 0);
+    }
+    if (matched === 0) continue;
+    score *= matched / terms.length;
+    if (matched === terms.length) score *= 2;
+    if (terms.length > 1 && body.includes(phrase)) score += 10;
+    hits.push({ path, score: Math.round(score * 10) / 10, snippet: snippetFor(content, terms, 300) });
+  }
+
+  hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
+  return hits.slice(0, options.limit ?? 10);
+}

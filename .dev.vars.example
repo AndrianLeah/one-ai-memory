@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `npm run dev` (never commit .dev.vars).
+# For local testing create a second GitHub OAuth App whose callback URL is
+# http://localhost:8787/callback.
+PUBLIC_URL=http://localhost:8787
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+GITHUB_TOKEN=

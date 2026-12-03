@@ -1,0 +1,28 @@
+{
+  "name": "one-ai-memory",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One shared memory for all your AI assistants (Claude, ChatGPT, Gemini CLI, Codex) as a remote MCP server on Cloudflare Workers, stored as Markdown in a private GitHub repo.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "types": "wrangler types --include-env=false",
+    "smoke:worker": "wrangler dev test/smoke/worker.ts --port 8788",
+    "smoke:client": "node test/smoke/client.ts http://localhost:8788/mcp",
+    "check": "tsc --noEmit && npm test && wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@cfworker/json-schema": "4.1.6",
+    "@cloudflare/workers-oauth-provider": "1.2.4",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "wrangler": "4.165.0"
+  }
+}
