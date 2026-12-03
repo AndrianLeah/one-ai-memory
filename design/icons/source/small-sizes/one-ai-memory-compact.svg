@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="clip-path-1">
+      <path d="M100 484 C124 424 168 360 244 324 C260 244 296 168 340 124 C328 168 340 200 320 248 C348 200 384 148 412 116 C396 160 404 208 416 260 C432 312 412 356 444 396 C460 416 476 432 492 436 C452 380 464 312 492 240 C524 140 600 76 696 68 C804 56 904 108 944 188 C960 216 968 244 960 280 C916 248 868 240 828 260 C780 288 780 340 828 392 C908 480 968 572 964 692 C960 812 912 904 820 940 C748 972 640 964 560 960 C488 968 420 964 364 956 L268 956 C228 956 196 948 172 936 C188 904 220 884 256 876 C288 868 296 812 308 768 C328 704 308 648 288 596 C280 576 272 564 260 552 C192 572 136 536 100 508 C96 504 96 492 100 484 Z"/>
+    </clipPath>
+  </defs>
+  <title>Compact icon</title>
+  <g id="Periwinkle_background" data-name="Periwinkle background">
+  </g>
+  <g id="Ivory_silhouette" data-name="Ivory silhouette">
+  </g>
+  <g id="Ink_engraving" data-name="Ink engraving">
+  </g>
+  <g id="Compact_background" data-name="Compact background">
+    <path id="Compact_rounded_square" data-name="Compact rounded square" d="M222 0 L802 0 C924.607 0 1024 99.393 1024 222 L1024 802 C1024 924.607 924.607 1024 802 1024 L222 1024 C99.393 1024 0 924.607 0 802 L0 222 C0 99.393 99.393 0 222 0 Z" fill="#6875e8"/>
+  </g>
+  <g id="Pixel-size_silhouette_and_ink" data-name="Pixel-size silhouette and ink">
+    <path id="Smoothed_squirrel_profile" data-name="Smoothed squirrel profile" d="M100 484 C124 424 168 360 244 324 C260 244 296 168 340 124 C328 168 340 200 320 248 C348 200 384 148 412 116 C396 160 404 208 416 260 C432 312 412 356 444 396 C460 416 476 432 492 436 C452 380 464 312 492 240 C524 140 600 76 696 68 C804 56 904 108 944 188 C960 216 968 244 960 280 C916 248 868 240 828 260 C780 288 780 340 828 392 C908 480 968 572 964 692 C960 812 912 904 820 940 C748 972 640 964 560 960 C488 968 420 964 364 956 L268 956 C228 956 196 948 172 936 C188 904 220 884 256 876 C288 868 296 812 308 768 C328 704 308 648 288 596 C280 576 272 564 260 552 C192 572 136 536 100 508 C96 504 96 492 100 484 Z" fill="#efe9dc"/>
+    <g id="Solid_ink_clipped_to_the_silhouette" data-name="Solid ink clipped to the silhouette" clip-path="url(#clip-path-1)">
+      <path id="Tail_and_rear_shadow" data-name="Tail and rear shadow" d="M464 444 C520 408 512 344 584 308 C668 268 732 204 812 208 C884 212 956 248 980 300 C896 244 828 260 792 316 C756 372 776 432 832 496 C884 560 900 608 900 664 C924 612 912 552 888 504 C952 580 992 684 972 776 C952 864 872 952 784 972 L448 984 C476 948 520 920 584 908 C632 900 684 876 720 832 C764 776 764 700 740 636 C708 552 644 512 572 488 C536 472 496 472 464 444 Z" fill="#0b0b0c"/>
+      <path id="Chest_and_thigh" data-name="Chest and thigh" d="M292 612 C312 604 328 588 344 564 C344 620 376 684 364 736 C352 796 324 844 288 880 C308 828 320 776 328 732 C336 688 324 648 292 612 Z M524 588 C568 572 628 584 656 616 C580 596 512 632 480 688 C452 748 460 816 504 868 C436 844 412 776 424 716 C436 660 472 616 524 588 Z" fill="#0b0b0c"/>
+      <path id="Ear_shadows" data-name="Ear shadows" d="M260 320 C272 248 296 192 324 164 C312 212 320 240 300 292 Z M320 328 C340 268 372 208 396 176 C384 228 408 268 400 308 C392 344 368 364 348 380 Z" fill="#0b0b0c"/>
+      <path id="Muzzle_marks" data-name="Muzzle marks" d="M100 484 C116 476 132 480 144 492 C144 504 128 512 116 512 L96 508 Z M196 536 C224 544 256 544 280 532 C272 552 240 560 212 556 Z" fill="#0b0b0c"/>
+      <path id="Fused_paw_shadow" data-name="Fused paw shadow" d="M176 936 C252 936 304 924 340 904 C360 900 380 908 396 924 C388 924 376 940 364 960 L168 960 Z" fill="#0b0b0c"/>
+      <ellipse id="Eye" cx="246" cy="418" rx="26" ry="22" fill="#0b0b0c"/>
+    </g>
+  </g>
+  <g id="Intermediate_background" data-name="Intermediate background">
+  </g>
+  <g id="Intermediate_ivory_silhouette" data-name="Intermediate ivory silhouette">
+  </g>
+  <g id="Intermediate_ink_engraving" data-name="Intermediate ink engraving">
+  </g>
+</svg>

@@ -1,3 +1,7 @@
+<p align="center">
+  <a href="design/icons/"><img src="design/icons/linux/hicolor/scalable/apps/one-ai-memory.svg" width="168" alt="One AI Memory: an engraved squirrel on periwinkle"></a>
+</p>
+
 # One AI Memory
 
 Una sola memoria per tutti i tuoi assistenti AI: più account Claude, ChatGPT, Gemini CLI, Codex, Claude Code.
