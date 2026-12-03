@@ -7,21 +7,18 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
+import { type ConfigEnv, loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { loadSettings } from "./settings.ts";
-import { type CacheKV, GitHubStore, type StoreOptions } from "./store.ts";
+import { GitHubStore, type StoreOptions } from "./store.ts";
+import { LAYOUTS } from "./templates.ts";
 import { registerMemoryTools, SERVER_INSTRUCTIONS } from "./tools.ts";
 import { recordUse } from "./usage.ts";
 
 export const SERVER_NAME = "one-ai-memory";
 export const SERVER_VERSION = "0.1.0";
 
-export type McpEnv = Pick<
-  Env,
-  "MEMORY_REPO" | "MEMORY_BRANCH" | "GITHUB_TOKEN" | "ALLOWED_GITHUB_USER_ID" | "PROTECTED_PATHS"
-> & {
-  OAUTH_KV?: CacheKV;
-};
+export type McpEnv = ConfigEnv & Pick<Env, "PROTECTED_PATHS">;
 
 export interface McpAuth {
   props: AuthProps;
@@ -40,18 +37,21 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     // No server-initiated streams or sessions in stateless mode (allowed by the MCP spec).
     return new Response("Method Not Allowed", { status: 405, headers: { Allow: "POST" } });
   }
+  const rt = await loadRuntime(env, request.url, { fetch: options.fetch });
   // Defense in depth: the token must belong to the one allowed GitHub account
   // as configured *now*, even if it was issued before a configuration change.
-  if (auth.props?.githubId !== env.ALLOWED_GITHUB_USER_ID.trim() || !auth.scope.includes(SCOPE_READ)) {
+  if (!rt.allowedUserId || auth.props?.githubId !== rt.allowedUserId || !auth.scope.includes(SCOPE_READ)) {
     return new Response("Forbidden", { status: 403 });
   }
+  if (!rt.ready || !rt.repo) return new Response("The memory is not set up yet.", { status: 503 });
 
   const store = new GitHubStore({
-    repo: env.MEMORY_REPO,
-    branch: env.MEMORY_BRANCH,
-    token: env.GITHUB_TOKEN,
+    repo: rt.repo,
+    branch: rt.branch,
+    token: await rt.githubToken(),
     cache: env.OAUTH_KV,
     fetch: options.fetch,
+    access: rt.access.kind,
   });
   if (env.OAUTH_KV && auth.props.connectionId) {
     const recorded = recordUse(env.OAUTH_KV, auth.props.connectionId);
@@ -68,6 +68,9 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     canWrite: auth.scope.includes(SCOPE_WRITE),
     protectedPaths: settings.protectedPaths,
     blockSensitive: settings.blockSensitive,
+    // The wizard sets the language from the memory's own files when it already existed.
+    proposalsFile: LAYOUTS[rt.installation?.lang ?? "it"].proposals,
+    projectsFolder: LAYOUTS[rt.installation?.lang ?? "it"].projects,
   });
 
   const transport = new WebStandardStreamableHTTPServerTransport({

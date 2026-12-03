@@ -21,29 +21,25 @@
       "/oauth/*",
       "/.well-known/*",
       "/login",
-      "/api/*"
+      "/api/*",
+      "/setup/*"
     ]
   },
   "kv_namespaces": [
-    // Holds OAuth clients, grants and hashed tokens, plus a cache of the memory
-    // snapshot. Create it with: npx wrangler kv namespace create OAUTH_KV
-    { "binding": "OAUTH_KV", "id": "REPLACE_WITH_KV_NAMESPACE_ID" }
+    // OAuth clients, grants and hashed tokens, the setup wizard's state and a
+    // cache of the memory. No id: Wrangler (and the Deploy button) create it.
+    { "binding": "OAUTH_KV" }
   ],
   "vars": {
-    // Public address of this Worker, without a trailing slash.
-    "PUBLIC_URL": "https://one-ai-memory.REPLACE_WITH_SUBDOMAIN.workers.dev",
-    // Private GitHub repository that holds the memory, as "owner/name".
-    "MEMORY_REPO": "REPLACE_WITH_OWNER/REPLACE_WITH_REPO",
-    "MEMORY_BRANCH": "main",
-    // Numeric GitHub user ID of the only person allowed to sign in
-    // (https://api.github.com/users/<your-login> -> "id").
-    "ALLOWED_GITHUB_USER_ID": "REPLACE_WITH_NUMERIC_ID",
-    // Files and folders (ending in "/") that only you can change; assistants
-    // propose changes in proposte.md instead. Empty string: no protection.
-    "PROTECTED_PATHS": "context.md"
+    // Your GitHub username: only this account can set up and open the memory.
+    "OWNER_GITHUB_LOGIN": ""
   },
-  // Secrets (set with `npx wrangler secret put <NAME>`, never committed):
-  //   GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET  -> the GitHub OAuth App used for sign-in
-  //   GITHUB_TOKEN                            -> fine-grained token, Contents read/write on MEMORY_REPO only
+  // Everything else is set up from the browser, by the wizard at the Worker's
+  // address. For a manual setup instead (OAuth App + fine-grained token), see
+  // the README: GITHUB_TOKEN, MEMORY_REPO, ALLOWED_GITHUB_USER_ID,
+  // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and the optional PUBLIC_URL,
+  // MEMORY_BRANCH and PROTECTED_PATHS, all set with `npx wrangler secret put`.
+  // Not as variables in the dashboard: every `wrangler deploy` replaces those
+  // with the "vars" above, and the Worker falls back to the wizard.
   "observability": { "enabled": true }
 }

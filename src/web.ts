@@ -1,9 +1,9 @@
 /**
  * The web interface's server side.
  *
- *   GET  /login          sign in with GitHub (only the allowed account)
+ *   GET  /login          sign in with GitHub (only the owner's account)
  *   GET  /callback       back from GitHub: start a session (shared with the
- *                        assistants' sign-in, see isWebRoute)
+ *                        assistants' sign-in: the web's state starts with "w.")
  *   /api/*               the JSON API the single-page app calls
  *
  * The app itself (web/, built into dist/web) is served as static assets.
@@ -14,22 +14,14 @@
  */
 
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
-import {
-  baseUrl,
-  exchangeCode,
-  fetchGithubUser,
-  type GithubAppEnv,
-  githubAuthorizeUrl,
-  randomToken,
-  revokeGithubToken,
-  SignInError,
-} from "./signin.ts";
+import { type ConfigEnv, type Lang, loadRuntime, type Runtime } from "./config.ts";
 import { type Env, SCOPE_WRITE } from "./env.ts";
+import { GithubAccessError } from "./githubapp.ts";
 import { assertSize, findSecret, MemoryError, normalizePath, oneLine } from "./guard.ts";
 import { htmlHeaders, messagePage } from "./html.ts";
+import { HttpError, pickLang, t } from "./i18n.ts";
 import {
-  APPROVED_PREFIX,
-  DISCARDED_PREFIX,
+  decisionOf,
   formatRule,
   insertRule,
   type Proposal,
@@ -40,15 +32,14 @@ import {
 } from "./proposals.ts";
 import { searchFiles, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
+import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
-import { CONTEXT_FILE, isProtected, PROPOSALS_FILE } from "./tools.ts";
+import { proposalsFileOf } from "./templates.ts";
+import { CONTEXT_FILE, isProtected } from "./tools.ts";
 import { forgetUsage, readUsage } from "./usage.ts";
 
-export type WebEnv = Pick<
-  Env,
-  "PUBLIC_URL" | "MEMORY_REPO" | "MEMORY_BRANCH" | "GITHUB_TOKEN" | "ALLOWED_GITHUB_USER_ID" | "PROTECTED_PATHS"
-> &
-  GithubAppEnv & {
+export type WebEnv = ConfigEnv &
+  Pick<Env, "PROTECTED_PATHS"> & {
     OAUTH_KV: AppKV;
     OAUTH_PROVIDER: Pick<OAuthHelpers, "listUserGrants" | "revokeGrant">;
   };
@@ -56,9 +47,11 @@ export type WebEnv = Pick<
 export interface WebOptions {
   /** GitHub API fetch: tests and the local demo pass an in-memory GitHub. */
   fetch?: StoreOptions["fetch"];
+  /** The configuration, when the caller already loaded it. */
+  runtime?: Runtime;
 }
 
-interface WebSession {
+export interface WebSession {
   githubId: string;
   login: string;
   created: string;
@@ -71,63 +64,62 @@ const LOGIN_TTL = 600;
 const ACTIVITY_DAYS = 14;
 const SENSITIVE_TRAILER = "Sensitive-data check";
 
+export { HttpError };
+
+/** The web sign-in's states start with this; the assistants' (made by the OAuth library) never contain a dot. */
+const WEB_STATE = "w.";
+
 /**
  * Requests this module answers. Both sign-ins come back to /callback, because
- * a GitHub OAuth app may accept only its exact callback URL: the web
- * interface's is the one that carries this browser's login cookie, which
- * holds the same random state GitHub sends back.
+ * a GitHub app may accept only its exact callback URL: the web interface's is
+ * told apart by its state, so it still lands here when the login cookie has
+ * expired (and then says so).
  */
 export function isWebRoute(request: Request): boolean {
   const url = new URL(request.url);
   if (url.pathname === "/login" || url.pathname.startsWith("/api/")) return true;
-  const state = url.searchParams.get("state");
-  return url.pathname === "/callback" && !!state && state === readCookie(request, LOGIN_COOKIE);
-}
-
-/** An error whose message is meant for the person using the app. */
-class HttpError extends Error {
-  readonly status: number;
-  readonly extra: Record<string, unknown>;
-  constructor(status: number, message: string, extra: Record<string, unknown> = {}) {
-    super(message);
-    this.status = status;
-    this.extra = extra;
-  }
+  return url.pathname === "/callback" && (url.searchParams.get("state") ?? "").startsWith(WEB_STATE);
 }
 
 export async function handleWeb(request: Request, env: WebEnv, options: WebOptions = {}): Promise<Response> {
   const url = new URL(request.url);
+  const lang = pickLang(request);
   try {
-    if (url.pathname === "/login" && request.method === "GET") return await startLogin(env);
-    if (url.pathname === "/callback" && request.method === "GET") return await finishLogin(request, env);
-    if (!url.pathname.startsWith("/api/")) return json({ error: "Non trovato." }, 404);
-    assertSameOrigin(request, env);
-    const session = await readSession(request, env);
-    if (!session) return json({ error: "Accedi per continuare.", signedOut: true }, 401);
-    return await api(request, url, env, session, options);
+    const rt = options.runtime ?? (await loadRuntime(env, request.url, { fetch: options.fetch }));
+    if (url.pathname === "/login" && request.method === "GET") return await startLogin(env, rt, lang);
+    if (url.pathname === "/callback" && request.method === "GET") return await finishLogin(request, env, rt);
+    if (!url.pathname.startsWith("/api/")) return json({ error: t(lang, "notFound") }, 404);
+    assertSameOrigin(request, rt);
+    const session = await readSession(request, env, rt.allowedUserId);
+    if (!session) return json({ error: t(lang, "signIn"), signedOut: true, setup: !rt.ready }, 401);
+    if (!rt.ready) return json({ error: t(lang, "notReady"), setup: true }, 503);
+    return await api(request, url, env, rt, lang, session, options);
   } catch (error) {
-    if (error instanceof HttpError) return json({ error: error.message, ...error.extra }, error.status);
-    if (error instanceof ConflictError) {
-      return json(
-        { error: "La nota è cambiata nel frattempo, forse l'ha aggiornata un assistente. Ricarica e riprova.", conflict: true },
-        409,
-      );
-    }
-    if (error instanceof MemoryError) return json({ error: error.message }, 400);
-    if (error instanceof SignInError) {
-      return new Response(messagePage("Accesso con GitHub non riuscito", error.message), {
-        status: 502,
-        headers: htmlHeaders(),
-      });
-    }
-    console.error("Web request failed", error);
-    return json({ error: "Errore inatteso del server. Riprova tra poco." }, 500);
+    return errorResponse(error, lang);
   }
+}
+
+export function errorResponse(error: unknown, lang: Lang): Response {
+  if (error instanceof HttpError) {
+    const values = Object.fromEntries(Object.entries(error.extra).filter((e): e is [string, string] => typeof e[1] === "string"));
+    return json({ error: t(lang, error.key, values), code: error.key, ...error.extra }, error.status);
+  }
+  if (error instanceof GithubAccessError) {
+    console.warn("GitHub refused the app's access", error.message);
+    return json({ error: t(lang, "githubRefused"), code: "githubRefused" }, 503);
+  }
+  if (error instanceof ConflictError) return json({ error: t(lang, "conflict"), conflict: true }, 409);
+  if (error instanceof MemoryError) return json({ error: error.message }, 400);
+  if (error instanceof SignInError) {
+    return new Response(messagePage(lang, t(lang, "signInFailed"), error.message), { status: 502, headers: htmlHeaders() });
+  }
+  console.error("Web request failed", error);
+  return json({ error: t(lang, "unexpected") }, 500);
 }
 
 // ---- sessions and sign-in -----------------------------------------------------
 
-function json(body: unknown, status = 200, headers?: Headers): Response {
+export function json(body: unknown, status = 200, headers?: Headers): Response {
   const h = headers ?? new Headers();
   h.set("Content-Type", "application/json; charset=utf-8");
   h.set("Cache-Control", "no-store");
@@ -135,11 +127,11 @@ function json(body: unknown, status = 200, headers?: Headers): Response {
   return new Response(JSON.stringify(body), { status, headers: h });
 }
 
-function cookie(name: string, value: string, maxAge: number, sameSite: "Strict" | "Lax"): string {
+export function cookie(name: string, value: string, maxAge: number, sameSite: "Strict" | "Lax"): string {
   return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=${sameSite}`;
 }
 
-function readCookie(request: Request, name: string): string | null {
+export function readCookie(request: Request, name: string): string | null {
   for (const part of (request.headers.get("Cookie") ?? "").split(";")) {
     const [key, ...value] = part.trim().split("=");
     if (key === name) return value.join("=");
@@ -162,35 +154,61 @@ export async function createSession(env: Pick<WebEnv, "OAUTH_KV">, user: { id: s
   return cookie(SESSION_COOKIE, id, SESSION_TTL, "Strict");
 }
 
-async function readSession(request: Request, env: WebEnv): Promise<{ id: string; session: WebSession } | null> {
+/** The signed-in owner, checked against the configuration as it is now, not as it was at sign-in. */
+export async function readSession(
+  request: Request,
+  env: Pick<WebEnv, "OAUTH_KV">,
+  allowedUserId: string | null,
+): Promise<{ id: string; session: WebSession } | null> {
   const id = readCookie(request, SESSION_COOKIE);
-  if (!id || !/^[A-Za-z0-9_-]{20,100}$/.test(id)) return null;
+  if (!id || !allowedUserId || !/^[A-Za-z0-9_-]{20,100}$/.test(id)) return null;
   const session = (await env.OAUTH_KV.get(await sessionKey(id), "json")) as WebSession | null;
-  // Checked against the configuration as it is now, not as it was at sign-in.
-  if (!session || session.githubId !== env.ALLOWED_GITHUB_USER_ID.trim()) return null;
+  if (!session || session.githubId !== allowedUserId) return null;
   return { id, session };
 }
 
 /** Writes must come from this app: no other site can make the browser send them. */
-function assertSameOrigin(request: Request, env: WebEnv): void {
+export function assertSameOrigin(request: Request, rt: Pick<Runtime, "baseUrl">): void {
   if (request.method === "GET" || request.method === "HEAD") return;
   const site = request.headers.get("Sec-Fetch-Site");
-  const allowed = site ? site === "same-origin" : request.headers.get("Origin") === new URL(baseUrl(env)).origin;
-  if (!allowed) throw new HttpError(403, "Richiesta rifiutata: le modifiche possono partire solo da questa app.");
+  const allowed = site ? site === "same-origin" : request.headers.get("Origin") === new URL(rt.baseUrl).origin;
+  if (!allowed) throw new HttpError(403, "crossSite");
 }
 
-async function startLogin(env: WebEnv): Promise<Response> {
-  const state = randomToken();
+/**
+ * What a sign-in started by the setup wizard already knows: the app it just
+ * created and its owner. Kept with the sign-in, so finishing it doesn't depend
+ * on reading the installation back from KV (which may lag behind).
+ */
+export interface LoginPin {
+  oauth: OAuthClient;
+  allowedUserId: string;
+  baseUrl: string;
+}
+
+interface PendingLogin {
+  verifier?: string;
+  pin?: LoginPin;
+}
+
+export async function startLogin(env: Pick<WebEnv, "OAUTH_KV">, rt: Runtime, lang: Lang, pin?: LoginPin): Promise<Response> {
+  const oauth = pin?.oauth ?? rt.oauth;
+  const baseUrl = pin?.baseUrl ?? rt.baseUrl;
+  if (!oauth) {
+    return new Response(messagePage(lang, t(lang, "notSetUp"), t(lang, "notSetUpText")), { status: 409, headers: htmlHeaders() });
+  }
+  const state = `${WEB_STATE}${randomToken()}`;
   const verifier = randomToken();
-  await env.OAUTH_KV.put(`web-login:v1:${state}`, JSON.stringify({ verifier }), { expirationTtl: LOGIN_TTL });
+  const pending: PendingLogin = { verifier, pin };
+  await env.OAUTH_KV.put(`web-login:v1:${state}`, JSON.stringify(pending), { expirationTtl: LOGIN_TTL });
   const headers = new Headers({ "Cache-Control": "no-store" });
-  headers.set("Location", await githubAuthorizeUrl(env, `${baseUrl(env)}/callback`, state, verifier));
+  headers.set("Location", await githubAuthorizeUrl(oauth, `${baseUrl}/callback`, state, verifier));
   // Ties the sign-in to this browser: GitHub's answer is accepted only together with this cookie.
   headers.append("Set-Cookie", cookie(LOGIN_COOKIE, state, LOGIN_TTL, "Lax"));
   return new Response(null, { status: 302, headers });
 }
 
-async function finishLogin(request: Request, env: WebEnv): Promise<Response> {
+async function finishLogin(request: Request, env: WebEnv, rt: Runtime): Promise<Response> {
   const params = new URL(request.url).searchParams;
   const back = (query: string, session?: string) => {
     const headers = new Headers({ Location: `/${query}`, "Cache-Control": "no-store" });
@@ -202,15 +220,18 @@ async function finishLogin(request: Request, env: WebEnv): Promise<Response> {
   if (params.get("error")) return back("?accesso=annullato");
   if (!state || state !== readCookie(request, LOGIN_COOKIE)) return back("?accesso=scaduto");
   const key = `web-login:v1:${state}`;
-  const pending = (await env.OAUTH_KV.get(key, "json")) as { verifier?: string } | null;
+  const pending = (await env.OAUTH_KV.get(key, "json")) as PendingLogin | null;
   await env.OAUTH_KV.delete(key);
   const code = params.get("code");
-  if (!pending?.verifier || !code) return back("?accesso=scaduto");
+  const oauth = pending?.pin?.oauth ?? rt.oauth;
+  const allowedUserId = pending?.pin?.allowedUserId ?? rt.allowedUserId;
+  const baseUrl = pending?.pin?.baseUrl ?? rt.baseUrl;
+  if (!pending?.verifier || !code || !oauth) return back("?accesso=scaduto");
 
-  const token = await exchangeCode(env, code, pending.verifier, `${baseUrl(env)}/callback`);
+  const token = await exchangeCode(oauth, code, pending.verifier, `${baseUrl}/callback`);
   const user = await fetchGithubUser(token);
-  await revokeGithubToken(env, token); // only needed to learn who signed in
-  if (String(user.id) !== env.ALLOWED_GITHUB_USER_ID.trim()) {
+  await revokeGithubToken(oauth, token); // only needed to learn who signed in
+  if (!allowedUserId || String(user.id) !== allowedUserId) {
     console.warn(`Web sign-in refused for GitHub user ${user.login} (${user.id})`);
     return back("?accesso=negato");
   }
@@ -219,22 +240,20 @@ async function finishLogin(request: Request, env: WebEnv): Promise<Response> {
 
 // ---- the API ------------------------------------------------------------------
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
-  if (!(request.headers.get("Content-Type") ?? "").startsWith("application/json")) {
-    throw new HttpError(415, "Formato della richiesta non valido.");
-  }
+export async function readJson(request: Request): Promise<Record<string, unknown>> {
+  if (!(request.headers.get("Content-Type") ?? "").startsWith("application/json")) throw new HttpError(415, "badFormat");
   const body = (await request.json().catch(() => null)) as unknown;
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "Richiesta non valida.");
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new HttpError(400, "badRequest");
   return body as Record<string, unknown>;
 }
 
-const text = (value: unknown): string => (typeof value === "string" ? value : "");
+export const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 function webPath(input: unknown): string {
   try {
     return normalizePath(text(input));
   } catch {
-    throw new HttpError(400, "Percorso non valido: usa lettere, numeri, spazi e . _ - ( ), con le cartelle separate da /.");
+    throw new HttpError(400, "badPath");
   }
 }
 
@@ -281,20 +300,29 @@ async function api(
   request: Request,
   url: URL,
   env: WebEnv,
+  rt: Runtime,
+  lang: Lang,
   { id: sessionId, session }: { id: string; session: WebSession },
   options: WebOptions,
 ): Promise<Response> {
-  const store = new GitHubStore({
-    repo: env.MEMORY_REPO,
-    branch: env.MEMORY_BRANCH,
-    token: env.GITHUB_TOKEN,
-    cache: env.OAUTH_KV,
-    fetch: options.fetch,
-  });
+  // Created on first use: signing out, the session and the connections work even when GitHub refuses a token.
+  let memo: GitHubStore | undefined;
+  const getStore = async (): Promise<GitHubStore> =>
+    (memo ??= new GitHubStore({
+      repo: rt.repo!,
+      branch: rt.branch,
+      token: await rt.githubToken(),
+      cache: env.OAUTH_KV,
+      fetch: options.fetch,
+      access: rt.access.kind,
+    }));
+  /** The language the memory is written in: commit subjects and new rules follow it. */
+  const memLang: Lang = rt.installation?.lang ?? "it";
   const author: CommitAuthor = { name: session.login, email: `${session.githubId}+${session.login}@users.noreply.github.com` };
   const message = (reason: string, trailer?: string) =>
     `${oneLine(reason, 100)}\n\nvia: ${session.login} · web` + (trailer ? `\n${trailer}` : "");
   const query = url.searchParams;
+  const proposalsFile = async () => proposalsFileOf(Object.keys((await (await getStore()).snapshot()).files), memLang);
 
   /** The owner gets the same guardrail as assistants, with the same way out. */
   const sensitiveTrailer = async (texts: string[], allow: unknown): Promise<string | undefined> => {
@@ -303,20 +331,17 @@ async function api(
     const { blockSensitive } = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
     if (allow === true) return `${SENSITIVE_TRAILER} overridden by the owner: ${kind}`;
     if (!blockSensitive) return `${SENSITIVE_TRAILER} disabled in settings: ${kind}`;
-    throw new HttpError(422, "Il testo sembra contenere dati sensibili.", { sensitive: kind });
+    throw new HttpError(422, "sensitive", { sensitive: kind });
   };
 
-  const removeEntry = async (proposalId: string, subject: (p: Proposal) => string): Promise<Proposal> => {
+  const removeEntry = async (file: string, proposalId: string, subject: (p: Proposal) => string): Promise<Proposal> => {
+    const store = await getStore();
     for (let attempt = 1; ; attempt++) {
-      const file = await store.read(PROPOSALS_FILE);
-      const found = file ? await removeProposal(file.content, proposalId) : null;
-      if (!file || !found) throw new HttpError(409, "La proposta è cambiata o è già stata gestita. Ricarica la pagina.");
+      const current = await store.read(file);
+      const found = current ? await removeProposal(current.content, proposalId) : null;
+      if (!current || !found) throw new HttpError(409, "proposalChanged");
       try {
-        await store.put(PROPOSALS_FILE, found.content, {
-          version: file.version,
-          message: message(subject(found.proposal)),
-          author,
-        });
+        await store.put(file, found.content, { version: current.version, message: message(subject(found.proposal)), author });
         return found.proposal;
       } catch (error) {
         // An assistant appended a proposal in between: read again and retry.
@@ -326,14 +351,17 @@ async function api(
     }
   };
 
-  switch (`${request.method} ${url.pathname}`) {
+  const route = `${request.method} ${url.pathname}`;
+  switch (route) {
     case "GET /api/session":
       return json({
         login: session.login,
         githubId: session.githubId,
-        repo: store.repo,
-        branch: store.branch,
-        mcpUrl: `${baseUrl(env)}/mcp`,
+        repo: rt.repo,
+        branch: rt.branch,
+        mcpUrl: `${rt.baseUrl}/mcp`,
+        memoryLang: memLang,
+        mode: rt.mode,
       });
 
     case "POST /api/logout": {
@@ -341,14 +369,55 @@ async function api(
       return json({ ok: true }, 200, new Headers({ "Set-Cookie": cookie(SESSION_COOKIE, "", 0, "Strict") }));
     }
 
+    case "GET /api/connections": {
+      const grants = await listGrants(env, session.githubId);
+      const connections = await Promise.all(
+        grants.map(async (grant) => {
+          const meta = (grant.metadata ?? {}) as Record<string, unknown>;
+          const usage = text(meta.connectionId) ? await readUsage(env.OAUTH_KV, text(meta.connectionId)) : null;
+          return {
+            id: grant.id,
+            label: text(meta.label) || "AI",
+            clientName: text(meta.clientName),
+            canWrite: grant.scope.includes(SCOPE_WRITE),
+            createdAt: new Date(grant.createdAt * 1000).toISOString(),
+            lastUsed: usage?.last ?? null,
+            activity: activity(usage?.days),
+          };
+        }),
+      );
+      connections.sort((a, b) => (b.lastUsed ?? b.createdAt).localeCompare(a.lastUsed ?? a.createdAt));
+      return json({ mcpUrl: `${rt.baseUrl}/mcp`, connections });
+    }
+
+    case "POST /api/connections/revoke": {
+      const body = await readJson(request);
+      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
+      if (!grant) throw new HttpError(404, "connectionGone");
+      await env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId);
+      const connectionId = text((grant.metadata as Record<string, unknown> | undefined)?.connectionId);
+      if (connectionId) await forgetUsage(env.OAUTH_KV, connectionId);
+      return json({ revoked: grant.id });
+    }
+
+    case "PUT /api/settings": {
+      const body = await readJson(request);
+      return json(await saveSettings(env.OAUTH_KV, body));
+    }
+  }
+
+  const store = await getStore();
+  switch (route) {
     case "GET /api/memory": {
       const { commit, files } = await store.snapshot();
       const changes = await store.lastChanges();
       const { protectedPaths } = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
-      const proposals = files[PROPOSALS_FILE] ? (await parseProposals(files[PROPOSALS_FILE].content)).length : 0;
+      const pFile = await proposalsFile();
+      const proposals = files[pFile] ? (await parseProposals(files[pFile].content)).length : 0;
       return json({
         commit,
         proposals,
+        proposalsFile: pFile,
         files: Object.keys(files)
           .sort((a, b) => a.localeCompare(b))
           .map((path) => {
@@ -369,7 +438,7 @@ async function api(
     case "GET /api/file": {
       const path = webPath(query.get("path"));
       const file = await store.read(path);
-      if (!file) throw new HttpError(404, "Questa nota non esiste, o è stata eliminata.");
+      if (!file) throw new HttpError(404, "noteMissing");
       const { protectedPaths } = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
       return json({ path, content: file.content, version: file.version, protected: isProtected(path, protectedPaths) });
     }
@@ -380,12 +449,12 @@ async function api(
       const content = text(body.content);
       const version = text(body.version) || undefined;
       assertSize(content);
-      const reason = oneLine(text(body.reason), 100) || `${version ? "Aggiorna" : "Crea"} ${path}`;
+      const reason = oneLine(text(body.reason), 100) || `${t(memLang, version ? "update" : "create")} ${path}`;
       const trailer = await sensitiveTrailer([content, reason], body.allowSensitive);
       const existing = await store.read(path);
-      if (existing && !version) throw new HttpError(409, "Esiste già una nota con questo percorso.", { conflict: true });
+      if (existing && !version) throw new HttpError(409, "noteExists", { conflict: true });
       if (existing && existing.version !== version) throw new ConflictError("changed");
-      if (!existing && version) throw new HttpError(409, "La nota non esiste più: forse è stata eliminata.", { conflict: true });
+      if (!existing && version) throw new HttpError(409, "noteGone", { conflict: true });
       if (existing?.content === content) return json({ path, version: existing.version, unchanged: true });
       const result = await store.put(path, content, { version, message: message(reason, trailer), author });
       return json({ path, version: result.version, commit: result.commit });
@@ -395,9 +464,9 @@ async function api(
       const path = webPath(query.get("path"));
       const version = query.get("version") ?? "";
       const existing = await store.read(path);
-      if (!existing) throw new HttpError(404, "Questa nota non esiste, o è già stata eliminata.");
+      if (!existing) throw new HttpError(404, "noteMissing");
       if (existing.version !== version) throw new ConflictError("changed");
-      const result = await store.remove(path, { version, message: message(`Elimina ${path}`), author });
+      const result = await store.remove(path, { version, message: message(`${t(memLang, "delete")} ${path}`), author });
       return json({ path, commit: result.commit });
     }
 
@@ -424,25 +493,24 @@ async function api(
 
     case "GET /api/proposals": {
       const { files } = await store.snapshot();
-      const file = files[PROPOSALS_FILE];
+      const pFile = await proposalsFile();
+      const file = files[pFile];
       const pending = file ? await parseProposals(file.content) : [];
-      const decided = (await store.history(PROPOSALS_FILE, 100))
-        .map(describeCommit)
-        .flatMap((c) => {
-          if (c.subject.startsWith(APPROVED_PREFIX)) return [{ ...c, decision: "approved", rule: c.subject.slice(APPROVED_PREFIX.length) }];
-          if (c.subject.startsWith(DISCARDED_PREFIX)) return [{ ...c, decision: "discarded", rule: c.subject.slice(DISCARDED_PREFIX.length) }];
-          return [];
-        });
+      const decided = (await store.history(pFile, 100)).map(describeCommit).flatMap((c) => {
+        const decision = decisionOf(c.subject);
+        return decision ? [{ ...c, ...decision }] : [];
+      });
       const context = files[CONTEXT_FILE];
       return json({
+        proposalsFile: pFile,
         pending: pending.map((proposal) => {
           const target = proposalTarget(proposal.target);
           const targetFile = files[target];
           return {
             ...proposal,
             target,
-            section: rulesSectionTitle(target),
-            line: formatRule(proposal),
+            section: rulesSectionTitle(target, memLang),
+            line: formatRule(proposal, memLang),
             rules: targetFile ? rulesOf(targetFile.content, target) : [],
           };
         }),
@@ -454,60 +522,31 @@ async function api(
     case "POST /api/proposals/approve": {
       const body = await readJson(request);
       const proposalId = text(body.id);
-      const file = await store.read(PROPOSALS_FILE);
+      const pFile = await proposalsFile();
+      const file = await store.read(pFile);
       const found = file ? await removeProposal(file.content, proposalId) : null;
-      if (!found) throw new HttpError(409, "La proposta è cambiata o è già stata gestita. Ricarica la pagina.");
+      if (!found) throw new HttpError(409, "proposalChanged");
       const target = text(body.target) ? webPath(body.target) : proposalTarget(found.proposal.target);
-      if (target === PROPOSALS_FILE) throw new HttpError(400, "Una regola non può finire in proposte.md.");
-      const line = oneLine(text(body.rule) || formatRule(found.proposal), 600);
-      if (line.length < 3) throw new HttpError(400, "La regola è vuota.");
+      if (target === pFile) throw new HttpError(400, "ruleInProposals");
+      const line = oneLine(text(body.rule) || formatRule(found.proposal, memLang), 600);
+      if (line.length < 3) throw new HttpError(400, "ruleEmpty");
       const trailer = await sensitiveTrailer([line], body.allowSensitive);
       const summary = oneLine(line, 80);
       const current = await store.read(target);
-      await store.put(target, insertRule(current?.content ?? "", target, line), {
+      await store.put(target, insertRule(current?.content ?? "", target, line, memLang), {
         version: current?.version,
-        message: message(`Nuova regola: ${summary}`, trailer),
+        message: message(`${t(memLang, "newRule")}: ${summary}`, trailer),
         author,
       });
-      await removeEntry(proposalId, () => `${APPROVED_PREFIX}${summary}`);
+      await removeEntry(pFile, proposalId, () => `${t(memLang, "proposalApproved")}: ${summary}`);
       return json({ target, line });
     }
 
     case "POST /api/proposals/discard": {
       const body = await readJson(request);
-      const proposal = await removeEntry(text(body.id), (p) => `${DISCARDED_PREFIX}${oneLine(p.rule || "senza testo", 80)}`);
+      const pFile = await proposalsFile();
+      const proposal = await removeEntry(pFile, text(body.id), (p) => `${t(memLang, "proposalDiscarded")}: ${oneLine(p.rule || "—", 80)}`);
       return json({ discarded: proposal.id });
-    }
-
-    case "GET /api/connections": {
-      const grants = await listGrants(env, session.githubId);
-      const connections = await Promise.all(
-        grants.map(async (grant) => {
-          const meta = (grant.metadata ?? {}) as Record<string, unknown>;
-          const usage = text(meta.connectionId) ? await readUsage(env.OAUTH_KV, text(meta.connectionId)) : null;
-          return {
-            id: grant.id,
-            label: text(meta.label) || "Assistente",
-            clientName: text(meta.clientName),
-            canWrite: grant.scope.includes(SCOPE_WRITE),
-            createdAt: new Date(grant.createdAt * 1000).toISOString(),
-            lastUsed: usage?.last ?? null,
-            activity: activity(usage?.days),
-          };
-        }),
-      );
-      connections.sort((a, b) => (b.lastUsed ?? b.createdAt).localeCompare(a.lastUsed ?? a.createdAt));
-      return json({ mcpUrl: `${baseUrl(env)}/mcp`, connections });
-    }
-
-    case "POST /api/connections/revoke": {
-      const body = await readJson(request);
-      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
-      if (!grant) throw new HttpError(404, "Questa connessione non esiste più.");
-      await env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId);
-      const connectionId = text((grant.metadata as Record<string, unknown> | undefined)?.connectionId);
-      if (connectionId) await forgetUsage(env.OAUTH_KV, connectionId);
-      return json({ revoked: grant.id });
     }
 
     case "GET /api/settings": {
@@ -518,17 +557,13 @@ async function api(
         repo: store.repo,
         branch: store.branch,
         lastChange: commits[0] ?? null,
-        tokenExpiresAt: tokenExpiry(store.tokenExpiration),
+        access: rt.access,
+        tokenExpiresAt: rt.access.kind === "token" ? tokenExpiry(store.tokenExpiration) : null,
         sensitiveExceptions: commits.filter((c) => c.sensitive),
       });
     }
-
-    case "PUT /api/settings": {
-      const body = await readJson(request);
-      return json(await saveSettings(env.OAUTH_KV, body));
-    }
   }
-  return json({ error: "Non trovato." }, 404);
+  return json({ error: t(lang, "notFound") }, 404);
 }
 
 async function listGrants(env: WebEnv, userId: string) {

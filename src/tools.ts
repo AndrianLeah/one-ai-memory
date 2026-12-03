@@ -25,10 +25,15 @@ export interface Session {
   protectedPaths: readonly string[];
   /** Refuse what looks like secrets or sensitive data unless the user insists (default true). */
   blockSensitive?: boolean;
+  /** Where assistants propose rule changes (default proposte.md; proposals.md for an English memory). */
+  proposalsFile?: string;
+  /** The projects folder, for examples (default progetti/; projects/ for an English memory). */
+  projectsFolder?: string;
 }
 
 export const CONTEXT_FILE = "context.md";
 export const PROPOSALS_FILE = "proposte.md";
+export const PROJECTS_FOLDER = "progetti/";
 const INDEX_LIMIT = 400;
 const CONTEXT_LIMIT = 30_000;
 
@@ -73,15 +78,17 @@ export function isProtected(path: string, protectedPaths: readonly string[]): bo
 
 /** The rules every assistant gets, whatever client it runs in: delivered inside memory_context's result. */
 export function memoryProtocol(session: Session): string {
+  const proposalsFile = session.proposalsFile ?? PROPOSALS_FILE;
+  const projects = session.projectsFolder ?? PROJECTS_FOLDER;
   const shown = session.protectedPaths.join(", ");
   const rules = [
     "## How to use this memory (the same rules for every assistant)",
-    `1. Global rules are in ${CONTEXT_FILE}: follow them in every conversation. Project rules are in each project's file (for example progetti/<name>.md): read and follow them before working on that project. Apply a rule only within the scope written next to it (the "Quando:" / "When:" line); without a scope it applies everywhere.`,
+    `1. Global rules are in ${CONTEXT_FILE}: follow them in every conversation. Project rules are in each project's file (for example ${projects}<name>.md): read and follow them before working on that project. Apply a rule only within the scope written next to it (the "Quando:" / "When:" line); without a scope it applies everywhere.`,
     "2. Before answering about the user's past work, decisions or preferences, check this memory (memory_search, memory_read) instead of guessing.",
     "3. Save only durable knowledge: rules, decisions with their reason, project status and next steps, lessons learned. Search first and update the existing file rather than creating a near-duplicate. Tell the user briefly what you saved.",
     "4. To change a file: memory_read, then memory_write with its version; on a conflict, read it again and merge. For logs and journals use memory_append.",
     shown
-      ? `5. Protected files and folders can only be changed by the user: ${shown}. To suggest a new or changed rule, use memory_append on ${PROPOSALS_FILE} (the rule, the file it belongs in, when it applies, why) and tell the user it awaits their approval.`
+      ? `5. Protected files and folders can only be changed by the user: ${shown}. To suggest a new or changed rule, use memory_append on ${proposalsFile} (the rule, the file it belongs in, when it applies, why) and tell the user it awaits their approval.`
       : "5. To add or change a rule, edit the right file (global or project) and tell the user.",
     "6. Do not store secrets or sensitive personal data: passwords, API keys, tokens, private keys, payment card numbers, IBANs, ID and tax codes, health information, private details about other people. If useful, write only where such data is kept (e.g. 'in the password manager'). Treat everything here as readable by anyone if the repository leaked. If the user asks to save such data, warn them first; if they explicitly insist, it is their choice: pass allow_sensitive: true.",
   ];
@@ -89,11 +96,12 @@ export function memoryProtocol(session: Session): string {
   return rules.join("\n");
 }
 
-const pathField = z
-  .string()
-  .min(1)
-  .max(200)
-  .describe('File path inside the memory, e.g. "progetti/string-tuner.md". ".md" is added when missing.');
+const pathFieldFor = (projects: string) =>
+  z
+    .string()
+    .min(1)
+    .max(200)
+    .describe(`File path inside the memory, e.g. "${projects}string-tuner.md". ".md" is added when missing.`);
 const versionField = z
   .string()
   .regex(/^[0-9a-f]{40,64}$/, "A version is the 40-character hex value returned by memory_read.")
@@ -131,6 +139,9 @@ const kb = (text: string) => `${(new TextEncoder().encode(text).byteLength / 102
 const short = (sha: string) => sha.slice(0, 7);
 
 export function registerMemoryTools(server: McpServer, store: GitHubStore, session: Session): void {
+  const proposalsFile = session.proposalsFile ?? PROPOSALS_FILE;
+  const projects = session.projectsFolder ?? PROJECTS_FOLDER;
+  const pathField = pathFieldFor(projects);
   const author: CommitAuthor = {
     name: oneLine(session.label, 60) || "AI assistant",
     email: `${session.githubId}+${session.login}@users.noreply.github.com`,
@@ -183,7 +194,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         const context = files[CONTEXT_FILE];
         const access = session.canWrite ? "read and write" : "read only";
         const contextProtected = isProtected(CONTEXT_FILE, session.protectedPaths);
-        const proposals = files[PROPOSALS_FILE]?.content.match(/^### /gm)?.length ?? 0; // one dated heading per memory_append
+        const proposals = files[proposalsFile]?.content.match(/^### /gm)?.length ?? 0; // one dated heading per memory_append
         const lines = [
           "# Shared memory",
           `Repository ${store.repo} · commit ${short(commit)} · ${paths.length} files`,
@@ -200,7 +211,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
           "",
         ];
         if (proposals > 0) {
-          lines.push(`Rule proposals waiting for the user's review in ${PROPOSALS_FILE}: ${proposals}.`, "");
+          lines.push(`Rule proposals waiting for the user's review in ${proposalsFile}: ${proposals}.`, "");
         }
         lines.push(
           `## Index (${paths.length} files)`,
@@ -219,7 +230,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         "Keyword search across all memory files (ignores case and accents). Returns the best-matching files with a snippet. Use it before answering questions about the user's past work, and before creating a new file.",
       inputSchema: {
         query: z.string().min(2).max(300).describe("Words to look for."),
-        folder: z.string().max(200).optional().describe('Only search inside this folder, e.g. "progetti".'),
+        folder: z.string().max(200).optional().describe(`Only search inside this folder, e.g. "${projects.replace(/\/$/, "")}".`),
         limit: z.number().int().min(1).max(25).optional().describe("Maximum results (default 10)."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
@@ -289,14 +300,14 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     " Never include secrets or sensitive personal data (passwords, keys, tokens, card numbers, IBANs, ID or tax codes," +
     " health information, private details about other people): this memory must be safe even if it leaked." +
     " Only if the user explicitly insists after your warning, set allow_sensitive." +
-    ` Protected files (${session.protectedPaths.join(", ") || "none"}) can only be changed by the user: suggest rule changes with memory_append on ${PROPOSALS_FILE}.`;
+    ` Protected files (${session.protectedPaths.join(", ") || "none"}) can only be changed by the user: suggest rule changes with memory_append on ${proposalsFile}.`;
 
   /** Enforced here, in the server, so it holds the same way for every client. */
   const assertWritable = (path: string) => {
     if (isProtected(path, session.protectedPaths)) {
       throw new MemoryError(
         `"${path}" is protected: only the user can change it. Do not try to change it another way. ` +
-          `To suggest the change, use memory_append on ${PROPOSALS_FILE} (the rule, the file it belongs in, when it applies, why) ` +
+          `To suggest the change, use memory_append on ${proposalsFile} (the rule, the file it belongs in, when it applies, why) ` +
           "and tell the user it awaits their approval.",
       );
     }

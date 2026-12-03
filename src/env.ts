@@ -6,15 +6,19 @@ export interface Env {
   ASSETS?: Fetcher;
   /** Injected by OAuthProvider into the default (authorization) handler. */
   OAUTH_PROVIDER: OAuthHelpers;
-  PUBLIC_URL: string;
-  MEMORY_REPO: string;
-  MEMORY_BRANCH: string;
-  ALLOWED_GITHUB_USER_ID: string;
+  /** GitHub login of the only person who may set up and use this memory (asked by the Deploy button). */
+  OWNER_GITHUB_LOGIN?: string;
   /** Files and folders ("regole/") only the user may change. Unset: "context.md". Empty string: none. */
   PROTECTED_PATHS?: string;
-  GITHUB_CLIENT_ID: string;
-  GITHUB_CLIENT_SECRET: string;
-  GITHUB_TOKEN: string;
+  /** Optional: this server's public address. Unset: the address it is reached at. */
+  PUBLIC_URL?: string;
+  // Manual setup only (an OAuth App and a fine-grained token instead of the wizard's GitHub App):
+  MEMORY_REPO?: string;
+  MEMORY_BRANCH?: string;
+  ALLOWED_GITHUB_USER_ID?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
+  GITHUB_TOKEN?: string;
 }
 
 /** What one approved connection carries, encrypted inside its tokens. */

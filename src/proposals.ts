@@ -6,10 +6,23 @@
  * ("Proposta approvata: …", "Proposta scartata: …") so the history keeps count.
  */
 
+import type { Lang } from "./config.ts";
 import { CONTEXT_FILE } from "./tools.ts";
 
-export const APPROVED_PREFIX = "Proposta approvata: ";
-export const DISCARDED_PREFIX = "Proposta scartata: ";
+/** Commit subjects that record a decision, in every language the app writes them in. */
+const DECISIONS: ReadonlyArray<readonly ["approved" | "discarded", string]> = [
+  ["approved", "Proposta approvata: "],
+  ["approved", "Proposal approved: "],
+  ["discarded", "Proposta scartata: "],
+  ["discarded", "Proposal discarded: "],
+];
+
+export function decisionOf(subject: string): { decision: "approved" | "discarded"; rule: string } | null {
+  for (const [decision, prefix] of DECISIONS) {
+    if (subject.startsWith(prefix)) return { decision, rule: subject.slice(prefix.length) };
+  }
+  return null;
+}
 
 export interface Proposal {
   /** Hash of the entry's text: stable while the entry is unchanged. */
@@ -121,21 +134,25 @@ export async function removeProposal(content: string, id: string): Promise<{ con
 
 const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
-/** One rule line, in the format of context.md: "What to do. Quando: … Perché: …" */
-export function formatRule(proposal: Pick<Proposal, "rule" | "when" | "why">): string {
+/** One rule line, in the format of context.md: "What to do. Quando: … Perché: …" (or When / Why). */
+export function formatRule(proposal: Pick<Proposal, "rule" | "when" | "why">, lang: Lang = "it"): string {
+  const [when, why] = lang === "en" ? ["When", "Why"] : ["Quando", "Perché"];
   let line = sentence(proposal.rule.trim());
-  if (proposal.when) line += ` Quando: ${sentence(proposal.when.trim())}`;
-  if (proposal.why) line += ` Perché: ${sentence(proposal.why.trim())}`;
+  if (proposal.when) line += ` ${when}: ${sentence(proposal.when.trim())}`;
+  if (proposal.why) line += ` ${why}: ${sentence(proposal.why.trim())}`;
   return line;
 }
 
 /** The heading of the section that holds a file's rules. */
-export function rulesSectionTitle(path: string): string {
-  return path.toLowerCase() === CONTEXT_FILE ? "Regole globali" : "Regole del progetto";
+export function rulesSectionTitle(path: string, lang: Lang = "it"): string {
+  const global = path.toLowerCase() === CONTEXT_FILE;
+  if (lang === "en") return global ? "Global rules" : "Project rules";
+  return global ? "Regole globali" : "Regole del progetto";
 }
 
 function findSection(lines: string[], path: string): { start: number; end: number } | null {
-  const wanted = path.toLowerCase() === CONTEXT_FILE ? /^##\s+regole globali\b/i : /^##\s+regole\b/i;
+  const wanted =
+    path.toLowerCase() === CONTEXT_FILE ? /^##\s+(?:regole globali|global rules)\b/i : /^##\s+(?:regole|rules|project rules)\b/i;
   const start = lines.findIndex((line) => wanted.test(line));
   if (start < 0) return null;
   let end = lines.length;
@@ -163,13 +180,13 @@ export function rulesOf(content: string, path: string): string[] {
 }
 
 /** Adds a rule at the end of the file's rules section, creating the section if needed. */
-export function insertRule(content: string, path: string, rule: string): string {
+export function insertRule(content: string, path: string, rule: string, lang: Lang = "it"): string {
   const item = `- ${rule.trim()}`;
   const lines = content.replace(/\s+$/, "").split("\n");
   const section = findSection(lines, path);
   if (!section) {
     const prefix = content.trim() ? `${content.replace(/\s+$/, "")}\n\n` : "";
-    return `${prefix}## ${rulesSectionTitle(path)}\n\n${item}\n`;
+    return `${prefix}## ${rulesSectionTitle(path, lang)}\n\n${item}\n`;
   }
   let at = -1;
   for (let i = section.end - 1; i > section.start; i--) {

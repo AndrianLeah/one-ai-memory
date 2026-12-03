@@ -3,10 +3,16 @@
  * notes, connections and history, and no account or secret: GitHub, KV and
  * the OAuth grant store are in memory. Never deployed.
  *   npm run demo   then open http://localhost:8790/login
+ *
+ * The setup wizard can be previewed too, one step at a time:
+ *   http://localhost:8790/api/demo/setup/<step>   github, owner-missing, gone, wrong, failed,
+ *                                             signin, repo, all, public, choose, profile, connect
+ *   http://localhost:8790/api/demo/app        back to the configured app
  */
 
 import type { Env } from "../../src/env.ts";
 import { handleMcp } from "../../src/mcp.ts";
+import { handleSetup, isSetupRoute } from "../../src/setup.ts";
 import { createSession, handleWeb, isWebRoute, type WebEnv } from "../../src/web.ts";
 import { FakeGitHub, FakeKV } from "../helpers.ts";
 
@@ -165,12 +171,16 @@ export default {
         },
       },
     };
+    // While a wizard step is previewed, the wizard's requests (sign-in included) are answered by the preview.
+    const wizard = demoWizard(request, url);
+    if (wizard) return wizard;
     if (url.pathname === "/login") {
       // The demo skips GitHub: one click signs in as the allowed account.
       const headers = new Headers({ Location: "/" });
       headers.append("Set-Cookie", await createSession(demoEnv, { id: "42", login: "andrea" }));
       return new Response(null, { status: 302, headers });
     }
+    if (isSetupRoute(url.pathname)) return handleSetup(request, demoEnv, { fetch: github.fetch });
     if (isWebRoute(request)) return handleWeb(request, demoEnv, { fetch: github.fetch });
     if (url.pathname === "/mcp") {
       return handleMcp(
@@ -183,3 +193,67 @@ export default {
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Run `vite build` first.", { status: 500 });
   },
 };
+
+// ---- setup wizard preview ------------------------------------------------------------
+
+const WIZARD_STEPS = ["github", "owner-missing", "gone", "wrong", "failed", "signin", "repo", "all", "public", "choose", "profile", "connect"] as const;
+type WizardStep = (typeof WIZARD_STEPS)[number];
+
+/** Steps the server reports with an address instead of a status: the wizard shows them on step 1. */
+const BY_ADDRESS: Partial<Record<WizardStep, string>> = {
+  wrong: "/?setup=wrong_account&app=one-ai-memory-andrea&account=andrea-work&type=User",
+  failed: "/?setup=failed",
+};
+
+function wizardStatus(step: WizardStep, origin: string) {
+  const firstStep = ["owner-missing", "gone", "wrong", "failed"].includes(step);
+  const shown = firstStep ? "github" : step === "public" || step === "choose" || step === "all" ? "repo" : step;
+  const signedIn = !["github", "signin"].includes(shown);
+  return {
+    mode: "wizard",
+    step: shown,
+    signedIn,
+    ownerLogin: step === "owner-missing" ? null : "andrea",
+    ownerMissing: step === "owner-missing",
+    lang: signedIn ? "it" : null,
+    mcpUrl: `${origin}/mcp`,
+    newRepoUrl: "https://github.com/new?name=memoria-ai&visibility=private&owner=%40me",
+    installUrl: signedIn ? "https://github.com/apps/one-ai-memory-andrea/installations/new" : null,
+    installationUrl: signedIn && step !== "repo" ? "https://github.com/settings/installations/7" : null,
+    app: signedIn ? { name: "one-ai-memory-andrea", htmlUrl: "https://github.com/apps/one-ai-memory-andrea" } : null,
+    repo: step === "profile" || step === "connect" ? "andrea/memoria-ai" : null,
+    repoCandidates: step === "choose" ? ["andrea/memoria-ai", "andrea/appunti"] : [],
+    publicRepos: step === "public" ? ["andrea/memoria-ai"] : [],
+    error: step === "public" ? "repo_public" : step === "all" ? "all_repos" : step === "gone" ? "app_gone" : null,
+  };
+}
+
+/** Answers the wizard's requests while a preview step is chosen (cookie demo-setup). */
+function demoWizard(request: Request, url: URL): Response | null {
+  const redirect = (cookie: string, location = "/") =>
+    new Response(null, { status: 302, headers: { Location: location, "Set-Cookie": `${cookie}; Path=/; SameSite=Lax` } });
+  const chosen = /^\/api\/demo\/setup\/([\w-]+)$/.exec(url.pathname)?.[1] as WizardStep | undefined;
+  if (chosen && WIZARD_STEPS.includes(chosen)) return redirect(`demo-setup=${chosen}`, BY_ADDRESS[chosen]);
+  if (url.pathname === "/api/demo/app") return redirect("demo-setup=; Max-Age=0");
+  const step = /(?:^|;\s*)demo-setup=([\w-]+)/.exec(request.headers.get("Cookie") ?? "")?.[1] as WizardStep | undefined;
+  if (!step || !WIZARD_STEPS.includes(step)) return null;
+  const next = (to: string) => Response.json({ ok: true }, { headers: { "Set-Cookie": `demo-setup=${to}; Path=/; SameSite=Lax` } });
+  switch (`${request.method} ${url.pathname}`) {
+    case "GET /api/setup":
+      return Response.json(wizardStatus(step, url.origin));
+    case "POST /api/setup/github":
+      return Response.json({ action: "https://github.com/settings/apps/new?state=demo", manifest: "{}" });
+    case "POST /api/setup/recheck":
+    case "POST /api/setup/repo":
+      return next("profile");
+    case "POST /api/setup/profile":
+      return next("connect");
+    case "POST /api/setup/finish":
+      return new Response(JSON.stringify({ ok: true }), {
+        headers: { "Content-Type": "application/json", "Set-Cookie": "demo-setup=; Path=/; Max-Age=0; SameSite=Lax" },
+      });
+    case "GET /login":
+      return redirect("demo-setup=repo");
+  }
+  return null;
+}

@@ -64,6 +64,8 @@ export interface StoreOptions {
   token: string;
   cache?: CacheKV;
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+  /** How the server reaches GitHub, for error messages that point to the right place: the GitHub App (default) or GITHUB_TOKEN. */
+  access?: "app" | "token";
 }
 
 /** The file changed (or appeared) since the caller read it. */
@@ -86,6 +88,7 @@ export class GitHubStore {
   readonly #token: string;
   readonly #cache: CacheKV | undefined;
   readonly #fetch: (input: string, init?: RequestInit) => Promise<Response>;
+  readonly #access: "app" | "token";
   #snapshot: Snapshot | undefined;
   /** When GITHUB_TOKEN expires, as GitHub reports it on every answer ("2026-12-15 00:00:00 UTC"). */
   tokenExpiration: string | undefined;
@@ -98,6 +101,7 @@ export class GitHubStore {
     this.#token = options.token;
     this.#cache = options.cache;
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
+    this.#access = options.access ?? "app";
   }
 
   // ---- reads ---------------------------------------------------------------
@@ -189,6 +193,14 @@ export class GitHubStore {
     const sha = (await response.text()).trim();
     if (!/^[0-9a-f]{40,64}$/.test(sha)) throw new Error("Unexpected answer from GitHub for the latest commit.");
     return sha;
+  }
+
+  /** True for a repository without any commit yet (as just created on github.com). */
+  async isEmpty(): Promise<boolean> {
+    const response = await this.#request(`/commits/${encodeURIComponent(this.branch)}`, {}, "application/vnd.github.sha");
+    if (response.status === 409) return true;
+    if (!response.ok) return this.#fail(response, "read the latest commit");
+    return false;
   }
 
   async history(path: string | undefined, limit: number): Promise<CommitInfo[]> {
@@ -355,17 +367,26 @@ export class GitHubStore {
   async #fail(response: Response, action: string): Promise<never> {
     const detail = await errorMessage(response);
     const suffix = detail ? `: ${detail}` : "";
+    const app = this.#access === "app";
     switch (response.status) {
       case 401:
-        throw new MemoryError(`GitHub rejected the server's token while trying to ${action}. GITHUB_TOKEN may be expired or revoked.`);
+        throw new MemoryError(
+          app
+            ? `GitHub rejected the server's access while trying to ${action}. The GitHub App may have been suspended, uninstalled or deleted: see https://github.com/settings/installations.`
+            : `GitHub rejected the server's token while trying to ${action}. GITHUB_TOKEN may be expired or revoked.`,
+        );
       case 403:
       case 429:
         throw new MemoryError(
-          `GitHub refused to ${action} (${response.status}${suffix}). The token may lack Contents access to ${this.repo}, or a rate limit was hit.`,
+          app
+            ? `GitHub refused to ${action} (${response.status}${suffix}). The GitHub App may no longer have access to ${this.repo} (see https://github.com/settings/installations), or a rate limit was hit.`
+            : `GitHub refused to ${action} (${response.status}${suffix}). The token may lack Contents access to ${this.repo}, or a rate limit was hit.`,
         );
       case 404:
         throw new MemoryError(
-          `GitHub found nothing while trying to ${action}. Check MEMORY_REPO (${this.repo}) and MEMORY_BRANCH (${this.branch}).`,
+          app
+            ? `GitHub found nothing while trying to ${action}. The repository ${this.repo} (branch ${this.branch}) may have been renamed, deleted, or removed from the GitHub App's installation.`
+            : `GitHub found nothing while trying to ${action}. Check MEMORY_REPO (${this.repo}) and MEMORY_BRANCH (${this.branch}).`,
         );
       default:
         throw new Error(`GitHub error ${response.status} while trying to ${action}${suffix}`);

@@ -1,6 +1,8 @@
 /** The few HTML pages the server renders itself: the consent page for a new assistant, and messages. */
 
 import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
+import type { Lang } from "./config.ts";
+import { t } from "./i18n.ts";
 
 export const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -27,42 +29,42 @@ export function htmlHeaders(headers = new Headers()): Headers {
   return headers;
 }
 
-function layout(title: string, body: string): string {
-  return `<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+function layout(lang: Lang, title: string, body: string): string {
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><main><div class="card">${body}</div></main></body></html>`;
 }
 
-export function messagePage(title: string, message: string): string {
-  return layout(title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`);
+export function messagePage(lang: Lang, title: string, message: string): string {
+  return layout(lang, title, `<h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>`);
 }
 
-export function consentPage(details: ConsentDescription, handle: string): string {
+export function consentPage(lang: Lang, details: ConsentDescription, handle: string): string {
   const name = escapeHtml(details.clientName);
   const origin = details.clientDomain
-    ? `Pubblicata da <strong>${escapeHtml(details.clientDomain)}</strong>.`
-    : "Questa app si è registrata da sola: il suo nome non è verificato.";
-  const loopback = details.redirectIsLoopback
-    ? `<p class="warn"><strong>L'accesso andrà a un programma sul tuo computer.</strong> Continua solo se hai appena avviato tu il collegamento da quel programma.</p>`
-    : "";
+    ? t(lang, "consentPublisher", { domain: escapeHtml(details.clientDomain) })
+    : t(lang, "consentUnverified");
+  const loopback = details.redirectIsLoopback ? `<p class="warn">${t(lang, "consentLoopback")}</p>` : "";
+  const title = t(lang, "consentTitle", { name });
   return layout(
-    `Collegare ${details.clientName}?`,
-    `<h1>Collegare «${name}» alla tua memoria condivisa?</h1>
-<p>${origin} L'accesso verrà inviato a <strong>${escapeHtml(details.redirectHost)}</strong>.</p>
+    lang,
+    t(lang, "consentTitle", { name: details.clientName }),
+    `<h1>${title}</h1>
+<p>${origin} ${t(lang, "consentDestination", { host: escapeHtml(details.redirectHost) })}</p>
 ${loopback}
 <form method="post">
   <input type="hidden" name="handle" value="${escapeHtml(handle)}">
-  <label>Nome di questa connessione
+  <label>${t(lang, "consentLabel")}
     <input type="text" name="label" value="${name}" maxlength="40" required>
   </label>
-  <p class="muted">Comparirà nella cronologia di ogni modifica, per esempio «Claude lavoro», «Claude personale», «ChatGPT».</p>
-  <fieldset><legend>Permessi</legend>
-    <label><input type="checkbox" checked disabled> Leggere la memoria</label>
-    <label><input type="checkbox" name="write" value="on" checked> Aggiungere e modificare la memoria</label>
+  <p class="muted">${t(lang, "consentLabelHint")}</p>
+  <fieldset><legend>${t(lang, "consentPermissions")}</legend>
+    <label><input type="checkbox" checked disabled> ${t(lang, "consentRead")}</label>
+    <label><input type="checkbox" name="write" value="on" checked> ${t(lang, "consentWrite")}</label>
   </fieldset>
-  <p class="muted">Dopo aver consentito accederai con GitHub: solo l'account autorizzato può completare il collegamento.</p>
+  <p class="muted">${t(lang, "consentAfter")}</p>
   <div class="row">
-    <button class="primary" name="decision" value="approve">Consenti e accedi con GitHub</button>
-    <button name="decision" value="deny">Rifiuta</button>
+    <button class="primary" name="decision" value="approve">${t(lang, "consentApprove")}</button>
+    <button name="decision" value="deny">${t(lang, "consentDeny")}</button>
   </div>
 </form>`,
   );

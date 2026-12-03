@@ -4,6 +4,7 @@
  *   /mcp                         the MCP endpoint (OAuth-protected)
  *   /authorize, /callback        connecting an assistant: consent and GitHub sign-in (src/auth.ts)
  *   /oauth/token, /oauth/register, /.well-known/*   served by the OAuth library
+ *   /api/setup, /setup/*         the setup wizard (src/setup.ts)
  *   /login, /api/*               the web interface's sign-in and API (src/web.ts); its
  *                                sign-in also comes back to /callback, told apart by a cookie
  *   anything else                the web interface itself (static assets from dist/web)
@@ -11,8 +12,10 @@
 
 import { OAuthProvider, type OAuthResourceAuth } from "@cloudflare/workers-oauth-provider";
 import { authHandler } from "./auth.ts";
+import { loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { handleMcp } from "./mcp.ts";
+import { handleSetup, isSetupRoute } from "./setup.ts";
 import { handleWeb, isWebRoute } from "./web.ts";
 
 const apiHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "fetch"> = {
@@ -26,6 +29,7 @@ const apiHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "f
 const defaultHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "fetch"> = {
   fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
+    if (isSetupRoute(pathname)) return handleSetup(request, env);
     if (isWebRoute(request)) return handleWeb(request, env);
     if (pathname === "/authorize" || pathname === "/callback") return authHandler.fetch!(request, env, ctx);
     if (env.ASSETS) return env.ASSETS.fetch(request);
@@ -36,9 +40,8 @@ const defaultHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>
 let provider: OAuthProvider<Env> | undefined;
 let providerBase: string | undefined;
 
-/** Built on first use because the canonical URL comes from the PUBLIC_URL variable. */
-function getProvider(env: Env): OAuthProvider<Env> {
-  const base = env.PUBLIC_URL.replace(/\/+$/, "");
+/** Rebuilt when the canonical address changes (it is fixed by the setup wizard, or by PUBLIC_URL). */
+function getProvider(base: string): OAuthProvider<Env> {
   if (!provider || providerBase !== base) {
     provider = new OAuthProvider<Env>({
       apiRoute: "/mcp",
@@ -65,7 +68,8 @@ function getProvider(env: Env): OAuthProvider<Env> {
 }
 
 export default {
-  fetch(request, env, ctx) {
-    return getProvider(env).fetch(request, env, ctx);
+  async fetch(request, env, ctx) {
+    const { baseUrl } = await loadRuntime(env, request.url);
+    return getProvider(baseUrl).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

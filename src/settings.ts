@@ -4,7 +4,7 @@
  * from the PROTECTED_PATHS variable in wrangler.jsonc.
  */
 
-import { MemoryError } from "./guard.ts";
+import { HttpError } from "./i18n.ts";
 import type { AppKV, CacheKV } from "./store.ts";
 import { normalizeProtectedPath, parseProtectedPaths } from "./tools.ts";
 
@@ -49,17 +49,17 @@ export async function loadSettings(kv: CacheKV | undefined, protectedDefault: st
 /** Validates and stores new settings; returns them as they will apply. */
 export async function saveSettings(kv: AppKV, input: { protectedPaths?: unknown; blockSensitive?: unknown }): Promise<Settings> {
   if (!Array.isArray(input.protectedPaths) || typeof input.blockSensitive !== "boolean") {
-    throw new MemoryError("Impostazioni non valide.");
+    throw new HttpError(400, "settingsInvalid");
   }
-  if (input.protectedPaths.length > MAX_PROTECTED) throw new MemoryError(`Al massimo ${MAX_PROTECTED} percorsi protetti.`);
+  if (input.protectedPaths.length > MAX_PROTECTED) throw new HttpError(400, "settingsTooMany", { max: String(MAX_PROTECTED) });
   const protectedPaths = [
     ...new Set(
       input.protectedPaths.map((entry) => {
-        if (typeof entry !== "string") throw new MemoryError("Percorso protetto non valido.");
+        if (typeof entry !== "string") throw new HttpError(400, "settingsInvalid");
         try {
           return normalizeProtectedPath(entry);
         } catch {
-          throw new MemoryError(`Percorso non valido: "${entry}". Usa per esempio context.md oppure regole/.`);
+          throw new HttpError(400, "settingsBadPath", { path: entry.slice(0, 200) });
         }
       }),
     ),

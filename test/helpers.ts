@@ -105,6 +105,40 @@ const json = (status: number, body: unknown) =>
 let counter = 0;
 const newSha = () => (++counter).toString(16).padStart(40, "0");
 
+/** The GitHub App side, for the setup wizard: manifest conversion, installations, tokens. */
+export interface FakeApp {
+  /** Private key handed out by the manifest conversion (PKCS#1 PEM, like GitHub). */
+  pem: string;
+  /** Checks the app JWTs. */
+  publicKey: CryptoKey;
+  clientId: string;
+  owner: { id: number; login: string; type: string };
+  installations: Map<
+    number,
+    {
+      accountId: number;
+      accountLogin: string;
+      repos: Array<{ full_name: string; private: boolean; default_branch: string }>;
+      /** "all" when installed on every repository of the account (default "selected"). */
+      selection?: "all" | "selected";
+    }
+  >;
+  /** Installation whose repositories GET /installation/repositories lists (the last one given a token). */
+  active?: number;
+  tokensIssued: number;
+  /** What each token was asked for: the repositories (null: all of the installation's) and the permissions. */
+  scopes?: Array<{ repositories: string[] | null; permissions: Record<string, string> }>;
+  /** GitHub refuses new tokens (the app was suspended or uninstalled). */
+  refuseTokens?: boolean;
+  /** Repositories per page of GET /installation/repositories (default: all on one page). */
+  pageSize?: number;
+}
+
+function fromBase64Url(text: string): Uint8Array {
+  const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(binary, (c) => c.charCodeAt(0));
+}
+
 /** Implements the handful of GitHub REST endpoints the store uses, on an in-memory repository. */
 export class FakeGitHub {
   readonly repo = "me/memory";
@@ -116,6 +150,90 @@ export class FakeGitHub {
   now = "2026-12-03T10:00:00Z";
   /** Sent back like GitHub does for tokens that expire. */
   tokenExpiration: string | undefined;
+  /** Set by tests of the setup wizard. */
+  app: FakeApp | undefined;
+
+  async #checkJwt(request: Request): Promise<boolean> {
+    const app = this.app;
+    const jwt = /^Bearer (.+)$/.exec(request.headers.get("authorization") ?? "")?.[1];
+    if (!app || !jwt) return false;
+    const [header, payload, signature] = jwt.split(".");
+    if (!header || !payload || !signature) return false;
+    const valid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      app.publicKey,
+      fromBase64Url(signature),
+      utf8(`${header}.${payload}`),
+    );
+    const claims = JSON.parse(fromUtf8(fromBase64Url(payload))) as { iss?: string; exp?: number };
+    return valid && claims.iss === app.clientId && (claims.exp ?? 0) * 1000 > Date.now();
+  }
+
+  async #handleApp(request: Request, url: URL): Promise<Response | null> {
+    const app = this.app;
+    if (!app) return null;
+    if (request.method === "POST" && /^\/app-manifests\/[\w-]+\/conversions$/.test(url.pathname)) {
+      this.calls.push("POST /app-manifests");
+      const slug = `one-ai-memory-${app.owner.login.toLowerCase()}`;
+      return json(201, {
+        id: 1001,
+        slug,
+        name: slug,
+        html_url: `https://github.com/apps/${slug}`,
+        client_id: app.clientId,
+        client_secret: "app-secret",
+        webhook_secret: null,
+        pem: app.pem,
+        owner: app.owner,
+      });
+    }
+    const describe = (id: number, found: { accountId: number; accountLogin: string; selection?: string }) => ({
+      id,
+      account: { id: found.accountId, login: found.accountLogin },
+      repository_selection: found.selection ?? "selected",
+    });
+    if (url.pathname === "/app" && request.method === "GET") {
+      if (!(await this.#checkJwt(request))) return json(401, { message: "Integration not found" });
+      return json(200, { id: 1001, slug: `one-ai-memory-${app.owner.login.toLowerCase()}` });
+    }
+    if (url.pathname === "/app/installations" && request.method === "GET") {
+      if (!(await this.#checkJwt(request))) return json(401, { message: "A JSON web token could not be decoded" });
+      this.calls.push("GET /app/installations");
+      return json(200, [...app.installations].map(([id, found]) => describe(id, found)));
+    }
+    const installation = /^\/app\/installations\/(\d+)(\/access_tokens)?$/.exec(url.pathname);
+    if (installation) {
+      if (!(await this.#checkJwt(request))) return json(401, { message: "A JSON web token could not be decoded" });
+      const id = Number(installation[1]);
+      const found = app.installations.get(id);
+      if (!found) return json(404, { message: "Not Found" });
+      if (installation[2] && request.method === "POST") {
+        this.calls.push("POST /access_tokens");
+        if (app.refuseTokens) return json(403, { message: "This installation has been suspended" });
+        const body = (await request.json().catch(() => ({}))) as { repositories?: string[]; permissions?: Record<string, string> };
+        const names = found.repos.map((r) => r.full_name.split("/")[1]);
+        if (body.repositories?.some((name) => !names.includes(name))) return json(422, { message: "There is at least one repository that does not exist or is not accessible" });
+        (app.scopes ??= []).push({ repositories: body.repositories ?? null, permissions: body.permissions ?? {} });
+        app.tokensIssued++;
+        app.active = id;
+        return json(201, { token: this.token, expires_at: new Date(Date.now() + 3600_000).toISOString() });
+      }
+      if (!installation[2] && request.method === "GET") return json(200, describe(id, found));
+    }
+    if (url.pathname === "/installation/repositories" && request.method === "GET") {
+      if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
+      this.calls.push("GET /installation/repositories");
+      const repos = app.installations.get(app.active ?? -1)?.repos ?? [];
+      const size = app.pageSize ?? Math.max(1, repos.length);
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const answer = json(200, { total_count: repos.length, repositories: repos.slice((page - 1) * size, page * size) });
+      if (page * size < repos.length) {
+        answer.headers.set("Link", `<https://api.github.com/installation/repositories?per_page=${size}&page=${page + 1}>; rel="next"`);
+      }
+      return answer;
+    }
+    return null;
+  }
 
   constructor(initial: Record<string, string> = {}) {
     const paths = Object.keys(initial);
@@ -165,6 +283,10 @@ export class FakeGitHub {
     const request = new Request(input, init);
     const url = new URL(request.url);
     const base = `/repos/${this.repo}`;
+    if (url.origin === "https://api.github.com") {
+      const answer = await this.#handleApp(request, url);
+      if (answer) return answer;
+    }
     if (url.href === "https://api.github.com/graphql" && request.method === "POST") {
       if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
       this.calls.push("POST /graphql");

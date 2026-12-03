@@ -148,17 +148,17 @@ describe("web sessions", () => {
     // The same callback as the assistants' sign-in: a GitHub OAuth app may accept only that exact URL.
     assert.equal(location.searchParams.get("redirect_uri"), `${BASE}/callback`);
     assert.equal(location.searchParams.get("code_challenge_method"), "S256");
-    assert.match(login.headers.get("Set-Cookie") ?? "", /^__Host-oam-login=[\w-]+; Path=\/; .*HttpOnly; Secure; SameSite=Lax/);
+    assert.match(login.headers.get("Set-Cookie") ?? "", /^__Host-oam-login=w\.[\w-]+; Path=\/; .*HttpOnly; Secure; SameSite=Lax/);
 
     const state = location.searchParams.get("state")!;
     const loginCookie = login.headers.get("Set-Cookie")!.split(";")[0]!;
-    // Back on /callback: with this browser's login cookie it is the web sign-in...
-    const back = new Request(`${BASE}/callback?state=${state}&code=abc`, { headers: { Cookie: loginCookie } });
-    assert.equal(isWebRoute(back), true);
-    // ...without it (or with another state) it belongs to an assistant's sign-in.
-    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=${state}&code=abc`)), false);
-    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=other&code=abc`, { headers: { Cookie: loginCookie } })), false);
+    // Back on /callback: the web sign-in's state starts with "w.", even once the login cookie has expired...
+    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=${state}&code=abc`, { headers: { Cookie: loginCookie } })), true);
+    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=${state}&code=abc`)), true);
+    // ...while the assistants' states (made by the OAuth library) never contain a dot.
+    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=AbC-123_x&code=abc`, { headers: { Cookie: loginCookie } })), false);
 
+    // Without this browser's cookie the answer is refused, and the page says the sign-in expired.
     const foreign = await handleWeb(new Request(`${BASE}/callback?state=${state}&code=abc`), env);
     assert.equal(foreign.status, 302);
     assert.equal(foreign.headers.get("Location"), "/?accesso=scaduto");
@@ -357,7 +357,10 @@ describe("settings", () => {
     const after = await web("GET", "/api/settings");
     assert.equal(after.data.sensitiveExceptions.length, 1);
     assert.equal(after.data.source, "saved");
-    assert.equal((await web("PUT", "/api/settings", { protectedPaths: ["../x"], blockSensitive: true })).status, 400);
+    const refused = await web("PUT", "/api/settings", { protectedPaths: ["../x"], blockSensitive: true }, { "X-OAM-Lang": "it" });
+    assert.deepEqual([refused.status, refused.data.error], [400, "Percorso non valido: «../x». Usa per esempio context.md oppure regole/."]);
+    const english = await web("PUT", "/api/settings", { protectedPaths: ["../x"], blockSensitive: true }, { "X-OAM-Lang": "en" });
+    assert.equal(english.data.error, "Invalid path: “../x”. Use for example context.md or rules/.");
   });
 
   it("reports when the GitHub token expires", async () => {
