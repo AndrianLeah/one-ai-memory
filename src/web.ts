@@ -2,7 +2,8 @@
  * The web interface's server side.
  *
  *   GET  /login          sign in with GitHub (only the allowed account)
- *   GET  /callback/web   back from GitHub: start a session
+ *   GET  /callback       back from GitHub: start a session (shared with the
+ *                        assistants' sign-in, see isWebRoute)
  *   /api/*               the JSON API the single-page app calls
  *
  * The app itself (web/, built into dist/web) is served as static assets.
@@ -70,8 +71,18 @@ const LOGIN_TTL = 600;
 const ACTIVITY_DAYS = 14;
 const SENSITIVE_TRAILER = "Sensitive-data check";
 
-export const isWebRoute = (pathname: string): boolean =>
-  pathname === "/login" || pathname === "/callback/web" || pathname.startsWith("/api/");
+/**
+ * Requests this module answers. Both sign-ins come back to /callback, because
+ * a GitHub OAuth app may accept only its exact callback URL: the web
+ * interface's is the one that carries this browser's login cookie, which
+ * holds the same random state GitHub sends back.
+ */
+export function isWebRoute(request: Request): boolean {
+  const url = new URL(request.url);
+  if (url.pathname === "/login" || url.pathname.startsWith("/api/")) return true;
+  const state = url.searchParams.get("state");
+  return url.pathname === "/callback" && !!state && state === readCookie(request, LOGIN_COOKIE);
+}
 
 /** An error whose message is meant for the person using the app. */
 class HttpError extends Error {
@@ -88,7 +99,7 @@ export async function handleWeb(request: Request, env: WebEnv, options: WebOptio
   const url = new URL(request.url);
   try {
     if (url.pathname === "/login" && request.method === "GET") return await startLogin(env);
-    if (url.pathname === "/callback/web" && request.method === "GET") return await finishLogin(request, env);
+    if (url.pathname === "/callback" && request.method === "GET") return await finishLogin(request, env);
     if (!url.pathname.startsWith("/api/")) return json({ error: "Non trovato." }, 404);
     assertSameOrigin(request, env);
     const session = await readSession(request, env);
@@ -173,7 +184,7 @@ async function startLogin(env: WebEnv): Promise<Response> {
   const verifier = randomToken();
   await env.OAUTH_KV.put(`web-login:v1:${state}`, JSON.stringify({ verifier }), { expirationTtl: LOGIN_TTL });
   const headers = new Headers({ "Cache-Control": "no-store" });
-  headers.set("Location", await githubAuthorizeUrl(env, `${baseUrl(env)}/callback/web`, state, verifier));
+  headers.set("Location", await githubAuthorizeUrl(env, `${baseUrl(env)}/callback`, state, verifier));
   // Ties the sign-in to this browser: GitHub's answer is accepted only together with this cookie.
   headers.append("Set-Cookie", cookie(LOGIN_COOKIE, state, LOGIN_TTL, "Lax"));
   return new Response(null, { status: 302, headers });
@@ -196,7 +207,7 @@ async function finishLogin(request: Request, env: WebEnv): Promise<Response> {
   const code = params.get("code");
   if (!pending?.verifier || !code) return back("?accesso=scaduto");
 
-  const token = await exchangeCode(env, code, pending.verifier, `${baseUrl(env)}/callback/web`);
+  const token = await exchangeCode(env, code, pending.verifier, `${baseUrl(env)}/callback`);
   const user = await fetchGithubUser(token);
   await revokeGithubToken(env, token); // only needed to learn who signed in
   if (String(user.id) !== env.ALLOWED_GITHUB_USER_ID.trim()) {

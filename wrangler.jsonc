@@ -18,7 +18,6 @@
       "/mcp/*",
       "/authorize",
       "/callback",
-      "/callback/*",
       "/oauth/*",
       "/.well-known/*",
       "/login",

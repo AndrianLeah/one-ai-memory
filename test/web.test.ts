@@ -11,7 +11,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp } from "../src/mcp.ts";
 import { formatRule, insertRule, parseProposals, rulesOf } from "../src/proposals.ts";
-import { createSession, handleWeb, type WebEnv } from "../src/web.ts";
+import { createSession, handleWeb, isWebRoute, type WebEnv } from "../src/web.ts";
 import { FakeGitHub, FakeKV } from "./helpers.ts";
 
 const BASE = "https://memory.test";
@@ -145,14 +145,25 @@ describe("web sessions", () => {
     assert.equal(login.status, 302);
     const location = new URL(login.headers.get("Location")!);
     assert.equal(location.origin, "https://github.com");
-    assert.equal(location.searchParams.get("redirect_uri"), `${BASE}/callback/web`);
+    // The same callback as the assistants' sign-in: a GitHub OAuth app may accept only that exact URL.
+    assert.equal(location.searchParams.get("redirect_uri"), `${BASE}/callback`);
     assert.equal(location.searchParams.get("code_challenge_method"), "S256");
     assert.match(login.headers.get("Set-Cookie") ?? "", /^__Host-oam-login=[\w-]+; Path=\/; .*HttpOnly; Secure; SameSite=Lax/);
 
-    const state = location.searchParams.get("state");
-    const foreign = await handleWeb(new Request(`${BASE}/callback/web?state=${state}&code=abc`), env);
+    const state = location.searchParams.get("state")!;
+    const loginCookie = login.headers.get("Set-Cookie")!.split(";")[0]!;
+    // Back on /callback: with this browser's login cookie it is the web sign-in...
+    const back = new Request(`${BASE}/callback?state=${state}&code=abc`, { headers: { Cookie: loginCookie } });
+    assert.equal(isWebRoute(back), true);
+    // ...without it (or with another state) it belongs to an assistant's sign-in.
+    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=${state}&code=abc`)), false);
+    assert.equal(isWebRoute(new Request(`${BASE}/callback?state=other&code=abc`, { headers: { Cookie: loginCookie } })), false);
+
+    const foreign = await handleWeb(new Request(`${BASE}/callback?state=${state}&code=abc`), env);
     assert.equal(foreign.status, 302);
     assert.equal(foreign.headers.get("Location"), "/?accesso=scaduto");
+    const cancelled = await handleWeb(new Request(`${BASE}/callback?state=${state}&error=access_denied`, { headers: { Cookie: loginCookie } }), env);
+    assert.equal(cancelled.headers.get("Location"), "/?accesso=annullato");
   });
 });
 

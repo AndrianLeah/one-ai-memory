@@ -92,12 +92,17 @@ function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) 
               type="button"
               className="chip-remove"
               aria-label={`Togli la protezione a ${path}`}
-              onClick={() =>
-                save(
+              onClick={() => {
+                const warning =
+                  path === "context.md"
+                    ? "Togliere la protezione a context.md? Ogni assistente con permesso di modifica potrà cambiare o cancellare le tue regole globali."
+                    : `Togliere la protezione a ${path}? Gli assistenti con permesso di modifica potranno cambiarlo.`;
+                if (!window.confirm(warning)) return;
+                void save(
                   { protectedPaths: settings.protectedPaths.filter((p) => p !== path), blockSensitive: settings.blockSensitive },
                   `${path} non è più protetto`,
-                )
-              }
+                );
+              }}
             >
               <X size={13} />
             </button>

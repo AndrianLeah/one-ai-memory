@@ -4,7 +4,8 @@
  *   /mcp                         the MCP endpoint (OAuth-protected)
  *   /authorize, /callback        connecting an assistant: consent and GitHub sign-in (src/auth.ts)
  *   /oauth/token, /oauth/register, /.well-known/*   served by the OAuth library
- *   /login, /callback/web, /api/*   the web interface's sign-in and API (src/web.ts)
+ *   /login, /api/*               the web interface's sign-in and API (src/web.ts); its
+ *                                sign-in also comes back to /callback, told apart by a cookie
  *   anything else                the web interface itself (static assets from dist/web)
  */
 
@@ -25,7 +26,7 @@ const apiHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "f
 const defaultHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "fetch"> = {
   fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
-    if (isWebRoute(pathname)) return handleWeb(request, env);
+    if (isWebRoute(request)) return handleWeb(request, env);
     if (pathname === "/authorize" || pathname === "/callback") return authHandler.fetch!(request, env, ctx);
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("Not found", { status: 404 });

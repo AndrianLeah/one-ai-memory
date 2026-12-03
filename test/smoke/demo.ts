@@ -171,7 +171,7 @@ export default {
       headers.append("Set-Cookie", await createSession(demoEnv, { id: "42", login: "andrea" }));
       return new Response(null, { status: 302, headers });
     }
-    if (isWebRoute(url.pathname)) return handleWeb(request, demoEnv, { fetch: github.fetch });
+    if (isWebRoute(request)) return handleWeb(request, demoEnv, { fetch: github.fetch });
     if (url.pathname === "/mcp") {
       return handleMcp(
         request,

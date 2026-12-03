@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "test": "node --test \"test/**/*.test.ts\"",
     "types": "wrangler types --include-env=false",
-    "smoke:worker": "wrangler dev test/smoke/worker.ts --port 8788",
+    "smoke:worker": "vite build && wrangler dev test/smoke/worker.ts --port 8788",
     "smoke:client": "node test/smoke/client.ts http://localhost:8788/mcp",
     "demo": "vite build && wrangler dev test/smoke/demo.ts --port 8790",
     "check": "npm run typecheck && npm test && vite build && wrangler deploy --dry-run --outdir dist/worker"
@@ -30,7 +30,6 @@
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
-    "unist-util-visit": "5.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
