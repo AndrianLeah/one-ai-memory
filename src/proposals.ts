@@ -9,7 +9,7 @@
  */
 
 import type { Lang } from "./config.ts";
-import { fold } from "./search.ts";
+import { fold, stripMarkup } from "./search.ts";
 import { CONTEXT_FILE } from "./tools.ts";
 
 /** Commit subjects that record a decision, in every language the app writes them in. */
@@ -301,7 +301,7 @@ export function sectionsOf(content: string): Section[] {
     const heading = HEADING.exec(line);
     if (heading) {
       const depth = heading[1]!.length;
-      const title = heading[2]!.replace(/[*_`]/g, "").trim();
+      const title = stripMarkup(heading[2]!).trim();
       while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
       stack.push({ depth, title });
       if (depth <= 3 && RULES_HEADING.test(title) && (!rulesDepth || depth <= rulesDepth)) {

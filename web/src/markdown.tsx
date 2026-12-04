@@ -345,8 +345,17 @@ export const MarkdownView = memo(function MarkdownView({ content }: { content: s
   );
 });
 
+/**
+ * Text without Markdown's emphasis and code marks: asterisks and backticks go, an
+ * underscore goes only where it opens or closes emphasis ("_logs_"), never inside a
+ * word ("memory_append", "snake_case").
+ */
+export function stripMarkup(text: string): string {
+  return text.replace(/[*`]/g, "").replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "");
+}
+
 /** A note's first heading, without the Markdown. */
 export function titleFromMarkdown(content: string): string | null {
   const match = /^#\s+(.+)$/m.exec(content);
-  return match ? match[1]!.replace(/[*_`]/g, "").trim() : null;
+  return match ? stripMarkup(match[1]!).trim() : null;
 }

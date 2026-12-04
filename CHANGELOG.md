@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Note summaries, project statuses, next steps and titles keep the underscores inside words: memory_append no longer shows as memoryappend.
+
 ### Italiano
+
+- Riassunti delle note, stato dei progetti, prossimi passi e titoli mantengono i trattini bassi dentro le parole: memory_append non diventa più memoryappend.
 
 ## 0.3.0 - 2026-12-04
 

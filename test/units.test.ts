@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { fromBase64, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
 import { findSecret, MemoryError, normalizePath, normalizePrefix, oneLine } from "../src/guard.ts";
-import { fold, queryTerms, searchFiles, titleOf } from "../src/search.ts";
+import { fold, queryTerms, searchFiles, statusOf, stripMarkup, summaryOf, titleOf } from "../src/search.ts";
 import { parseTar, readTarGz } from "../src/tar.ts";
 import { buildTar, gzip } from "./helpers.ts";
 
@@ -120,5 +120,13 @@ describe("tar", () => {
   it("rejects a truncated archive", () => {
     const tar = buildTar([{ path: "a.md", bytes: utf8("x".repeat(2000)) }]);
     assert.throws(() => parseTar(tar.subarray(0, 1024)), /Truncated/);
+  });
+});
+
+describe("note summaries and statuses", () => {
+  it("drop emphasis and code marks but keep underscores inside words", () => {
+    assert.equal(stripMarkup("Use `memory_append` for _logs_ and **notes**, not snake_case __bold__."), "Use memory_append for logs and notes, not snake_case bold.");
+    assert.equal(summaryOf("# Lessons\n\nAdded with memory_append; each one is *short*.\n"), "Added with memory_append; each one is short.");
+    assert.equal(statusOf("# P\n\n## Status\n\n- 2026-12-04: the `npm_config` fix is in\n"), "the npm_config fix is in");
   });
 });

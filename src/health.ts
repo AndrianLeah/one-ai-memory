@@ -5,7 +5,7 @@
  * cost no GitHub request beyond the snapshot.
  */
 
-import { fold, statusOf, summaryOf, titleOf } from "./search.ts";
+import { fold, statusOf, stripMarkup, summaryOf, titleOf } from "./search.ts";
 
 type Files = Record<string, { content: string }>;
 type Changes = Record<string, { date?: string | null } | undefined>;
@@ -20,7 +20,7 @@ export const isArchived = (path: string) => ARCHIVE_FOLDERS.some((f) => path.sta
 export const isProject = (path: string) => PROJECT_FOLDERS.some((f) => path.startsWith(f)) && !path.split("/").pop()!.startsWith("_");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const plain = (text: string) => text.replace(/[*_`]/g, "").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
+const plain = (text: string) => stripMarkup(text).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
 
 // ---- links between notes ---------------------------------------------------------------------
 

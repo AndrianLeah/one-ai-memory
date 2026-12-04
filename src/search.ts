@@ -27,11 +27,17 @@ export function titleOf(content: string): string {
   return (heading ?? lines[0] ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
 }
 
+/**
+ * Text without Markdown's emphasis and code marks: asterisks and backticks go, an
+ * underscore goes only where it opens or closes emphasis ("_logs_"), never inside a
+ * word ("memory_append", "snake_case").
+ */
+export function stripMarkup(text: string): string {
+  return text.replace(/[*`]/g, "").replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "");
+}
+
 const plainLine = (line: string) =>
-  line
-    .replace(/^\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, "")
-    .replace(/^\d{4}-\d{2}-\d{2}\s*[:·-]\s*/, "")
-    .replace(/[*_`]/g, "")
+  stripMarkup(line.replace(/^\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, "").replace(/^\d{4}-\d{2}-\d{2}\s*[:·-]\s*/, ""))
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .trim();
 

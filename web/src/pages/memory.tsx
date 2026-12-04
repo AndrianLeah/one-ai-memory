@@ -20,7 +20,7 @@ import { ChangeRow } from "../components/changes.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
-import { MarkdownView, type NoteEdit, NoteEditContext, titleFromMarkdown } from "../markdown.tsx";
+import { MarkdownView, type NoteEdit, NoteEditContext, stripMarkup, titleFromMarkdown } from "../markdown.tsx";
 import { hrefOf, navigate, noteHref, onLinkClick } from "../router.ts";
 import { ago, dayAndTime, monthOf, shortDate } from "../time.ts";
 
@@ -798,8 +798,9 @@ function parseNotebook(content: string): { preamble: string; entries: Entry[] } 
     const body = lines.slice(start + 1, end).join("\n").trim();
     const named = at > 0 ? parts.slice(0, at).join(" · ") : at < 0 ? parts.join(" · ") : "";
     const firstLine = body.split("\n").find((l) => l.trim()) ?? "";
-    const fallback = firstLine.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/^\**(?:problem|problema)\**\s*:\s*/i, "").replace(/[*_`]/g, "");
-    const title = named || (fallback.length > 90 ? `${fallback.slice(0, 89)}…` : fallback) || "…";
+    const fallback = firstLine.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/^\**(?:problem|problema)\**\s*:\s*/i, "");
+    const clean = stripMarkup(fallback);
+    const title = named || (clean.length > 90 ? `${clean.slice(0, 89)}…` : clean) || "…";
     return { line: start, title, date: at >= 0 ? parts[at]! : null, author: at >= 0 ? parts.slice(at + 1).join(" · ") || null : null, body };
   });
   return { preamble: lines.slice(0, starts[0] ?? lines.length).join("\n"), entries: entries.reverse() };
