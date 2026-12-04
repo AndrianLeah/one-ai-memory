@@ -172,7 +172,12 @@ export interface Connection {
   id: string;
   label: string;
   clientName: string;
+  /** What its consent granted: writing, or reading only. */
   canWrite: boolean;
+  /** What it may do now (never more than its consent): write, propose or read. */
+  mode: "write" | "propose" | "read";
+  /** The folders it sees ("" for notes outside folders); null: every note. */
+  folders: string[] | null;
   createdAt: string;
   lastUsed: string | null;
   activity: number[];

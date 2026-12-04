@@ -39,6 +39,9 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Three ready-made commands in apps that support them (Claude among them): Wrap up the session, Start a project, Tidy the memory.
 - Apps that support it can attach any note of the memory to a conversation.
 - The rules every assistant receives now say how to write for the next reader: status first, each fact once, titles on lessons, short notes.
+- Choose what each connection may do after connecting it: write, propose changes that wait for your approval, or only read. A connection approved as read-only stays so until you connect it again.
+- Limit a connection to some folders: it sees and changes only those notes, plus context.md and the proposals.
+- See exactly what a connection receives at the start of each chat, and how large it is, before you save its access.
 
 ### Italiano
 
@@ -58,6 +61,9 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Tre comandi pronti nelle app che li supportano (tra cui Claude): Wrap up the session (chiude la sessione), Start a project (inizia un progetto), Tidy the memory (riordina la memoria).
 - Nelle app che lo supportano puoi allegare qualsiasi nota della memoria a una conversazione.
 - Le regole che ogni assistente riceve ora dicono come scrivere per chi legge dopo: prima lo stato, ogni fatto una volta, titoli sulle lezioni, note brevi.
+- Scegli cosa può fare ogni connessione dopo averla collegata: scrivere, proporre modifiche che aspettano la tua approvazione, o solo leggere. Una connessione approvata in sola lettura resta così finché non la colleghi di nuovo.
+- Limita una connessione ad alcune cartelle: vede e cambia solo quelle note, più context.md e le proposte.
+- Guarda esattamente cosa riceve una connessione all'inizio di ogni chat, e quanto pesa, prima di salvarne l'accesso.
 
 ## 0.2.1 - 2026-12-03
 

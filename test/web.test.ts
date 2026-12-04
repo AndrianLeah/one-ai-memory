@@ -589,6 +589,33 @@ describe("connections", () => {
     assert.equal((await web("POST", "/api/connections/revoke", { id: "g3" })).status, 404);
   });
 
+  it("changes what a connection may do and see, never past its consent, and previews what it receives", async () => {
+    grants.push(
+      { id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude lavoro", clientName: "Claude", connectionId: "conn-1" }, createdAt: 1_764_700_000 },
+      { id: "g2", clientId: "c2", userId: "42", scope: ["memory:read"], metadata: { label: "Gemini CLI", clientName: "gemini-cli", connectionId: "conn-2" }, createdAt: 1_764_600_000 },
+    );
+    const set = await web("POST", "/api/connections/access", { id: "g1", mode: "propose", folders: ["progetti", ""] });
+    assert.deepEqual([set.status, set.data.mode, set.data.folders], [200, "propose", ["", "progetti/"]]);
+    assert.equal((await web("POST", "/api/connections/access", { id: "g2", mode: "write", folders: null })).status, 400, "read-only consent");
+    assert.equal((await web("POST", "/api/connections/access", { id: "g1", mode: "admin" })).status, 400);
+    assert.equal((await web("POST", "/api/connections/access", { id: "g1", mode: "read", folders: ["../x"] })).status, 400);
+
+    const list = (await web("GET", "/api/connections")).data.connections;
+    assert.deepEqual(
+      list.map((c: { id: string; mode: string; folders: string[] | null }) => [c.id, c.mode, c.folders]),
+      [["g1", "propose", ["", "progetti/"]], ["g2", "read", null]],
+    );
+    const preview = (await web("GET", "/api/connections/preview?id=g1")).data;
+    assert.match(preview.text, /"Claude lavoro" \(Claude\) · propose only/);
+    assert.ok(preview.bytes > 100);
+    const draft = (await web("GET", `/api/connections/preview?id=g1&mode=read&folders=${encodeURIComponent('["progetti/"]')}`)).data;
+    assert.match(draft.text, /· read only[\s\S]*sees only context\.md, proposte\.md and progetti\//);
+    assert.equal((await web("GET", "/api/connections/preview?id=g2&mode=write")).data.text.includes("· read only"), true, "never past the consent");
+
+    assert.equal((await web("POST", "/api/connections/revoke", { id: "g1" })).status, 200);
+    assert.equal(kv.data.has("connection-access:v1:conn-1"), false);
+  });
+
   it("renames a connection: in the list, in its next commits and in memory_context", async () => {
     grants.push(
       { id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude Desktop Private", clientName: "Claude Code", connectionId: "conn-1" }, createdAt: 1_764_700_000 },

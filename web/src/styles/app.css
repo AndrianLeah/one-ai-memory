@@ -3153,3 +3153,112 @@ pre,
   background: var(--danger-soft);
   color: var(--danger);
 }
+
+/* ---- a connection's access: what it can do, which notes it sees ---------------------------- */
+
+.access-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.access-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.access-group legend {
+  margin-bottom: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px 10px 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choice strong {
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.choice.selected {
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.choice.disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.choice input,
+.access-scope input,
+.folder-list input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.access-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 14px;
+}
+
+.access-scope label,
+.folder-list label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 24px;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.access-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.access-preview-text {
+  max-height: 60vh;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

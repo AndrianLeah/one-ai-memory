@@ -8,6 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { type ConfigEnv, type Lang, loadRuntime } from "./config.ts";
+import { effectiveMode, readAccess } from "./access.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { readName } from "./names.ts";
 import { loadSettings } from "./settings.ts";
@@ -70,10 +71,15 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
   );
   // A name the owner gave the connection later wins over the one chosen at consent.
   const label = (await readName(env.OAUTH_KV, auth.props.connectionId)) ?? auth.props.label;
+  // What the owner lets it do now, never more than its consent granted.
+  const access = await readAccess(env.OAUTH_KV, auth.props.connectionId);
+  const mode = effectiveMode(auth.scope.includes(SCOPE_WRITE), access);
   registerMemoryTools(server, store, {
     ...auth.props,
     label,
-    canWrite: auth.scope.includes(SCOPE_WRITE),
+    canWrite: mode !== "read",
+    proposeOnly: mode === "propose",
+    folders: access?.folders ?? null,
     protectedPaths: settings.protectedPaths,
     blockSensitive: settings.blockSensitive,
     proposalsFile: layout.proposals,

@@ -41,13 +41,14 @@ import {
   sectionsOf,
   similarRule,
 } from "./proposals.ts";
+import { effectiveMode, forgetAccess, parseFolders, parseMode, readAccess, saveAccess } from "./access.ts";
 import { forgetName, MAX_NAME, readName, saveName } from "./names.ts";
 import { searchFiles, statusOf, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
-import { memoryLangOf, proposalsFileOf } from "./templates.ts";
-import { CONTEXT_FILE, isProtected } from "./tools.ts";
+import { LAYOUTS, memoryLangOf, proposalsFileOf } from "./templates.ts";
+import { CONTEXT_FILE, isProtected, memoryContextText } from "./tools.ts";
 import { runUpdate } from "./update.ts";
 import { forgetUsage, readUsage } from "./usage.ts";
 import { versionState } from "./version.ts";
@@ -407,11 +408,15 @@ async function api(
           const meta = (grant.metadata ?? {}) as Record<string, unknown>;
           const usage = text(meta.connectionId) ? await readUsage(env.OAUTH_KV, text(meta.connectionId)) : null;
           const renamed = await readName(env.OAUTH_KV, text(meta.connectionId));
+          const access = await readAccess(env.OAUTH_KV, text(meta.connectionId) || undefined);
+          const granted = grant.scope.includes(SCOPE_WRITE);
           return {
             id: grant.id,
             label: renamed || text(meta.label) || "AI",
             clientName: text(meta.clientName),
-            canWrite: grant.scope.includes(SCOPE_WRITE),
+            canWrite: granted,
+            mode: effectiveMode(granted, access),
+            folders: access?.folders ?? null,
             createdAt: new Date(grant.createdAt * 1000).toISOString(),
             lastUsed: usage?.last ?? null,
             activity: activity(usage?.days),
@@ -428,7 +433,9 @@ async function api(
       if (!grant) throw new HttpError(404, "connectionGone");
       await env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId);
       const connectionId = text((grant.metadata as Record<string, unknown> | undefined)?.connectionId);
-      if (connectionId) await Promise.all([forgetUsage(env.OAUTH_KV, connectionId), forgetName(env.OAUTH_KV, connectionId)]);
+      if (connectionId) {
+        await Promise.all([forgetUsage(env.OAUTH_KV, connectionId), forgetName(env.OAUTH_KV, connectionId), forgetAccess(env.OAUTH_KV, connectionId)]);
+      }
       return json({ revoked: grant.id });
     }
 
@@ -442,6 +449,67 @@ async function api(
       if (!label) throw new HttpError(400, "connectionNameEmpty");
       await saveName(env.OAUTH_KV, connectionId, label);
       return json({ id: grant.id, label });
+    }
+
+    /** What a connection may do and which notes it sees: never more than its consent granted. */
+    case "POST /api/connections/access": {
+      const body = await readJson(request);
+      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
+      const connectionId = text((grant?.metadata as Record<string, unknown> | undefined)?.connectionId);
+      if (!grant || !connectionId) throw new HttpError(404, "connectionGone");
+      const mode = parseMode(body.mode);
+      if (!mode) throw new HttpError(400, "invalidRequest");
+      if (mode !== "read" && !grant.scope.includes(SCOPE_WRITE)) throw new HttpError(400, "connectAgain");
+      let folders: string[] | null;
+      try {
+        folders = parseFolders(body.folders);
+      } catch {
+        throw new HttpError(400, "invalidRequest");
+      }
+      await saveAccess(env.OAUTH_KV, connectionId, { mode, folders });
+      return json({ id: grant.id, mode, folders });
+    }
+
+    /** The text a connection receives from memory_context: as it would now, or with the access being chosen (mode, folders). */
+    case "GET /api/connections/preview": {
+      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === query.get("id"));
+      const meta = (grant?.metadata ?? {}) as Record<string, unknown>;
+      if (!grant) throw new HttpError(404, "connectionGone");
+      const connectionId = text(meta.connectionId) || undefined;
+      const [access, renamed, settings] = await Promise.all([
+        readAccess(env.OAUTH_KV, connectionId),
+        readName(env.OAUTH_KV, connectionId),
+        loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS),
+      ]);
+      let draft = access;
+      if (query.has("mode")) {
+        const mode = parseMode(query.get("mode"));
+        if (!mode) throw new HttpError(400, "invalidRequest");
+        try {
+          draft = { mode, folders: parseFolders(query.has("folders") ? JSON.parse(query.get("folders")!) : null) };
+        } catch {
+          throw new HttpError(400, "invalidRequest");
+        }
+      }
+      const mode = effectiveMode(grant.scope.includes(SCOPE_WRITE), draft);
+      const layout = LAYOUTS[await memoryLang()];
+      const preview = await memoryContextText(await getStore(), {
+        githubId: session.githubId,
+        login: session.login,
+        label: renamed || text(meta.label) || "AI",
+        clientName: text(meta.clientName),
+        canWrite: mode !== "read",
+        proposeOnly: mode === "propose",
+        folders: draft?.folders ?? null,
+        protectedPaths: settings.protectedPaths,
+        blockSensitive: settings.blockSensitive,
+        proposalsFile: await proposalsFile(),
+        projectsFolder: layout.projects,
+        lessonsFile: layout.lessons,
+        journalFolder: layout.journal,
+        projectTemplate: layout.projectTemplate,
+      });
+      return json({ text: preview, bytes: new TextEncoder().encode(preview).byteLength });
     }
 
     case "PUT /api/settings": {
