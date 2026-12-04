@@ -22,6 +22,7 @@ import { assertSize, findSecret, MemoryError, normalizePath, oneLine } from "./g
 import { htmlHeaders, messagePage } from "./html.ts";
 import { HttpError, pickLang, t } from "./i18n.ts";
 import {
+  alreadySays,
   decisionOf,
   defaultGroup,
   findItem,
@@ -42,13 +43,14 @@ import {
   similarRule,
 } from "./proposals.ts";
 import { effectiveMode, forgetAccess, parseFolders, parseMode, readAccess, saveAccess } from "./access.ts";
+import { backlinksOf, healthOf, importLines, projectsOf } from "./health.ts";
 import { forgetName, MAX_NAME, readName, saveName } from "./names.ts";
 import { searchFiles, statusOf, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
 import { LAYOUTS, memoryLangOf, proposalsFileOf } from "./templates.ts";
-import { CONTEXT_FILE, isProtected, memoryContextText } from "./tools.ts";
+import { CONTEXT_FILE, CONTEXT_LIMIT, INDEX_LIMIT, isProtected, memoryContextText } from "./tools.ts";
 import { runUpdate } from "./update.ts";
 import { forgetUsage, readUsage } from "./usage.ts";
 import { versionState } from "./version.ts";
@@ -674,6 +676,74 @@ async function api(
       const created = await store.put(to, existing.content, { message: message(subject), author });
       await store.remove(from, { version: existing.version, message: message(subject), author });
       return json({ path: to, version: created.version });
+    }
+
+    /** The owner's day: what waits for them, the projects and their next steps, and what needs care. */
+    case "GET /api/today": {
+      const { files } = await store.snapshot();
+      const [changes, settings, pFile, memLang] = await Promise.all([
+        store.lastChanges(),
+        loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS),
+        proposalsFile(),
+        memoryLang(),
+      ]);
+      const layout = LAYOUTS[memLang];
+      // What a connection with full access loads at the start of each chat: the memory's weight in a conversation.
+      const context = await memoryContextText(store, {
+        githubId: session.githubId,
+        login: session.login,
+        label: "AI",
+        clientName: "",
+        canWrite: true,
+        protectedPaths: settings.protectedPaths,
+        blockSensitive: settings.blockSensitive,
+        proposalsFile: pFile,
+        projectsFolder: layout.projects,
+        lessonsFile: layout.lessons,
+        journalFolder: layout.journal,
+        projectTemplate: layout.projectTemplate,
+      });
+      return json({
+        proposals: files[pFile] ? (await parseProposals(files[pFile].content)).length : 0,
+        projects: projectsOf(files, changes),
+        contextBytes: new TextEncoder().encode(context).byteLength,
+        contextPercent: Math.round(((files[CONTEXT_FILE]?.content.length ?? 0) / CONTEXT_LIMIT) * 100),
+        issues: healthOf(files, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT }),
+      });
+    }
+
+    case "GET /api/links": {
+      const path = webPath(query.get("path"));
+      return json({ backlinks: backlinksOf(path, (await store.snapshot()).files) });
+    }
+
+    /**
+     * Memories pasted from another assistant, one per line, become proposals for context.md:
+     * the owner files, rewords or discards each on the Proposals page. Lines context.md already
+     * says, and lines that look like secrets, are left out.
+     */
+    case "POST /api/import": {
+      const body = await readJson(request);
+      const source = oneLine(text(body.source), 40) || "?";
+      const lines = importLines(text(body.text));
+      if (!lines.length) throw new HttpError(400, "importEmpty");
+      const { files } = await store.snapshot();
+      const context = files[CONTEXT_FILE]?.content ?? "";
+      let duplicates = 0;
+      let sensitive = 0;
+      const kept = lines.filter((line) => {
+        if (findSecret(line)) return (sensitive++, false);
+        if (alreadySays(context, line)) return (duplicates++, false);
+        return true;
+      });
+      if (kept.length) {
+        const memLang = await memoryLang();
+        const [rule, where] = memLang === "it" ? ["Regola", "Dove"] : ["Rule", "Where"];
+        const date = new Date().toISOString().slice(0, 10);
+        const entries = kept.map((line) => `### ${date} · Import (${source})\n\n- ${rule}: ${line}\n- ${where}: \`${CONTEXT_FILE}\``).join("\n\n");
+        await store.append(await proposalsFile(), entries, { message: message(`${t(memLang, "imported")}: ${kept.length} · ${source}`), author });
+      }
+      return json({ added: kept.length, duplicates, sensitive });
     }
 
     case "GET /api/activity": {

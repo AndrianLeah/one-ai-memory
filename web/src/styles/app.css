@@ -3262,3 +3262,154 @@ pre,
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ---- Today ----------------------------------------------------------------------------------- */
+
+.today .today-lede {
+  color: var(--text-secondary);
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-style: italic;
+}
+
+.today-heading {
+  margin: 28px 0 12px;
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.today-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 680px;
+  list-style: none;
+}
+
+.today-project,
+.today-health {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 680px;
+  padding: 14px 18px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 14px;
+  background: var(--surface-raised);
+}
+
+.today-project-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.today-project-head a {
+  color: var(--accent-text);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.today-when {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+}
+
+.today-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.today-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.today-steps input {
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+
+.meter {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.today-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  font-size: 14px;
+}
+
+.today-issues li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.today-issues li > span:nth-child(2) {
+  flex: 1;
+}
+
+.issue-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+  transform: translateY(-1px);
+}
+
+.backlinks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  font-size: 14.5px;
+}
+
+.library-archived > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.library-archived > summary::-webkit-details-marker {
+  display: none;
+}
+
+.library-archived > summary::after {
+  content: " ›";
+}
+
+.library-archived[open] > summary::after {
+  content: " ⌄";
+}
+
+.page-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

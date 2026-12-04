@@ -13,6 +13,7 @@ import {
   oneLine,
 } from "./guard.ts";
 import { canSee } from "./access.ts";
+import { isArchived } from "./health.ts";
 import { decisionOf, reasonOf } from "./proposals.ts";
 import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
 import { ConflictError, type CommitAuthor, type GitHubStore } from "./store.ts";
@@ -44,8 +45,8 @@ export interface Session {
 export const CONTEXT_FILE = "context.md";
 export const PROPOSALS_FILE = "proposte.md";
 export const PROJECTS_FOLDER = "progetti/";
-const INDEX_LIMIT = 400;
-const CONTEXT_LIMIT = 30_000;
+export const INDEX_LIMIT = 400;
+export const CONTEXT_LIMIT = 30_000;
 /** How many declined proposals memory_context lists. */
 const DECLINED_LIMIT = 10;
 
@@ -226,15 +227,21 @@ export async function memoryContextText(store: GitHubStore, session: Session, pr
       "",
     );
   }
+  const listed = paths.filter((p) => !isArchived(p));
+  const archived = paths.length - listed.length;
   lines.push(
-    `## Index (${paths.length} files)`,
-    ...paths.slice(0, INDEX_LIMIT).map((p) => {
+    `## Index (${listed.length} files)`,
+    ...listed.slice(0, INDEX_LIMIT).map((p) => {
       const content = files[p]!.content;
       const summary = p === CONTEXT_FILE ? null : summaryOf(content);
       return `- ${p} — ${titleOf(content) || "(untitled)"}${summary ? `: ${summary}` : ""} (${kb(content)})`;
     }),
   );
-  if (paths.length > INDEX_LIMIT) lines.push(`…and ${paths.length - INDEX_LIMIT} more: use memory_search with a folder.`);
+  if (listed.length > INDEX_LIMIT) lines.push(`…and ${listed.length - INDEX_LIMIT} more: use memory_search with a folder.`);
+  if (archived) {
+    const folders = [...new Set(paths.filter(isArchived).map((p) => p.split("/")[0]))].join(", ");
+    lines.push(`Archived: ${archived} more notes in ${folders}/, left out of this index; search there (memory_search with the folder) when an old project comes up.`);
+  }
   if (project) lines.push("", ...projectSection(files, project, session));
   return lines.join("\n");
 }

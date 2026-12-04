@@ -42,6 +42,10 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Choose what each connection may do after connecting it: write, propose changes that wait for your approval, or only read. A connection approved as read-only stays so until you connect it again.
 - Limit a connection to some folders: it sees and changes only those notes, plus context.md and the proposals.
 - See exactly what a connection receives at the start of each chat, and how large it is, before you save its access.
+- Memory opens on Today: what waits for you, each project's status and open next steps (tick them there), and the memory's health: how much of it every chat loads, and what to tidy.
+- Archive a finished project: it moves to the archive folder, folds away at the bottom of the library and leaves the index assistants load, but stays searchable. Restore it in one click.
+- Each note lists the notes that mention it, and the health check finds links that lead nowhere.
+- Import the memories of another assistant, ChatGPT's for example: each line becomes a proposal for context.md, leaving out what context.md already says and what looks like sensitive data.
 
 ### Italiano
 
@@ -64,6 +68,10 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Scegli cosa può fare ogni connessione dopo averla collegata: scrivere, proporre modifiche che aspettano la tua approvazione, o solo leggere. Una connessione approvata in sola lettura resta così finché non la colleghi di nuovo.
 - Limita una connessione ad alcune cartelle: vede e cambia solo quelle note, più context.md e le proposte.
 - Guarda esattamente cosa riceve una connessione all'inizio di ogni chat, e quanto pesa, prima di salvarne l'accesso.
+- Memoria si apre su Oggi: cosa ti aspetta, lo stato e i prossimi passi aperti di ogni progetto (li spunti lì), e la salute della memoria: quanto ne carica ogni chat e cosa riordinare.
+- Archivia un progetto finito: va nella cartella dell'archivio, si ripiega in fondo alla libreria ed esce dall'indice che caricano gli assistenti, ma resta cercabile. Lo riprendi con un clic.
+- Ogni nota elenca le note che la citano, e il controllo della salute trova i link che non portano da nessuna parte.
+- Importa le memorie di un altro assistente, per esempio quelle di ChatGPT: ogni riga diventa una proposta per context.md, lasciando fuori quello che context.md dice già e quello che sembra un dato sensibile.
 
 ## 0.2.1 - 2026-12-03
 

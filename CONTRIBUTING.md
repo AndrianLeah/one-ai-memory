@@ -65,6 +65,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/store.ts` | Reads the whole memory at the latest commit with one tarball download, caches it in KV per commit, writes through the Contents API with version checks. File dates and authors come from GraphQL (200 files per request), cached per commit |
 | `src/tar.ts`, `src/bytes.ts` | The reader for GitHub's tarballs, and byte helpers (UTF-8, base64, git blob ids) |
 | `src/search.ts` | Accent- and case-insensitive keyword search |
+| `src/health.ts` | What the Today view reads: each project's status and next steps, the memory's health checks, links between notes, archived notes, imported memories |
 | `src/guard.ts` | Checks on paths, sizes and sensitive data |
 | `src/i18n.ts` | The server's texts (consent page, errors, commits) |
 | `web/` | The interface (React and Vite): translations in `web/src/i18n/`, per-app instructions in `web/src/clients.ts` |

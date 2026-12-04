@@ -370,6 +370,11 @@ export function findItem(content: string, text: string): (Item & { path: string 
   return best;
 }
 
+/** Whether a note already says this (the same words, give or take punctuation and "When/Why"). */
+export function alreadySays(content: string, text: string): boolean {
+  return sectionsOf(content).some((section) => section.items.some((item) => likeness(item.text, text) >= 0.9));
+}
+
 /** The rule a new one looks like, so the owner can change that one instead of adding a near-duplicate. */
 export function similarRule(content: string, text: string): { n: number; text: string; path: string } | null {
   let best: { n: number; text: string; path: string } | null = null;

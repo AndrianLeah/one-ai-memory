@@ -1,6 +1,6 @@
 /** Memory: the library on the left, the note in the middle, its outline and authors on the right. */
 
-import { ArrowRight, BookOpen, Clock, ExternalLink, FileText, Inbox, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Archive, ArrowRight, BookOpen, Clock, ExternalLink, FileText, Inbox, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
@@ -12,6 +12,7 @@ import {
   request,
   type Resource,
   type Session,
+  type Today,
   useApi,
 } from "../api.ts";
 import { AssistantBadge, BadgeStack } from "../assistants.tsx";
@@ -20,7 +21,7 @@ import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
 import { MarkdownView, type NoteEdit, NoteEditContext, titleFromMarkdown } from "../markdown.tsx";
-import { navigate, noteHref, onLinkClick } from "../router.ts";
+import { hrefOf, navigate, noteHref, onLinkClick } from "../router.ts";
 import { ago, dayAndTime, monthOf, shortDate } from "../time.ts";
 
 // ---- the memory's own files, in Italian or English (as in src/templates.ts) ---------------
@@ -52,15 +53,19 @@ const isTemplate = (path: string) => ALL_LAYOUTS.some((layout) => layout.project
 const inProjects = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.projects));
 const inJournal = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.journal));
 const PROJECT_FOLDERS = new Set(ALL_LAYOUTS.map((layout) => layout.projects.slice(0, -1)));
+/** Where finished projects go, by the memory's language (as src/health.ts reads them). */
+const ARCHIVE: Record<MemoryLang, string> = { it: "archivio/", en: "archive/" };
+const isArchivedPath = (path: string) => Object.values(ARCHIVE).some((folder) => path.startsWith(folder));
 
 // ---- how files are shown in the library ------------------------------------------------
 
 /** Library groups: the fixed ones, then one per other folder ("folder:ricette"). */
-type Group = "pinned" | "projects" | "notebooks" | "other" | `folder:${string}`;
+type Group = "pinned" | "projects" | "notebooks" | "other" | "archived" | `folder:${string}`;
 
 const GROUP_ORDER: Group[] = ["pinned", "projects", "notebooks"];
 
-const GROUP_NAMES: Record<"pinned" | "projects" | "notebooks" | "other", MessageKey> = {
+const GROUP_NAMES: Record<"pinned" | "projects" | "notebooks" | "other" | "archived", MessageKey> = {
+  archived: "app.memory.group.archived",
   pinned: "app.memory.group.pinned",
   projects: "app.memory.group.projects",
   notebooks: "app.memory.group.notebooks",
@@ -84,6 +89,9 @@ interface Shown {
 function show(file: MemoryEntry, proposals: number, proposalsFile: string): Shown {
   const name = file.path.split("/").pop()!.replace(/\.md$/i, "");
   const updated = file.updated ? t("app.memory.updated", { when: ago(file.updated) }) : file.path;
+  if (isArchivedPath(file.path)) {
+    return { title: file.title ?? name, sub: updated, icon: <Archive size={16} />, kind: t("app.memory.archivedKind"), group: "archived" };
+  }
   if (file.path === CONTEXT) {
     return {
       title: t("app.memory.context.title"),
@@ -167,6 +175,8 @@ function groupFiles(files: MemoryEntry[], proposals: number, proposalsFile: stri
     const ia = GROUP_ORDER.indexOf(a);
     const ib = GROUP_ORDER.indexOf(b);
     if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    if (a === "archived") return 1;
+    if (b === "archived") return -1;
     if (a === "other") return 1;
     if (b === "other") return -1;
     return a.localeCompare(b);
@@ -182,12 +192,6 @@ let editOnOpen: string | null = null;
 export function MemoryPage({ path, index }: { path: string | null; index: Resource<MemoryIndex> }) {
   const t = useT();
   const files = index.data?.files;
-
-  useEffect(() => {
-    if (path || !files) return;
-    const first = files.find((f) => f.path === CONTEXT) ?? files[0];
-    if (first) navigate(noteHref(first.path), { replace: true });
-  }, [path, files]);
 
   return (
     <div className="memory-layout">
@@ -205,6 +209,8 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
         <section className="card note-card">
           <ErrorNote error={index.error} onRetry={index.reload} />
         </section>
+      ) : files && files.length > 0 ? (
+        <TodayView files={files} />
       ) : files && files.length === 0 ? (
         <section className="card note-card empty-note">
           <h1>{t("app.memory.empty.title")}</h1>
@@ -247,9 +253,8 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
       </button>
       <nav className="library-groups" onClick={() => setOpen(false)}>
         {index.loading && !index.data && <Loading />}
-        {groups.map((group) => (
-          <div key={group.id} className="library-group">
-            <h3 className="eyebrow">{group.name}</h3>
+        {groups.map((group) => {
+          const list = (
             <ul>
               {group.items.map(({ file, shown }) => (
                 <li key={file.path}>
@@ -271,8 +276,21 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
                 </li>
               ))}
             </ul>
-          </div>
-        ))}
+          );
+          return group.id === "archived" ? (
+            <details key={group.id} className="library-group library-archived" open={group.items.some(({ file }) => file.path === current)}>
+              <summary className="eyebrow">
+                {group.name} · {group.items.length}
+              </summary>
+              {list}
+            </details>
+          ) : (
+            <div key={group.id} className="library-group">
+              <h3 className="eyebrow">{group.name}</h3>
+              {list}
+            </div>
+          );
+        })}
       </nav>
       {index.data && (
         <p className="library-foot">
@@ -307,6 +325,27 @@ function Note({
   const [editing, setEditing] = useState(() => editOnOpen === path);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const links = useApi<{ backlinks: Array<{ path: string; title: string }> }>(`/api/links?path=${encodeURIComponent(path)}`);
+  const archivable = inProjects(path) && !isTemplate(path) && !isArchivedPath(path);
+  /** Archiving moves a project to the archive folder (out of the index assistants load); restoring brings it back. */
+  const archive = async () => {
+    if (!file.data) return;
+    const name = path.split("/").pop()!;
+    const lang: MemoryLang = session.data?.memoryLang ?? (proposalsFile === "proposals.md" ? "en" : "it");
+    const to = isArchivedPath(path) ? `${LAYOUTS[lang].projects}${name}` : `${ARCHIVE[lang]}${name}`;
+    setArchiving(true);
+    try {
+      await request("POST", "/api/move", { from: path, to, version: file.data.version });
+      toast(t(isArchivedPath(path) ? "app.note.restored" : "app.note.archived"), "success");
+      invalidate("/api/memory", "/api/history", "/api/today");
+      navigate(noteHref(to));
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setArchiving(false);
+    }
+  };
   const lines = useLineEdits(editing ? undefined : file.data);
   const article = useRef<HTMLDivElement>(null);
   const outline = useOutline(article, file.data?.content);
@@ -353,6 +392,11 @@ function Note({
             <Button kind="ghost" onClick={() => setHistoryOpen(true)} disabled={!commits.length}>
               {t("app.note.history")}
             </Button>
+            {!editing && file.data && (archivable || isArchivedPath(path)) && (
+              <Button kind="ghost" busy={archiving} onClick={() => void archive()}>
+                {isArchivedPath(path) ? t("app.note.restore") : t("app.note.archive")}
+              </Button>
+            )}
             {!editing && path !== CONTEXT && path !== proposalsFile && (
               <Button kind="ghost" onClick={() => setMoving(true)} disabled={!file.data}>
                 {t("app.note.move")}
@@ -439,6 +483,20 @@ function Note({
             </button>
           </section>
         )}
+        {links.data && links.data.backlinks.length > 0 && (
+          <section className="card side-card">
+            <h2 className="eyebrow">{t("app.note.mentionedIn")}</h2>
+            <ul className="backlinks">
+              {links.data.backlinks.map((link) => (
+                <li key={link.path}>
+                  <a href={noteHref(link.path)} onClick={onLinkClick}>
+                    {link.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {file.data && session.data && (
           <section className="card side-card side-card-accent">
             <h2 className="eyebrow eyebrow-accent">{t("app.note.file")}</h2>
@@ -521,6 +579,202 @@ function useOutline(article: RefObject<HTMLDivElement | null>, content: string |
   const current = items.find((item) => item.id === active);
   const section = current ? (current.parent ?? current.id) : null;
   return { items, active, section, jump };
+}
+
+// ---- Today: what waits, the projects and their next steps, the memory's health ---------------
+
+const LAST_VISIT = "one-ai-memory:last-visit";
+const VISIT_START = "one-ai-memory:visit-start";
+const LAST_SEEN = "one-ai-memory:last-seen";
+const HOUR = 3_600_000;
+
+function TodayView({ files }: { files: MemoryEntry[] }) {
+  const t = useT();
+  const today = useApi<Today>("/api/today");
+  const activity = useApi<{ commits: Change[] }>("/api/activity");
+  const session = useApi<Session>("/api/session");
+  // A visit lasts until an hour without opening Today: "since your last visit" stays put while you work.
+  const [since] = useState(() => {
+    const now = Date.now();
+    const current = Number(localStorage.getItem(VISIT_START)) || 0;
+    const seen = Number(localStorage.getItem(LAST_SEEN)) || 0;
+    if (now - seen > HOUR) {
+      if (current) localStorage.setItem(LAST_VISIT, new Date(seen || current).toISOString());
+      localStorage.setItem(VISIT_START, String(now));
+    }
+    localStorage.setItem(LAST_SEEN, String(now));
+    return localStorage.getItem(LAST_VISIT);
+  });
+  useEffect(() => {
+    document.title = `${t("app.today.title")} · One AI Memory`;
+  }, [t]);
+  const titleOf = (path: string) => files.find((f) => f.path === path)?.title ?? path;
+  const lang: MemoryLang = session.data?.memoryLang ?? "en";
+  const refresh = () => invalidate("/api/today", "/api/memory", "/api/history", "/api/activity", "/api/file");
+
+  const tick = (project: Today["projects"][number], line: number) => {
+    if (!project.version) return;
+    request("POST", "/api/line", { path: project.path, version: project.version, op: "tick", line, done: true }).then(refresh, (e: Error) => {
+      toast(e.message, "danger");
+      refresh();
+    });
+  };
+  const archive = async (path: string) => {
+    const project = today.data?.projects.find((p) => p.path === path);
+    if (!project?.version) return;
+    try {
+      await request("POST", "/api/move", { from: path, to: `${ARCHIVE[lang]}${path.split("/").pop()}`, version: project.version });
+      toast(t("app.note.archived"), "success");
+      refresh();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    }
+  };
+
+  const recent = (activity.data?.commits ?? []).filter((c) => c.client !== "web" && (!since || c.date > since));
+  const data = today.data;
+  return (
+    <>
+      <article className="card note-card today">
+        <div className="note-toolbar">
+          <nav className="crumbs" aria-label={t("app.note.breadcrumb")}>
+            <span className="crumb-current">{t("app.today.title")}</span>
+          </nav>
+        </div>
+        <div className="note-body">
+          <p className="eyebrow eyebrow-accent">{new Intl.DateTimeFormat(getLang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
+          <div className="prose">
+            <h1>{t("app.today.title")}</h1>
+            <p className="today-lede">{t("app.today.lede")}</p>
+          </div>
+          {today.error && <ErrorNote error={today.error} onRetry={today.reload} />}
+          {!data && !today.error && <Loading />}
+          {data && (
+            <>
+              <h2 className="today-heading">{t("app.today.projects")}</h2>
+              {data.projects.length === 0 && <p className="muted">{t("app.today.noProjects")}</p>}
+              <ul className="today-projects">
+                {data.projects.map((project) => (
+                  <li key={project.path} className="today-project">
+                    <p className="today-project-head">
+                      <a href={noteHref(project.path)} onClick={onLinkClick}>
+                        {project.title}
+                      </a>
+                      {project.status && <span className="muted">{project.status}</span>}
+                      {project.updated && <span className="today-when">{ago(project.updated)}</span>}
+                    </p>
+                    {project.next.length === 0 ? (
+                      <p className="muted small">{t("app.today.noSteps")}</p>
+                    ) : (
+                      <ul className="today-steps">
+                        {project.next.map((step) => (
+                          <li key={step.line}>
+                            <input type="checkbox" aria-label={step.text} onChange={() => tick(project, step.line)} />
+                            <span>{step.text}</span>
+                          </li>
+                        ))}
+                        {project.open > project.next.length && <li className="muted small">{t("app.brief.more", { count: project.open - project.next.length })}</li>}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+
+              <h2 className="today-heading">{t("app.today.health")}</h2>
+              <section className="today-health">
+                <p>
+                  {t("app.today.budget", {
+                    tokens: new Intl.NumberFormat(getLang()).format(Math.round(data.contextBytes / 4 / 100) * 100),
+                    size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 0 }).format(data.contextBytes / 1024),
+                  })}
+                </p>
+                <span className="meter" role="meter" aria-valuenow={data.contextPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("app.today.contextShare", { percent: data.contextPercent })}>
+                  <span style={{ width: `${Math.min(100, data.contextPercent)}%` }} />
+                </span>
+                <p className="muted small">{t("app.today.contextShare", { percent: data.contextPercent })}</p>
+                {data.issues.length === 0 ? (
+                  <p className="muted small">{t("app.today.healthy")}</p>
+                ) : (
+                  <ul className="today-issues">
+                    {data.issues.map((issue, i) => (
+                      <li key={i}>
+                        <span className="issue-dot" aria-hidden />
+                        <span>{issueText(issue, titleOf)}</span>
+                        {issue.kind === "stale" ? (
+                          <button type="button" className="link-button" onClick={() => void archive(issue.path)}>
+                            {t("app.note.archive")}
+                          </button>
+                        ) : (
+                          "path" in issue && (
+                            <a className="link-button" href={noteHref(issue.path)} onClick={onLinkClick}>
+                              {t("app.today.open")}
+                            </a>
+                          )
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </article>
+      <aside className="note-aside" aria-label={t("app.note.details")}>
+        {data && data.proposals > 0 && (
+          <section className="card side-card side-card-accent">
+            <h2 className="eyebrow eyebrow-accent">{t("app.today.waiting")}</h2>
+            <p className="small">{tn("app.today.proposals", data.proposals)}</p>
+            <a className="link-button" href={hrefOf({ page: "proposals" })} onClick={onLinkClick}>
+              {t("app.today.openProposals")} <ArrowRight size={15} aria-hidden />
+            </a>
+          </section>
+        )}
+        <section className="card side-card">
+          <h2 className="eyebrow">{since ? tn("app.today.sinceVisit", recent.length) : t("app.today.lately")}</h2>
+          {recent.length === 0 ? (
+            <p className="muted small">{t("app.today.nothingNew")}</p>
+          ) : (
+            <ul className="writers">
+              {recent.slice(0, 4).map((c) => (
+                <li key={c.sha}>
+                  <AssistantBadge name={c.label} client={c.client} size={32} />
+                  <span>
+                    <span className="writer-subject">{c.subject}</span>
+                    <span className="writer-meta">
+                      {c.label} · {ago(c.date)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <a className="link-button" href={hrefOf({ page: "activity" })} onClick={onLinkClick}>
+            {t("app.connections.allActivity")} <ArrowRight size={15} aria-hidden />
+          </a>
+        </section>
+      </aside>
+    </>
+  );
+}
+
+function issueText(issue: Today["issues"][number], titleOf: (path: string) => string): string {
+  switch (issue.kind) {
+    case "contextLarge":
+      return t("app.health.contextLarge", { percent: issue.percent });
+    case "indexFull":
+      return t("app.health.indexFull", { count: issue.count, limit: issue.limit });
+    case "noteLarge":
+      return t("app.health.noteLarge", { title: titleOf(issue.path), kb: issue.kb });
+    case "noSummary":
+      return t("app.health.noSummary", { title: titleOf(issue.path) });
+    case "stale":
+      return t("app.health.stale", { title: titleOf(issue.path), days: issue.days });
+    case "untitled":
+      return tn("app.health.untitled", issue.count, { title: titleOf(issue.path) });
+    case "brokenLink":
+      return t("app.health.brokenLink", { title: titleOf(issue.path), target: issue.target });
+  }
 }
 
 // ---- notebooks: lessons and journals as a list of entries, newest first --------------------

@@ -85,6 +85,34 @@ export interface MemoryEntry {
   protected: boolean;
 }
 
+export interface ProjectCard {
+  path: string;
+  version: string | null;
+  title: string;
+  status: string | null;
+  summary: string | null;
+  next: Array<{ line: number; text: string }>;
+  open: number;
+  updated: string | null;
+}
+
+export type HealthIssue =
+  | { kind: "contextLarge"; path: string; percent: number }
+  | { kind: "noteLarge"; path: string; kb: number }
+  | { kind: "noSummary"; path: string }
+  | { kind: "stale"; path: string; days: number }
+  | { kind: "untitled"; path: string; count: number }
+  | { kind: "brokenLink"; path: string; target: string }
+  | { kind: "indexFull"; count: number; limit: number };
+
+export interface Today {
+  proposals: number;
+  projects: ProjectCard[];
+  contextBytes: number;
+  contextPercent: number;
+  issues: HealthIssue[];
+}
+
 export interface MemoryIndex {
   commit: string;
   proposals: number;

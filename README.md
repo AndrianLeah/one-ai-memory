@@ -123,8 +123,8 @@ Apps that show MCP prompts as commands (Claude among them) offer three to connec
 
 Open the Worker's address in any browser, phone included, and sign in with GitHub. Your changes are commits under your GitHub name, and you can edit protected files too: the protection is for the assistants. Light and dark themes.
 
-- **Memory**: browse, read, edit, create, rename, move and delete notes. Rules show as cards you can edit one by one, next steps can be ticked on the page, a project opens with its status, and lessons read as a list; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
-- **Proposals**: approve, reword or discard what the assistants propose in `proposals.md`: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant.
+- **Memory**: opens on Today: what waits for you, each project's status and next steps, and the memory's health (how much of it every chat loads, and what to tidy). Browse, read, edit, create, rename, move, archive and delete notes; rules show as cards you can edit one by one, next steps can be ticked on the page, each note lists the notes that mention it, and lessons read as a list; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
+- **Proposals**: approve, reword or discard what the assistants propose in `proposals.md`: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant. **Import** turns the memories of another assistant (ChatGPT's list, for example) into proposals.
 - **Activity**: every change, by you and your assistants, with what it changed line by line; undo one, or restore a note as it was from its history.
 - **Connections**: each connected assistant, its permissions, last use and two weeks of activity. Choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or revoke it.
 - **Settings**: protected files, the sensitive-data check, theme and language, and the version (with one-click updates).

@@ -6,7 +6,7 @@ import { invalidate, type PendingProposal, type ProposalKind, type Proposals, re
 import { AssistantBadge } from "../assistants.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, Kbd, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
-import { t, useT } from "../i18n/index.ts";
+import { t, tn, useT } from "../i18n/index.ts";
 import { noteHref, onLinkClick } from "../router.ts";
 import { dayAndTime, shortDate, thisMonthName } from "../time.ts";
 
@@ -18,6 +18,7 @@ export function ProposalsPage() {
   const t = useT();
   const proposals = useApi<Proposals>("/api/proposals");
   const [tab, setTab] = useState<Tab>("pending");
+  const [importing, setImporting] = useState(false);
   const data = proposals.data;
   const thisMonth = new Date().toISOString().slice(0, 7);
   const approvedThisMonth = data?.decided.filter((d) => d.decision === "approved" && d.date.startsWith(thisMonth)).length ?? 0;
@@ -31,6 +32,10 @@ export function ProposalsPage() {
           <h1>{t("app.title.proposals")}</h1>
           <p className="page-lede">{t("app.proposals.lede")}</p>
         </div>
+        <span className="page-head-actions">
+          <Button kind="secondary" onClick={() => setImporting(true)}>
+            {t("app.import.open")}
+          </Button>
         <Segmented<Tab>
           label={t("app.proposals.status")}
           value={tab}
@@ -48,7 +53,9 @@ export function ProposalsPage() {
             { value: "discarded", label: t("app.proposals.tab.discarded") },
           ]}
         />
+        </span>
       </header>
+      <ImportDialog open={importing} onClose={() => setImporting(false)} onDone={() => setTab("pending")} />
 
       <div className="two-columns">
         <div className="stack">
@@ -97,6 +104,76 @@ export function ProposalsPage() {
         </aside>
       </div>
     </div>
+  );
+}
+
+const SOURCES = ["ChatGPT", "Claude", "Gemini", "Copilot"];
+
+/** Memories pasted from another assistant become proposals for context.md, reviewed here one by one. */
+function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+  const t = useT();
+  const [source, setSource] = useState(SOURCES[0]!);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setText("");
+  }, [open]);
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      const result = await request<{ added: number; duplicates: number; sensitive: number }>("POST", "/api/import", { source, text });
+      toast(
+        [tn("app.import.added", result.added), result.duplicates && tn("app.import.duplicates", result.duplicates), result.sensitive && tn("app.import.sensitive", result.sensitive)]
+          .filter(Boolean)
+          .join(" · "),
+        result.added ? "success" : undefined,
+      );
+      invalidate("/api/proposals", "/api/memory");
+      onDone();
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("app.import.title")}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>
+            {t("app.common.cancel")}
+          </Button>
+          <Button kind="primary" busy={busy} disabled={!text.trim()} onClick={send}>
+            {t("app.import.confirm")}
+          </Button>
+        </>
+      }
+    >
+      <div className="form-stack">
+        <label className="field">
+          <span>{t("app.import.from")}</span>
+          <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
+            {SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+            <option value={t("app.import.other")}>{t("app.import.other")}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t("app.import.memories")}</span>
+          <textarea className="input mono" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <p className="muted small">{t("app.import.help")}</p>
+      </div>
+    </Dialog>
   );
 }
 
