@@ -109,6 +109,11 @@ export interface Change {
   sensitive: boolean;
 }
 
+export interface CommitDetail extends Change {
+  parent: string | null;
+  files: Array<{ path: string; status: string; previous: string | null; patch: string | null }>;
+}
+
 export interface SearchHit {
   path: string;
   title: string | null;

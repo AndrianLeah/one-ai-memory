@@ -15,6 +15,7 @@ import {
   useApi,
 } from "../api.ts";
 import { AssistantBadge, BadgeStack } from "../assistants.tsx";
+import { ChangeRow } from "../components/changes.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
@@ -458,7 +459,7 @@ function Note({
         )}
       </aside>
 
-      <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} commits={commits} title={title} />
+      <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} commits={commits} title={title} file={file.data} />
       {file.data && <MoveDialog open={moving} onClose={() => setMoving(false)} file={file.data} files={files} />}
     </>
   );
@@ -1062,22 +1063,67 @@ function NewNoteDialog({ open, onClose, files, proposalsFile }: { open: boolean;
   );
 }
 
-function HistoryDialog({ open, onClose, commits, title }: { open: boolean; onClose: () => void; commits: Change[]; title: string }) {
+function HistoryDialog({
+  open,
+  onClose,
+  commits,
+  title,
+  file,
+}: {
+  open: boolean;
+  onClose: () => void;
+  commits: Change[];
+  title: string;
+  file: MemoryFile | undefined;
+}) {
   const t = useT();
+  const [openSha, setOpenSha] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setOpenSha(null);
+      setConfirm(null);
+    }
+  }, [open]);
+
+  const restore = async (sha: string) => {
+    if (!file) return;
+    if (confirm !== sha) return setConfirm(sha);
+    setBusy(true);
+    try {
+      await request("POST", "/api/restore", { path: file.path, sha, version: file.version });
+      toast(t("app.history.restored"), "success");
+      invalidate("/api/memory", `/api/file?path=${encodeURIComponent(file.path)}`, "/api/history", "/api/activity");
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+      setConfirm(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Dialog open={open} onClose={onClose} title={t("app.history.title", { title })} wide>
-      <ul className="timeline">
-        {commits.map((c) => (
-          <li key={c.sha}>
-            <AssistantBadge name={c.client === "web" ? t("app.you") : c.label} client={c.client} size={30} />
-            <span>
-              <span className="writer-subject">{c.subject}</span>
-              <span className="writer-meta">
-                {c.client === "web" ? t("app.youFromApp") : c.client ? `${c.label} · ${c.client}` : c.label} · {dayAndTime(c.date)}
-                {c.sensitive && <span className="tag tag-warning">{t("app.history.sensitive")}</span>}
-              </span>
-            </span>
-          </li>
+      <ul className="changes">
+        {commits.map((c, i) => (
+          <ChangeRow
+            key={c.sha}
+            change={c}
+            when={dayAndTime(c.date)}
+            open={openSha === c.sha}
+            onToggle={() => setOpenSha(openSha === c.sha ? null : c.sha)}
+            actions={
+              i === 0 || !file
+                ? undefined
+                : () => (
+                    <Button kind="secondary" busy={busy} onClick={() => restore(c.sha)}>
+                      {confirm === c.sha ? t("app.history.restoreConfirm") : t("app.history.restore")}
+                    </Button>
+                  )
+            }
+          />
         ))}
       </ul>
     </Dialog>

@@ -438,6 +438,55 @@ describe("editing a note line by line, and moving it", () => {
   });
 });
 
+describe("activity: what changed, undo and restore", () => {
+  const path = "progetti/string-tuner.md";
+  const read = async () => (await web("GET", `/api/file?path=${encodeURIComponent(path)}`)).data;
+
+  it("lists every change, newest first, and shows one with its diff", async () => {
+    github.externalEdit(path, "# String Tuner\n\nAccordatore per chitarra.\n", "Descrive meglio il progetto", "Claude");
+    const { data } = await web("GET", "/api/activity");
+    assert.equal(data.more, false);
+    assert.equal(data.commits[0].subject, "Descrive meglio il progetto");
+    const detail = (await web("GET", `/api/commit?sha=${data.commits[0].sha}`)).data;
+    assert.deepEqual(
+      detail.files.map((f: { path: string; status: string }) => [f.path, f.status]),
+      [[path, "modified"]],
+    );
+    assert.match(detail.files[0].patch, /^-Accordatore\.$/m);
+    assert.match(detail.files[0].patch, /^\+Accordatore per chitarra\.$/m);
+    assert.equal((await web("GET", "/api/commit?sha=not-a-sha")).status, 400);
+  });
+
+  it("undoes a change, and refuses when the note changed afterwards", async () => {
+    github.externalEdit(path, "# String Tuner\n\nAccordatore per chitarra.\n", "Descrive meglio il progetto", "Claude");
+    const sha = github.head!;
+    assert.equal((await web("POST", "/api/revert", { sha })).status, 200);
+    assert.equal(github.text(path), "# String Tuner\n\nAccordatore.\n");
+    assert.equal(github.commits[0]!.message.split("\n")[0], "Annulla: Descrive meglio il progetto");
+
+    github.externalEdit(path, "# String Tuner\n\nUn'altra cosa.\n");
+    assert.equal((await web("POST", "/api/revert", { sha })).status, 409, "the note changed since");
+    assert.equal(github.text(path), "# String Tuner\n\nUn'altra cosa.\n");
+  });
+
+  it("undoes a new note by deleting it", async () => {
+    github.externalEdit("appunti.md", "# Appunti\n", "Crea appunti.md", "ChatGPT");
+    assert.equal((await web("POST", "/api/revert", { sha: github.head })).status, 200);
+    assert.equal(github.text("appunti.md"), undefined);
+  });
+
+  it("restores a note as it was right after an earlier change", async () => {
+    github.externalEdit(path, "# String Tuner\n\nVersione due.\n");
+    const second = github.head!;
+    github.externalEdit(path, "# String Tuner\n\nVersione tre.\n");
+    const file = await read();
+    assert.equal((await web("POST", "/api/restore", { path, sha: second, version: file.version })).status, 200);
+    assert.equal(github.text(path), "# String Tuner\n\nVersione due.\n");
+    assert.equal(github.commits[0]!.message.split("\n")[0], `Ripristina ${path} (${second.slice(0, 7)})`);
+    assert.equal((await web("POST", "/api/restore", { path, sha: second, version: file.version })).status, 409, "a stale version is refused");
+  });
+});
+
 describe("the memory's language without a wizard installation", () => {
   const ENGLISH_PROPOSALS = `# Rule proposals
 

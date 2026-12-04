@@ -263,6 +263,15 @@ export async function readJson(request: Request): Promise<Record<string, unknown
 
 export const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/** How many changes a page of the activity holds. */
+const ACTIVITY_PAGE = 30;
+
+function commitId(input: unknown): string {
+  const sha = text(input);
+  if (!/^[0-9a-f]{7,64}$/.test(sha)) throw new HttpError(400, "invalidRequest");
+  return sha;
+}
+
 function webPath(input: unknown): string {
   try {
     return normalizePath(text(input));
@@ -597,6 +606,60 @@ async function api(
       const created = await store.put(to, existing.content, { message: message(subject), author });
       await store.remove(from, { version: existing.version, message: message(subject), author });
       return json({ path: to, version: created.version });
+    }
+
+    case "GET /api/activity": {
+      const page = Math.max(1, Math.min(50, Number(query.get("page")) || 1));
+      const commits = (await store.history(undefined, ACTIVITY_PAGE, page)).map(describeCommit);
+      return json({ commits, more: commits.length === ACTIVITY_PAGE });
+    }
+
+    case "GET /api/commit": {
+      const sha = commitId(query.get("sha"));
+      const detail = await store.commit(sha);
+      return json({ ...describeCommit(detail), parent: detail.parent, files: detail.files });
+    }
+
+    /**
+     * Undo one change: every file it touched goes back to how it was before, as new
+     * commits. Refused, with nothing written, when one of them changed since.
+     */
+    case "POST /api/revert": {
+      const body = await readJson(request);
+      const detail = await store.commit(commitId(body.sha));
+      if (!detail.parent) throw new HttpError(400, "cannotRevert");
+      const touched = detail.files.flatMap((f) => (f.status === "renamed" && f.previous ? [f.path, f.previous] : [f.path])).filter((p) => /\.md$/i.test(p));
+      const plan = [];
+      for (const path of touched) {
+        const [after, before, current] = await Promise.all([store.readAt(path, detail.sha), store.readAt(path, detail.parent), store.read(path)]);
+        if ((current?.content ?? null) !== after) throw new HttpError(409, "changedSince", { conflict: true, path });
+        plan.push({ path, before, current });
+      }
+      const memLang = await memoryLang();
+      const subject = `${t(memLang, "undo")}: ${oneLine(detail.message.split("\n")[0] ?? "", 80)}`;
+      for (const { path, before, current } of plan) {
+        if (before === null && current) await store.remove(path, { version: current.version, message: message(subject), author });
+        else if (before !== null) await store.put(path, before, { version: current?.version, message: message(subject), author });
+      }
+      return json({ paths: plan.map((p) => p.path) });
+    }
+
+    /** Puts a note back as it was right after one of its changes. */
+    case "POST /api/restore": {
+      const body = await readJson(request);
+      const path = webPath(body.path);
+      const sha = commitId(body.sha);
+      const content = await store.readAt(path, sha);
+      if (content === null) throw new HttpError(404, "noteMissing");
+      const existing = await store.read(path);
+      if (existing && existing.version !== text(body.version)) throw new ConflictError("changed");
+      if (existing?.content === content) return json({ path, version: existing.version, unchanged: true });
+      const result = await store.put(path, content, {
+        version: existing?.version,
+        message: message(`${t(await memoryLang(), "restore")} ${path} (${sha.slice(0, 7)})`),
+        author,
+      });
+      return json({ path, version: result.version });
     }
 
     case "GET /api/history": {

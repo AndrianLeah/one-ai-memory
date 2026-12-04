@@ -75,6 +75,9 @@ export function ConnectionsPage() {
           })}
         </ul>
         <p className="muted small">{t("app.connections.readsNote")}</p>
+        <a className="link-button" href={hrefOf({ page: "activity" })} onClick={onLinkClick}>
+          {t("app.connections.allActivity")} <ArrowRight size={15} aria-hidden />
+        </a>
       </section>
     </div>
   );

@@ -3030,3 +3030,126 @@ pre,
     transition: none;
   }
 }
+
+/* ---- activity and history: changes that open to show their diff -------------------------- */
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.activity > .card {
+  align-self: stretch;
+}
+
+.activity-day {
+  padding: 18px 22px 6px;
+}
+
+.changes {
+  list-style: none;
+}
+
+.change + .change {
+  border-top: 1px solid var(--line-hairline);
+}
+
+.change-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.change-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.change-text .tag {
+  margin-left: 8px;
+}
+
+.change-time {
+  color: var(--text-tertiary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.change-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 0 14px 40px;
+}
+
+.change-file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.change-path {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 420px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff > span {
+  display: block;
+  padding: 1px 8px;
+  border-radius: 6px;
+}
+
+.diff-hunk {
+  color: var(--text-tertiary);
+}
+
+.diff-ctx {
+  color: var(--text-secondary);
+}
+
+.diff-add {
+  background: var(--success-soft);
+  color: var(--text-primary);
+}
+
+.diff-del {
+  background: var(--danger-soft);
+  color: var(--danger);
+}

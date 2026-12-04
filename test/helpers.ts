@@ -104,6 +104,25 @@ export interface FakeCommit {
   author: { name: string; email: string };
   date: string;
   changed: string[];
+  /** Every file as it was right after this commit. */
+  files: Map<string, Uint8Array>;
+}
+
+/** A unified diff of two texts, whole-file, like GitHub's for small files. */
+function patchOf(before: string, after: string): string {
+  const a = before ? before.split("\n") : [];
+  const b = after ? after.split("\n") : [];
+  const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i]![j] = a[i] === b[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
+  const out: string[] = [`@@ -1,${a.length} +1,${b.length} @@`];
+  let i = 0;
+  let j = 0;
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i] === b[j]) out.push(` ${a[i++]}`), j++;
+    else if (j < b.length && (i === a.length || lcs[i]![j + 1]! >= lcs[i + 1]![j]!)) out.push(`+${b[j++]}`);
+    else out.push(`-${a[i++]}`);
+  }
+  return out.join("\n");
 }
 
 const json = (status: number, body: unknown) =>
@@ -282,6 +301,7 @@ export class FakeGitHub {
       author,
       date: this.now,
       changed,
+      files: new Map(this.files),
     };
     this.commits.unshift(commit);
     return commit;
@@ -348,11 +368,34 @@ export class FakeGitHub {
     if (request.method === "GET" && route === "/commits") {
       const path = url.searchParams.get("path");
       const limit = Number(url.searchParams.get("per_page") ?? 30);
-      const list = this.commits.filter((c) => !path || c.changed.includes(path)).slice(0, limit);
+      const page = Number(url.searchParams.get("page") ?? 1);
+      const list = this.commits.filter((c) => !path || c.changed.includes(path)).slice((page - 1) * limit, page * limit);
       return json(
         200,
         list.map((c) => ({ sha: c.sha, commit: { message: c.message, author: { ...c.author, date: c.date } } })),
       );
+    }
+    if (request.method === "GET" && route.startsWith("/commits/")) {
+      const commit = this.commits.find((c) => c.sha === route.slice("/commits/".length));
+      if (!commit) return json(422, { message: "No commit found for SHA" });
+      const parent = this.commits.find((c) => c.sha === commit.parent);
+      const text = (bytes: Uint8Array | undefined) => (bytes ? fromUtf8(bytes) : "");
+      return json(200, {
+        sha: commit.sha,
+        commit: { message: commit.message, author: { ...commit.author, date: commit.date } },
+        parents: parent ? [{ sha: parent.sha }] : [],
+        files: commit.changed.map((path) => {
+          const before = parent?.files.get(path);
+          const after = commit.files.get(path);
+          return { filename: path, status: !before ? "added" : !after ? "removed" : "modified", patch: patchOf(text(before), text(after)) };
+        }),
+      });
+    }
+    if (request.method === "GET" && route.startsWith("/contents/")) {
+      const path = route.slice("/contents/".length).split("/").map(decodeURIComponent).join("/");
+      const commit = this.commits.find((c) => c.sha === url.searchParams.get("ref"));
+      const bytes = commit?.files.get(path);
+      return bytes ? new Response(bytes, { status: 200 }) : json(404, { message: "Not Found" });
     }
     if (route.startsWith("/contents/") && (request.method === "PUT" || request.method === "DELETE")) {
       const path = route.slice("/contents/".length).split("/").map(decodeURIComponent).join("/");

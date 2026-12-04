@@ -123,6 +123,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 
 - **Memory**: browse, read, edit, create, rename, move and delete notes. Rules show as cards you can edit one by one, next steps can be ticked on the page, a project opens with its status, and lessons read as a list; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
 - **Proposals**: approve, reword or discard what the assistants propose in `proposals.md`: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant.
+- **Activity**: every change, by you and your assistants, with what it changed line by line; undo one, or restore a note as it was from its history.
 - **Connections**: each connected assistant, its permissions, last use and two weeks of activity. Revoke any of them.
 - **Settings**: protected files, the sensitive-data check, theme and language, and the version (with one-click updates).
 

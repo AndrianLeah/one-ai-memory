@@ -8,6 +8,7 @@ import squirrelSmall from "./assets/squirrel-small.svg";
 import { SearchDialog } from "./components/search.tsx";
 import { ErrorNote, IconButton, Kbd, Loading, Toasts, withNodes } from "./components/ui.tsx";
 import { SecurityBanner, updateAvailable, useInstallationReturn, useUpdatedToast } from "./components/updates.tsx";
+import { ActivityPage } from "./pages/activity.tsx";
 import { ConnectPage } from "./pages/connect.tsx";
 import { ConnectionsPage } from "./pages/connections.tsx";
 import { LoginPage } from "./pages/login.tsx";
@@ -63,6 +64,7 @@ const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const TITLES: Record<Route["page"], MessageKey> = {
   memory: "app.title.memory",
   proposals: "app.title.proposals",
+  activity: "app.title.activity",
   connections: "app.title.connections",
   connect: "app.title.connect",
   settings: "app.title.settings",
@@ -123,6 +125,9 @@ function Shell({ session }: { session: Session }) {
               </>
             )}
           </NavItem>
+          <NavItem route={{ page: "activity" }} active={route.page === "activity"}>
+            {t("app.title.activity")}
+          </NavItem>
           <NavItem route={{ page: "connections" }} active={route.page === "connections" || route.page === "connect"}>
             {t("app.title.connections")}
           </NavItem>
@@ -158,6 +163,7 @@ function Shell({ session }: { session: Session }) {
         <SecurityBanner status={version.data} />
         {route.page === "memory" && <MemoryPage path={route.path} index={index} />}
         {route.page === "proposals" && <ProposalsPage />}
+        {route.page === "activity" && <ActivityPage />}
         {route.page === "connections" && <ConnectionsPage />}
         {route.page === "connect" && <ConnectPage />}
         {route.page === "settings" && <SettingsPage />}

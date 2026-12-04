@@ -32,6 +32,8 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - A project whose status and next steps come after other sections opens with a summary of them, and the library shows each project's status under its name.
 - Lessons and journals show as a list of entries, newest first, with a filter; assistants can give each entry a title.
 - New project notes start with a one-line summary, then Status and Next steps; assistants see each note's summary in the memory's index.
+- A new Activity page lists every change to the memory, by you and your assistants, day by day: filter by who made it, open one to see what it changed line by line, and undo it.
+- A note's history shows what each change did, and can restore the note as it was after any of them.
 
 ### Italiano
 
@@ -44,6 +46,8 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Un progetto con stato e prossimi passi dopo altre sezioni si apre con un riassunto, e la libreria mostra lo stato di ogni progetto sotto il nome.
 - Lezioni e diari si leggono come un elenco di voci, dalla più recente, con un filtro; gli assistenti possono dare un titolo a ogni voce.
 - Le nuove note di progetto iniziano con una riga di riassunto, poi Stato e Prossimi passi; gli assistenti vedono il riassunto di ogni nota nell'indice della memoria.
+- La nuova pagina Attività elenca ogni modifica alla memoria, tua e degli assistenti, giorno per giorno: filtra per chi l'ha fatta, aprila per vedere cosa ha cambiato riga per riga, e annullala.
+- La cronologia di una nota mostra cosa ha fatto ogni modifica, e può riportare la nota com'era dopo una qualsiasi di esse.
 
 ## 0.2.1 - 2026-12-03
 
