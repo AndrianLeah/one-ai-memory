@@ -4,13 +4,30 @@
 
 # One AI Memory
 
-**Tell your AI assistants something once, and all of them remember it.** Claude, ChatGPT, Codex, Cursor and the others share one memory: your preferences, your rules, where each project stands, what you learned along the way. The notes are yours, kept privately in your GitHub account.
+**Tell one AI. They all remember.** Claude, ChatGPT, Codex, Cursor and the others share one memory: your preferences, your rules, where each project stands, what you learned along the way. Open a new chat in any app, and it already knows. The notes are yours, kept privately in your GitHub account.
 
 By [Andrian Leah](https://github.com/AndrianLeah). The original project is [github.com/AndrianLeah/one-ai-memory](https://github.com/AndrianLeah/one-ai-memory): if it helps you, [give it a star](https://github.com/AndrianLeah/one-ai-memory) so others can find it.
 
-**[Website](https://andrianleah.github.io/one-ai-memory/)** · [Why it's useful](#why-its-useful) · [Install](#install) · [Connect your assistants](#connect-your-assistants) · [The web interface](#the-web-interface) · [Technical details](TECHNICAL.md)
+**[Website](https://andrianleah.github.io/one-ai-memory/)** · [Is it for you?](#is-it-for-you) · [Why it's useful](#why-its-useful) · [Install](#install) · [Connect your assistants](#connect-your-assistants) · [The web interface](#the-web-interface) · [Technical details](TECHNICAL.md)
+
+> **You, in a new chat a week later:** Let's pick up the website.
+>
+> **ChatGPT without One AI Memory:** Sure! Tell me about it first: which framework does it use, where is it hosted, and what's left to do?
+>
+> **ChatGPT with One AI Memory:** Picking up from Tuesday in Claude: the contact form is next. As your rules say, I'll use pnpm and deploy only from main.
 
 ![The Memory page in the light theme: the note library, a project note opening on its status and next steps, and who wrote it](docs/screenshots/memory.webp)
+
+## Is it for you?
+
+Yes, if you use more than one AI assistant and you're tired of repeating yourself. For example:
+
+- **You write, study or plan with AI.** Your style, your sources and the work in progress come with you to ChatGPT, Claude or Gemini, without pasting them again.
+- **You juggle clients and projects.** Each one keeps its rules and where it stands, ready in any chat. No more explaining the brief from the start.
+- **You code with more than one assistant.** Claude Code, Cursor, Codex: your conventions and each project's next steps follow you from one to the next.
+- **You use AI on your phone and at your desk.** ChatGPT on the go, Claude at your desk: both know the same things about you.
+
+**Probably not for you if** you need a memory shared by a team, a memory service for agents you're building, or a tool that records every chat by itself. Here your assistants save what matters, following the rules you give them.
 
 ## Why it's useful
 
@@ -24,10 +41,6 @@ One AI Memory gives them a single memory that belongs to you:
 - **Your notes, as plain files.** Everything is saved as readable text in a private repository on your GitHub: open it, edit it by hand or in Obsidian, take it anywhere.
 - **Nothing to run, nothing to pay.** It installs from your browser in a few minutes, runs on a free Cloudflare account of your own, and stays free for personal use.
 - **Careful with what it keeps.** Passwords, keys, card numbers and similar data are refused before they are saved.
-
-## Who it's for
-
-For one person who uses several AI assistants and wants them all to know the same things. It isn't a shared memory for a team, a memory service for developers building their own agents, or a recorder that saves every chat by itself: your assistants save what matters, following the rules you give them.
 
 ## Install
 

@@ -22,13 +22,16 @@
     "lang.label": "Lingua",
     "theme.label": "Tema scuro",
 
-    "hero.promise": "Una sola memoria per tutti i tuoi assistenti AI.",
+    "hero.title": "Dillo a un'AI.<br>Lo sanno tutte.",
     "hero.lede":
-      "Claude, ChatGPT, Codex, Cursor e gli altri leggono e scrivono le stesse note: quello che uno mette in memoria, gli altri lo ritrovano, anche se lo chiedi con altre parole. Le note sono tue, al sicuro nel tuo account GitHub.",
+      "Claude, ChatGPT, Codex, Cursor e gli altri condividono una sola memoria: le tue preferenze, le tue regole, a che punto è ogni progetto. Apri una nuova chat in qualsiasi app: sa già tutto.",
+    "hero.free": "Gratis",
+    "hero.private": "Privata, nel tuo GitHub",
+    "hero.open": "Open source",
     "cta.button": "Installa in 3 minuti",
     "cta.newTab": "(si apre Cloudflare in una nuova scheda)",
     "cta.note":
-      'Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
+      'Servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
     "cta.code": "Guarda il codice su GitHub",
 
     // install.html: the guide to Cloudflare's form
@@ -65,6 +68,36 @@
     "live.newest": "dalla più recente",
     "live.foot": "Ogni modifica viene salvata con chi l'ha fatta, e la puoi leggere su GitHub.",
     "writer.claudeWork": "Claude lavoro",
+
+    "diff.eyebrow": "La differenza",
+    "diff.title": "Basta ricominciare da zero",
+    "diff.lede": "La stessa richiesta in una nuova chat, una settimana dopo.",
+    "diff.without": "Senza One AI Memory",
+    "diff.with": "Con One AI Memory",
+    "diff.ctx": "nuova chat, una settimana dopo",
+    "diff.user": "Riprendiamo il sito web.",
+    "diff.without.answer": "Certo! Prima raccontami: che framework usa, dov'è ospitato e cosa resta da fare?",
+    "diff.read": "Ha letto la tua memoria",
+    "diff.with.answer":
+      "Riprendo da martedì su Claude: ora tocca al modulo di contatto. Come dicono le tue regole, uso pnpm e faccio il deploy solo dal branch main.",
+
+    "who.eyebrow": "Per chi è",
+    "who.title": "Fa per te?",
+    "who.lede": "Sì, se usi più di un assistente AI e non ne puoi più di ripeterti.",
+    "who.write.title": "Scrivi, studi o pianifichi con l'AI",
+    "who.write.text":
+      "Il tuo stile, le tue fonti e il lavoro in corso ti seguono in ChatGPT, Claude o Gemini, senza incollarli ogni volta.",
+    "who.clients.title": "Segui più clienti e progetti",
+    "who.clients.text":
+      "Ognuno tiene le sue regole e a che punto è, pronto in qualsiasi chat. Basta rispiegare il brief da capo.",
+    "who.code.title": "Programmi con più di un assistente",
+    "who.code.text":
+      "Claude Code, Cursor, Codex: le tue convenzioni e i prossimi passi di ogni progetto ti seguono dall'uno all'altro.",
+    "who.phone.title": "Usi l'AI sul telefono e alla scrivania",
+    "who.phone.text": "ChatGPT quando sei in giro, Claude alla scrivania: sanno entrambi le stesse cose di te.",
+    "who.not.title": "Probabilmente non fa per te se…",
+    "who.not.text":
+      "ti serve una memoria condivisa da un team, un servizio di memoria per gli agenti che stai costruendo, o uno strumento che registra da solo ogni chat. Qui sono i tuoi assistenti a salvare ciò che conta, seguendo le regole che dai loro.",
 
     "see.eyebrow": "In pratica",
     "see.title": "Vedilo all'opera",

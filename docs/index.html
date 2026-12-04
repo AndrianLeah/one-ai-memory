@@ -41,6 +41,8 @@
     <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2.2h7.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3.5V8h4.5"/></symbol>
     <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></symbol>
     <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.63 5.33 5.87.85-4.25 4.15 1 5.85L12 16.92l-5.25 2.76 1-5.85L3.5 9.68l5.87-.85Z"/></symbol>
@@ -77,17 +79,24 @@
     <section class="hero" aria-labelledby="title">
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <img class="hero-icon rise" src="one-ai-memory.svg" width="96" height="96" alt="" fetchpriority="high">
-          <h1 id="title" class="rise rise-1">One AI Memory</h1>
-          <p class="hero-promise rise rise-2" data-i18n="hero.promise">One memory for all your AI assistants.</p>
-          <p class="hero-lede rise rise-3" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor and the others read and write the same notes: what one of them stores, the others can find again, even when you ask in other words. The notes are yours, kept privately in your GitHub account.</p>
+          <p class="hero-brand rise">
+            <img class="hero-icon" src="one-ai-memory.svg" width="56" height="56" alt="" fetchpriority="high">
+            <span>One AI Memory</span>
+          </p>
+          <h1 id="title" class="rise rise-1" data-i18n-html="hero.title">Tell one AI.<br>They all remember.</h1>
+          <p class="hero-lede rise rise-2" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor and the others share one memory: your preferences, your rules, where each project stands. Open a new chat in any app, and it already knows.</p>
+          <ul class="hero-facts rise rise-3" role="list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="hero.free">Free</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="hero.private">Private, in your GitHub</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="hero.open">Open source</span></li>
+          </ul>
 
           <div class="cta rise rise-4">
             <a class="btn-install" href="install.html">
               <span data-i18n="cta.button">Install in 3 minutes</span>
               <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
             </a>
-            <p class="cta-note" data-i18n-html="cta.note">Free: all you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.</p>
+            <p class="cta-note" data-i18n-html="cta.note">All you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.</p>
             <div class="code-links">
               <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
                 <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
@@ -173,7 +182,110 @@
       </div>
     </section>
 
-    <!-- ================================================================ 3. see it work (A3) -->
+    <!-- ================================================================ 3. the difference -->
+    <section class="section diff" id="difference" aria-labelledby="diff-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="diff.eyebrow">The difference</p>
+          <h2 id="diff-title" data-i18n="diff.title">No more starting from zero</h2>
+          <p class="section-lede" data-i18n="diff.lede">The same request in a new chat, a week later.</p>
+        </div>
+
+        <div class="diff-grid">
+          <figure class="diff-case">
+            <figcaption><span class="tag tag-quiet" data-i18n="diff.without">Without One AI Memory</span></figcaption>
+            <div class="panel diff-panel">
+              <div class="panel-head">
+                <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
+                <span class="panel-app">ChatGPT</span>
+                <span class="panel-ctx" data-i18n="diff.ctx">a new chat, a week later</span>
+              </div>
+              <div class="panel-body">
+                <p class="bubble"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="diff.user">Let's pick up the website.</span></p>
+                <div class="reply">
+                  <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
+                  <div class="reply-body">
+                    <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="diff.without.answer">Sure! Tell me about it first: which framework does it use, where is it hosted, and what's left to do?</span></p>
+                  </div>
+                </div>
+              </div>
+              <p class="composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
+            </div>
+          </figure>
+
+          <figure class="diff-case">
+            <figcaption><span class="tag tag-accent" data-i18n="diff.with">With One AI Memory</span></figcaption>
+            <div class="panel diff-panel">
+              <div class="panel-head">
+                <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
+                <span class="panel-app">ChatGPT</span>
+                <span class="panel-ctx" data-i18n="diff.ctx">a new chat, a week later</span>
+              </div>
+              <div class="panel-body">
+                <p class="bubble"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="diff.user">Let's pick up the website.</span></p>
+                <div class="reply">
+                  <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
+                  <div class="reply-body">
+                    <p class="memory-read"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="diff.read">Read your memory</span></p>
+                    <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="diff.with.answer">Picking up from Tuesday in Claude: the contact form is next. As your rules say, I'll use pnpm and deploy only from main.</span></p>
+                  </div>
+                </div>
+              </div>
+              <p class="composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
+            </div>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ 4. who it's for -->
+    <section class="section who" id="who-its-for" aria-labelledby="who-title">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="who.eyebrow">Who it's for</p>
+          <h2 id="who-title" data-i18n="who.title">Is it for you?</h2>
+          <p class="section-lede" data-i18n="who.lede">Yes, if you use more than one AI assistant and you're tired of repeating yourself.</p>
+        </div>
+
+        <ul class="who-list" role="list">
+          <li class="who-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
+            <div>
+              <h3 data-i18n="who.write.title">You write, study or plan with AI</h3>
+              <p data-i18n="who.write.text">Your style, your sources and the work in progress come with you to ChatGPT, Claude or Gemini, without pasting them again.</p>
+            </div>
+          </li>
+          <li class="who-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-folder"/></svg></span>
+            <div>
+              <h3 data-i18n="who.clients.title">You juggle clients and projects</h3>
+              <p data-i18n="who.clients.text">Each one keeps its rules and where it stands, ready in any chat. No more explaining the brief from the start.</p>
+            </div>
+          </li>
+          <li class="who-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-code"/></svg></span>
+            <div>
+              <h3 data-i18n="who.code.title">You code with more than one assistant</h3>
+              <p data-i18n="who.code.text">Claude Code, Cursor, Codex: your conventions and each project's next steps follow you from one to the next.</p>
+            </div>
+          </li>
+          <li class="who-item">
+            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-phone"/></svg></span>
+            <div>
+              <h3 data-i18n="who.phone.title">You use AI on your phone and at your desk</h3>
+              <p data-i18n="who.phone.text">ChatGPT on the go, Claude at your desk: both know the same things about you.</p>
+            </div>
+          </li>
+        </ul>
+
+        <div class="who-not">
+          <p class="who-not-title" data-i18n="who.not.title">Probably not for you if…</p>
+          <p data-i18n="who.not.text">you need a memory shared by a team, a memory service for agents you're building, or a tool that records every chat by itself. Here your assistants save what matters, following the rules you give them.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ 5. see it work (A3) -->
     <section class="section see" id="see-it-work" aria-labelledby="see-title">
       <div class="wrap">
         <div class="see-head">
@@ -296,7 +408,7 @@
       </div>
     </section>
 
-    <!-- ================================================================ 4. how it works (A4-A6) -->
+    <!-- ================================================================ 6. how it works (A4-A6) -->
     <section class="section how" id="how-it-works" aria-labelledby="how-title">
       <div class="wrap">
         <div class="section-head">
@@ -370,7 +482,7 @@
       </div>
     </section>
 
-    <!-- ================================================================ 5. assistants (A7) -->
+    <!-- ================================================================ 7. assistants (A7) -->
     <section class="section assistants" id="assistants" aria-labelledby="ai-title">
       <div class="wrap">
         <div class="section-head">
@@ -393,7 +505,7 @@
       </div>
     </section>
 
-    <!-- ================================================================ 6. trust (A8) -->
+    <!-- ================================================================ 8. trust (A8) -->
     <section class="section band" id="trust" aria-labelledby="trust-title">
       <div class="wrap">
         <div class="section-head">
@@ -436,7 +548,7 @@
       </div>
     </section>
 
-    <!-- ================================================================ 7. FAQ (A9) -->
+    <!-- ================================================================ 9. FAQ (A9) -->
     <section class="section faq-section" id="faq" aria-labelledby="faq-title">
       <div class="wrap faq-grid">
         <div class="faq-head">
@@ -485,7 +597,7 @@
       </div>
     </section>
 
-    <!-- ================================================================ 8. closing call to action -->
+    <!-- ================================================================ 10. closing call to action -->
     <section class="section closing-section" aria-labelledby="end-title">
       <div class="wrap">
         <div class="closing">
@@ -511,7 +623,7 @@
     </section>
   </main>
 
-  <!-- ================================================================ 9. footer -->
+  <!-- ================================================================ 11. footer -->
   <footer class="footer">
     <div class="wrap footer-inner">
       <a class="brand brand-small" href="./">
