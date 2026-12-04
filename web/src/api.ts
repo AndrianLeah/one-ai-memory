@@ -147,6 +147,18 @@ export interface SearchHit {
   title: string | null;
   score: number;
   snippet: string;
+  /** Found by meaning only: none of the query's words is in it. */
+  byMeaning?: boolean;
+}
+
+/** Search by meaning in Settings (GET /api/semantic, POST /api/semantic/fill). */
+export interface SemanticStatus {
+  state: "off" | "unavailable" | "paused" | "filling" | "ready";
+  indexed: number;
+  total: number;
+  failedAt: string | null;
+  /** The fill step just asked for failed. */
+  error?: string | null;
 }
 
 export type ProposalKind = "add" | "change" | "remove";
@@ -219,6 +231,8 @@ export interface Connections {
 export interface Settings {
   protectedPaths: string[];
   blockSensitive: boolean;
+  /** Search by meaning (Workers AI): on until the owner turns it off. */
+  semanticSearch: boolean;
   source: "saved" | "default";
   repo: string;
   branch: string;

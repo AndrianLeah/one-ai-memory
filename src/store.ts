@@ -80,6 +80,8 @@ export interface StoreOptions {
   fetch?: (input: string, init?: RequestInit) => Promise<Response>;
   /** How the server reaches GitHub, for error messages that point to the right place: the GitHub App (default) or GITHUB_TOKEN. */
   access?: "app" | "token";
+  /** Called after every successful write (the search index follows the memory). */
+  onChange?: () => void;
 }
 
 /** The file changed (or appeared) since the caller read it. */
@@ -103,7 +105,9 @@ export class GitHubStore {
   readonly #cache: CacheKV | undefined;
   readonly #fetch: (input: string, init?: RequestInit) => Promise<Response>;
   readonly #access: "app" | "token";
+  readonly #onChange: (() => void) | undefined;
   #snapshot: Snapshot | undefined;
+  #used = false;
   /** When GITHUB_TOKEN expires, as GitHub reports it on every answer ("2026-12-15 00:00:00 UTC"). */
   tokenExpiration: string | undefined;
 
@@ -116,11 +120,18 @@ export class GitHubStore {
     this.#cache = options.cache;
     this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
     this.#access = options.access ?? "app";
+    this.#onChange = options.onChange;
+  }
+
+  /** Whether this store read the memory (a request that did can check the search index cheaply). */
+  get used(): boolean {
+    return this.#used;
   }
 
   // ---- reads ---------------------------------------------------------------
 
   async snapshot(): Promise<Snapshot> {
+    this.#used = true;
     if (this.#snapshot) return this.#snapshot;
     const commit = await this.headCommit();
     const cached = await this.#cacheGet(commit);
@@ -355,6 +366,7 @@ export class GitHubStore {
     path: string,
     file: MemoryFile | null,
   ): Promise<void> {
+    this.#onChange?.();
     const parents = commit.parents ?? [];
     if (parents.length !== 1 || parents[0]!.sha !== base.commit) {
       this.#snapshot = undefined;

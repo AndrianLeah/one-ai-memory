@@ -15,13 +15,23 @@ import { authHandler } from "./auth.ts";
 import { loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { handleMcp } from "./mcp.ts";
+import searchModule from "./search.wasm";
+import { engineOf, type SearchEngine, type SemanticDeps, workersAiEmbed } from "./semantic.ts";
 import { handleSetup, isSetupRoute } from "./setup.ts";
 import { handleWeb, isWebRoute } from "./web.ts";
+
+let engine: SearchEngine | undefined;
+/** Search by meaning, when the Worker has Workers AI: the module is instantiated once per isolate. */
+function semanticOf(env: Env): SemanticDeps | undefined {
+  if (!env.AI) return undefined;
+  engine ??= engineOf(searchModule);
+  return { engine, embed: workersAiEmbed(env.AI) };
+}
 
 const apiHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>, "fetch"> = {
   fetch(request, env, ctx) {
     const { props, auth } = ctx as unknown as { props: AuthProps; auth?: OAuthResourceAuth };
-    return handleMcp(request, env, { props, scope: auth?.scope ?? [] }, { waitUntil: (p) => ctx.waitUntil(p) });
+    return handleMcp(request, env, { props, scope: auth?.scope ?? [] }, { waitUntil: (p) => ctx.waitUntil(p), semantic: semanticOf(env) });
   },
 };
 
@@ -30,7 +40,7 @@ const defaultHandler: ExportedHandler<Env> & Pick<Required<ExportedHandler<Env>>
   fetch(request, env, ctx) {
     const { pathname } = new URL(request.url);
     if (isSetupRoute(pathname)) return handleSetup(request, env);
-    if (isWebRoute(request)) return handleWeb(request, env);
+    if (isWebRoute(request)) return handleWeb(request, env, { waitUntil: (p) => ctx.waitUntil(p), semantic: semanticOf(env) });
     if (pathname === "/authorize" || pathname === "/callback") return authHandler.fetch!(request, env, ctx);
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("Not found", { status: 404 });

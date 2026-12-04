@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fromBase64, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
 import { findSecret, MemoryError, normalizePath, normalizePrefix, oneLine } from "../src/guard.ts";
 import { fold, queryTerms, searchFiles, statusOf, stripMarkup, summaryOf, titleOf } from "../src/search.ts";
 import { parseTar, readTarGz } from "../src/tar.ts";
+import { stripJsonc } from "../src/update.ts";
 import { buildTar, gzip } from "./helpers.ts";
 
 describe("bytes", () => {
@@ -78,7 +80,14 @@ describe("search", () => {
   ]);
   it("folds accents and case", () => {
     assert.equal(fold("Perché È"), "perche e");
-    assert.deepEqual(queryTerms("Perché, il TUNER!"), ["perche", "il", "tuner"]);
+    assert.deepEqual(queryTerms("Perché, il TUNER!"), ["tuner"]);
+  });
+  it("leaves out words that say nothing, unless they are all there is", () => {
+    assert.deepEqual(queryTerms("in che lingua devo rispondere?"), ["lingua", "devo", "rispondere"]);
+    assert.deepEqual(queryTerms("what is the status of the tuner"), ["status", "tuner"]);
+    assert.deepEqual(queryTerms("the who"), ["the", "who"]);
+    // "per" and "le" no longer make the plants' note match a question about the tuner.
+    assert.deepEqual(searchFiles(files, "precisione per le chitarre?").map((h) => h.path), ["progetti/string-tuner.md"]);
   });
   it("ranks files matching all terms and the path first", () => {
     const hits = searchFiles(files, "chitarra tuner");
@@ -128,5 +137,17 @@ describe("note summaries and statuses", () => {
     assert.equal(stripMarkup("Use `memory_append` for _logs_ and **notes**, not snake_case __bold__."), "Use memory_append for logs and notes, not snake_case bold.");
     assert.equal(summaryOf("# Lessons\n\nAdded with memory_append; each one is *short*.\n"), "Added with memory_append; each one is short.");
     assert.equal(statusOf("# P\n\n## Status\n\n- 2026-12-04: the `npm_config` fix is in\n"), "the npm_config fix is in");
+  });
+});
+
+describe("the local demo's configuration", () => {
+  it("matches the project's wrangler.jsonc, without Workers AI", () => {
+    const read = (path: string) => JSON.parse(stripJsonc(readFileSync(new URL(path, import.meta.url), "utf8"))) as Record<string, any>;
+    const project = read("../wrangler.jsonc");
+    const local = read("./smoke/wrangler.jsonc");
+    assert.equal(local.compatibility_date, project.compatibility_date);
+    assert.deepEqual(local.compatibility_flags, project.compatibility_flags);
+    assert.deepEqual({ ...local.assets, directory: "" }, { ...project.assets, directory: "" });
+    assert.deepEqual([project.ai, local.ai], [{ binding: "AI" }, undefined]);
   });
 });

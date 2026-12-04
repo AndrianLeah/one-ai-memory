@@ -5,12 +5,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { type MemoryIndex, type SearchHit, request, useApi } from "../api.ts";
 import { useT } from "../i18n/index.ts";
 import { navigate, noteHref } from "../router.ts";
-import { Dialog, Kbd } from "./ui.tsx";
+import { Dialog, Kbd, Tag } from "./ui.tsx";
 
 interface Result {
   path: string;
   title: string;
   snippet: string;
+  byMeaning?: boolean;
 }
 
 const fold = (text: string) => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
@@ -39,14 +40,26 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
       return;
     }
     const controller = new AbortController();
+    // Keyword hits as you type; after a pause, the same search by meaning too (it takes a moment more).
+    let byMeaningArrived = false;
     const timer = setTimeout(() => {
       request<{ hits: SearchHit[] }>("GET", `/api/search?q=${encodeURIComponent(words)}`)
-        .then((result) => !controller.signal.aborted && setHits(result.hits))
-        .catch(() => !controller.signal.aborted && setHits([]));
+        .then((result) => !controller.signal.aborted && !byMeaningArrived && setHits(result.hits))
+        .catch(() => !controller.signal.aborted && !byMeaningArrived && setHits([]));
     }, 180);
+    const pause = setTimeout(() => {
+      request<{ hits: SearchHit[]; mode: "hybrid" | "keyword" }>("GET", `/api/search?q=${encodeURIComponent(words)}&meaning=1`)
+        .then((result) => {
+          if (controller.signal.aborted || result.mode !== "hybrid") return;
+          byMeaningArrived = true;
+          setHits(result.hits);
+        })
+        .catch(() => undefined);
+    }, 650);
     return () => {
       controller.abort();
       clearTimeout(timer);
+      clearTimeout(pause);
     };
   }, [query]);
 
@@ -63,7 +76,9 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
           .slice(0, 6)
           .map((f) => ({ path: f.path, title: f.title ?? f.path, snippet: f.path }));
     const seen = new Set(byTitle.map((r) => r.path));
-    const byContent = hits.filter((h) => !seen.has(h.path)).map((h) => ({ path: h.path, title: h.title ?? h.path, snippet: h.snippet }));
+    const byContent = hits
+      .filter((h) => !seen.has(h.path))
+      .map((h) => ({ path: h.path, title: h.title ?? h.path, snippet: h.snippet, byMeaning: h.byMeaning }));
     return [...byTitle, ...byContent];
   }, [hits, index.data, query]);
 
@@ -107,7 +122,10 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             <button type="button" className={i === active ? "active" : ""} onMouseEnter={() => setActive(i)} onClick={() => open_(result.path)}>
               <FileText size={16} aria-hidden />
               <span className="search-result-text">
-                <span className="search-result-title">{result.title}</span>
+                <span className="search-result-title">
+                  {result.title}
+                  {result.byMeaning && <Tag>{t("app.search.byMeaning")}</Tag>}
+                </span>
                 <span className="search-result-snippet">{result.snippet}</span>
               </span>
             </button>

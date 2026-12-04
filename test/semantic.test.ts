@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { describe, it } from "node:test";
+import { searchWasm } from "../scripts/search-wasm.mjs";
+import { searchFiles } from "../src/search.ts";
+import {
+  DIMS,
+  combine,
+  decodeIndex,
+  deleteIndex,
+  encodeIndex,
+  engineOf,
+  failedSince,
+  hybridSearch,
+  isBehind,
+  loadIndex,
+  passagesOf,
+  quantize,
+  refreshIndex,
+  type Semantic,
+} from "../src/semantic.ts";
+import type { Snapshot } from "../src/store.ts";
+import { FakeKV, fakeEmbedder } from "./helpers.ts";
+
+const wasmBytes = readFileSync(new URL("../src/search.wasm", import.meta.url));
+const engine = () => engineOf(new WebAssembly.Module(wasmBytes));
+
+function snapshot(commit: string, files: Record<string, string>): Snapshot {
+  return { commit, files: Object.fromEntries(Object.entries(files).map(([path, content]) => [path, { content, version: `${path}@${content.length}:${content.slice(-8)}` }])) };
+}
+
+function setup() {
+  const kv = new FakeKV();
+  const fake = fakeEmbedder();
+  const semantic: Semantic = { engine: engine(), embed: fake.embed, kv };
+  return { kv, fake, semantic };
+}
+
+const NOTES = {
+  "context.md": "# About me\n\nLives in Turin. Speaks Italian and English.\n\n## Global rules\n\n- Answer in English.\n- Be concise.\n",
+  "projects/string-tuner.md":
+    "# String Tuner\n\nA tuner for guitar and bass, accurate to the cent.\n\n## Status\n\nPitch detection works on desktop; the microphone latency on Android is not calibrated yet.\n",
+  "projects/plant-care.md": "# Plant Care\n\nReminders to water houseplants, with photos.\n\n## Status\n\nPaused until January.\n",
+  // Short, because the fake embedder scores long passages lower than bge-m3 does.
+  "notes/garage.md": "# Garage\n\nCar tyres, brakes.\n",
+};
+
+describe("the search module", () => {
+  it("is the generator's exact bytes, and computes what plain JavaScript computes", () => {
+    assert.deepEqual(new Uint8Array(wasmBytes), searchWasm());
+    const e = engine();
+    e.memory.grow(1);
+    const n = 40;
+    const dims = 64;
+    const words = dims / 32;
+    const q = 0, bits = 1024, vectors = 4096, idx = 16384, out = 20000;
+    const mem = new DataView(e.memory.buffer);
+    const bytes = new Int8Array(e.memory.buffer);
+    for (let i = 0; i < 64; i++) bytes[q + i] = ((i * 13) % 200) - 100;
+    for (let i = 0; i < n * words * 4; i++) bytes[bits + i] = (i * 151) % 256;
+    for (let i = 0; i < n * dims; i++) bytes[vectors + i] = ((i * 37) % 251) - 125;
+    e.hamming(n, words, q, bits, out);
+    const q32 = new Uint32Array(e.memory.buffer, q, words);
+    const b32 = new Uint32Array(e.memory.buffer, bits, n * words);
+    const popcount = (v: number) => v.toString(2).replace(/0/g, "").length;
+    for (let i = 0; i < n; i++) {
+      let expected = 0;
+      for (let w = 0; w < words; w++) expected += popcount((q32[w]! ^ b32[i * words + w]!) >>> 0);
+      assert.equal(mem.getInt32(out + 4 * i, true), expected, `hamming ${i}`);
+    }
+    const chosen = [3, 0, 39, 17];
+    chosen.forEach((v, j) => mem.setInt32(idx + 4 * j, v, true));
+    e.dots(chosen.length, dims, q, idx, vectors, out);
+    chosen.forEach((i, j) => {
+      let expected = 0;
+      for (let k = 0; k < dims; k++) expected += bytes[q + k]! * bytes[vectors + i * dims + k]!;
+      assert.equal(mem.getInt32(out + 4 * j, true), expected, `dots ${j}`);
+    });
+  });
+});
+
+describe("passages", () => {
+  it("cuts a note into its introduction and sections, under its title", () => {
+    const passages = passagesOf("projects/string-tuner.md", NOTES["projects/string-tuner.md"]);
+    assert.deepEqual(
+      passages.map((p) => [p.line, p.heading, p.text.split("\n")[0]]),
+      [
+        [2, "", "String Tuner"],
+        [4, "Status", "String Tuner › Status"],
+      ],
+    );
+    assert.match(passages[1]!.text, /microphone latency/);
+  });
+
+  it("takes lessons one by one, skips headings in code and empty sections, and splits long sections", () => {
+    const lessons = "# Lessons\n\n### 2026-12-01 · npm.cmd\n\nRun npm.cmd in PowerShell.\n\n### Empty\n\n### Code\n\n```sh\n# not a heading\necho hi\n```\n";
+    assert.deepEqual(
+      passagesOf("lessons.md", lessons).map((p) => p.heading),
+      ["2026-12-01 · npm.cmd", "Code"],
+    );
+    const long = `# Long\n\n## Part\n\n${Array.from({ length: 30 }, (_, i) => `Paragraph ${i} ${"word ".repeat(30)}`).join("\n\n")}\n`;
+    const parts = passagesOf("long.md", long);
+    assert.ok(parts.length > 1);
+    assert.ok(parts.every((p) => p.text.length <= 2000 + "Long › Part\n".length));
+    assert.equal(parts[0]!.line, 2);
+  });
+});
+
+describe("vectors", () => {
+  it("keep the cosine similarity through int8 and one scale", () => {
+    const a = Array.from({ length: DIMS }, (_, i) => Math.sin(i * 0.37) + 0.2);
+    const b = Array.from({ length: DIMS }, (_, i) => Math.sin(i * 0.37 + 0.9) + 0.1);
+    const cos = a.reduce((s, x, i) => s + x * b[i]!, 0) / (Math.hypot(...a) * Math.hypot(...b));
+    const qa = quantize(a);
+    const qb = quantize(b);
+    let dot = 0;
+    for (let k = 0; k < DIMS; k++) dot += qa.q[k]! * qb.q[k]!;
+    assert.ok(Math.abs(dot * qa.scale * qb.scale - cos) < 0.01, `${dot * qa.scale * qb.scale} vs ${cos}`);
+    assert.equal(qa.bits.length, DIMS / 32);
+    assert.equal((qa.bits[0]! & 1) === 1, a[0]! > 0);
+  });
+});
+
+describe("the index", () => {
+  it("fills in steps, then follows edits by embedding only what changed", async () => {
+    const { kv, fake, semantic } = setup();
+    const first = snapshot("c1", NOTES);
+    assert.equal(await isBehind(kv, first), true);
+    const step1 = await refreshIndex(semantic, first, 3);
+    assert.deepEqual([step1.complete, step1.passages], [false, 3]);
+    const step2 = await refreshIndex(semantic, first, 64);
+    assert.equal(step2.complete, true);
+    assert.equal(await isBehind(kv, first), false);
+    const total = step2.passages;
+    assert.equal(fake.calls.flat().length, total); // nothing embedded twice
+
+    // An edit to one section: only that passage is embedded again; a deleted note leaves.
+    const { "notes/garage.md": _gone, ...rest } = NOTES;
+    const edited = snapshot("c2", { ...rest, "projects/plant-care.md": NOTES["projects/plant-care.md"].replace("January", "March") });
+    fake.calls.length = 0;
+    const step3 = await refreshIndex(semantic, edited, 64);
+    assert.deepEqual(fake.calls.flat().map((t) => t.split("\n")[0]), ["Plant Care › Status"]);
+    assert.equal(step3.passages, total - 1);
+    const index = await loadIndex(kv);
+    assert.ok(index && !index.header.passages.some(([path]) => path === "notes/garage.md"));
+    assert.equal(index!.header.commit, "c2");
+    // Nothing to do when the index is current.
+    fake.calls.length = 0;
+    await refreshIndex(semantic, edited, 64);
+    assert.equal(fake.calls.length, 0);
+  });
+
+  it("round-trips through its binary format, and refuses anything else", async () => {
+    const { kv, semantic } = setup();
+    await refreshIndex(semantic, snapshot("c1", NOTES), 64);
+    const index = (await loadIndex(kv))!;
+    const again = decodeIndex(encodeIndex(index))!;
+    assert.deepEqual(again.header, index.header);
+    assert.deepEqual([...again.vectors.subarray(0, 50)], [...index.vectors.subarray(0, 50)]);
+    assert.equal(decodeIndex(new ArrayBuffer(16)), null);
+    await deleteIndex(kv);
+    assert.equal(await loadIndex(kv), null);
+  });
+
+  it("remembers a Workers AI failure for an hour, and search answers by keyword meanwhile", async () => {
+    const { kv, semantic } = setup();
+    const broken: Semantic = { ...semantic, embed: async () => Promise.reject(new Error("4006: daily free allocation used up")) };
+    await assert.rejects(refreshIndex(broken, snapshot("c1", NOTES), 64), /4006/);
+    assert.ok(await failedSince(kv));
+    assert.equal(kv.ttls.get("semantic-index:v1:failed"), 3600);
+    const contents = new Map(Object.entries(NOTES));
+    const keyword = searchFiles(contents, "tuner");
+    const result = await hybridSearch(semantic, contents, "tuner", keyword, { allow: () => true, limit: 5 });
+    assert.equal(result.mode, "keyword");
+    assert.equal(result.hits[0]?.path, "projects/string-tuner.md");
+  });
+});
+
+describe("search by meaning", () => {
+  async function ready() {
+    const s = setup();
+    await refreshIndex(s.semantic, snapshot("c1", NOTES), 64);
+    const contents = new Map(Object.entries(NOTES));
+    const search = async (query: string, allow: (path: string) => boolean = () => true) => {
+      let keyword: ReturnType<typeof searchFiles> = [];
+      try {
+        keyword = searchFiles(contents, query);
+      } catch {
+        keyword = [];
+      }
+      return hybridSearch(s.semantic, contents, query, keyword, { allow, limit: 5 });
+    };
+    return { ...s, search };
+  }
+
+  it("finds a note that shares no word with the query", async () => {
+    const { search } = await ready();
+    const result = await search("automobile");
+    assert.equal(result.mode, "hybrid");
+    assert.deepEqual(result.hits.map((h) => [h.path, h.byMeaning]), [["notes/garage.md", true]]);
+    assert.match(result.hits[0]!.snippet, /tyres/);
+  });
+
+  it("keeps exact words first, leaves out what is unrelated, and respects what a connection may see", async () => {
+    const { search } = await ready();
+    const tuner = await search("tuner latency");
+    assert.equal(tuner.hits[0]?.path, "projects/string-tuner.md");
+    assert.equal(tuner.hits[0]?.byMeaning, false);
+    assert.equal((await search("quantum chromodynamics")).hits.length, 0);
+    const hidden = await search("automobile", (path) => !path.startsWith("notes/"));
+    assert.deepEqual(hidden.hits, []);
+  });
+
+  it("ranks by similarity plus a small keyword boost", () => {
+    const contents = new Map([["a.md", "# A\n\nalpha"], ["b.md", "# B\n\nbeta"]]);
+    const hits = combine(
+      [{ path: "a.md", score: 10, snippet: "alpha" }],
+      [
+        { path: "b.md", line: 0, heading: "", score: 0.7 },
+        { path: "a.md", line: 0, heading: "", score: 0.5 },
+      ],
+      contents,
+      5,
+    );
+    assert.deepEqual(hits.map((h) => [h.path, h.score, h.byMeaning]), [
+      ["b.md", 0.7, true],
+      ["a.md", 0.55, false],
+    ]);
+  });
+});

@@ -11,6 +11,7 @@ import { type ConfigEnv, type Lang, loadRuntime } from "./config.ts";
 import { effectiveMode, readAccess } from "./access.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
 import { readName } from "./names.ts";
+import { refreshAfter, type Semantic, type SemanticDeps, type SemanticKV } from "./semantic.ts";
 import { loadSettings } from "./settings.ts";
 import { GitHubStore, type StoreOptions } from "./store.ts";
 import { LAYOUTS, memoryLangOf } from "./templates.ts";
@@ -32,8 +33,10 @@ export interface McpAuth {
 export interface McpOptions {
   /** GitHub API fetch: tests and the smoke worker pass an in-memory GitHub. */
   fetch?: StoreOptions["fetch"];
-  /** Keeps background work (the usage record) alive after the response. */
+  /** Keeps background work (the usage record, the search index) alive after the response. */
   waitUntil?: (promise: Promise<unknown>) => void;
+  /** Search by meaning: the Worker's entry passes it when the Worker has Workers AI. */
+  semantic?: SemanticDeps;
 }
 
 export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, options: McpOptions = {}): Promise<Response> {
@@ -49,6 +52,7 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
   }
   if (!rt.ready || !rt.repo) return new Response("The memory is not set up yet.", { status: 503 });
 
+  let changed = false;
   const store = new GitHubStore({
     repo: rt.repo,
     branch: rt.branch,
@@ -56,6 +60,9 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     cache: env.OAUTH_KV,
     fetch: options.fetch,
     access: rt.access.kind,
+    onChange: () => {
+      changed = true;
+    },
   });
   if (env.OAUTH_KV && auth.props.connectionId) {
     const recorded = recordUse(env.OAUTH_KV, auth.props.connectionId);
@@ -63,6 +70,8 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     else await recorded;
   }
   const settings = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
+  const semantic: Semantic | null =
+    options.semantic && settings.semanticSearch && env.OAUTH_KV ? { ...options.semantic, kv: env.OAUTH_KV as unknown as SemanticKV } : null;
   // The wizard stores the memory's language (from its own files when it already existed).
   const layout = LAYOUTS[rt.installation?.lang ?? (await manualMemoryLang(store))];
   const server = new McpServer(
@@ -87,6 +96,7 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     lessonsFile: layout.lessons,
     journalFolder: layout.journal,
     projectTemplate: layout.projectTemplate,
+    semantic,
   });
 
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -98,6 +108,12 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     return await transport.handleRequest(request);
   } finally {
     await server.close();
+    // The search index follows the memory, after the response.
+    if (semantic && (changed || store.used)) {
+      const step = refreshAfter(semantic, () => store.snapshot(), changed);
+      if (options.waitUntil) options.waitUntil(step);
+      else await step;
+    }
   }
 }
 

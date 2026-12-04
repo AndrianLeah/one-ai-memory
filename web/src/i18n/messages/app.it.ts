@@ -40,6 +40,7 @@ export const appIt = {
   "app.search.results": "Risultati",
   "app.search.recent": "Modificate di recente",
   "app.search.empty": "Nessuna nota contiene queste parole.",
+  "app.search.byMeaning": "per significato",
 
   // ---- notes as Markdown ----
   "app.markdown.when": "Quando: {value}",
@@ -371,6 +372,18 @@ export const appIt = {
   "app.settings.sensitive.exceptionsTitle": "Eccezioni registrate",
   "app.settings.sensitive.commit": "commit {sha}",
   "app.settings.sensitive.historyNote": "Per togliere un dato da GitHub non basta cancellarlo dalla nota: resta nella cronologia del repository.",
+  "app.settings.semantic.title": "Ricerca per significato",
+  "app.settings.semantic.text":
+    "Gli assistenti e Ctrl K trovano anche le note scritte con altre parole o in un'altra lingua. Per riuscirci il testo delle note passa da Workers AI, nel tuo account Cloudflare: la quota gratuita di ogni giorno basta molte volte.",
+  "app.settings.semantic.on": "Ricerca per significato attivata",
+  "app.settings.semantic.off": "Ricerca per significato disattivata: il suo indice è stato eliminato",
+  "app.settings.semantic.ready": "Pronta · {n} passaggi indicizzati",
+  "app.settings.semantic.filling": "Preparo l'indice: {indexed} di {total} passaggi. Continua finché questa pagina è aperta, e da solo mentre la memoria viene usata.",
+  "app.settings.semantic.paused":
+    "Workers AI non ha risposto, forse perché la quota gratuita di oggi è finita. Intanto la ricerca funziona per parole, e riprova entro un'ora.",
+  "app.settings.semantic.unavailable":
+    "Questo Worker non è collegato a Workers AI, quindi la ricerca funziona solo per parole. Il collegamento arriva con il wrangler.jsonc del progetto (il binding \"ai\"): installa l'ultima versione.",
+  "app.settings.semantic.offNote": "La ricerca funziona solo per parole.",
   "app.settings.appearance.title": "Aspetto",
   "app.settings.appearance.theme": "Tema",
   "app.settings.appearance.light": "Chiaro",

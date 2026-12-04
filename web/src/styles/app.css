@@ -1700,6 +1700,14 @@ pre,
   font-weight: 600;
 }
 
+/* "by meaning": a result that shares no word with the query. */
+.search-result-title .tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  font-size: 11.5px;
+  vertical-align: 1px;
+}
+
 .search-result-snippet {
   overflow: hidden;
   color: var(--text-tertiary);

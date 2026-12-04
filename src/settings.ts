@@ -13,6 +13,8 @@ export interface Settings {
   protectedPaths: string[];
   /** Refuse writes that look like secrets or sensitive data, unless the user insists (allow_sensitive). */
   blockSensitive: boolean;
+  /** Search by meaning too (src/semantic.ts): on until the owner turns it off. */
+  semanticSearch: boolean;
 }
 
 export interface LoadedSettings extends Settings {
@@ -27,6 +29,7 @@ export async function loadSettings(kv: CacheKV | undefined, protectedDefault: st
   const fallback: LoadedSettings = {
     protectedPaths: parseProtectedPaths(protectedDefault),
     blockSensitive: true,
+    semanticSearch: true,
     source: "default",
   };
   if (!kv) return fallback;
@@ -42,15 +45,21 @@ export async function loadSettings(kv: CacheKV | undefined, protectedDefault: st
       ? saved.protectedPaths.filter((p): p is string => typeof p === "string")
       : fallback.protectedPaths,
     blockSensitive: saved.blockSensitive !== false,
+    semanticSearch: saved.semanticSearch !== false,
     source: "saved",
   };
 }
 
 /** Validates and stores new settings; returns them as they will apply. */
-export async function saveSettings(kv: AppKV, input: { protectedPaths?: unknown; blockSensitive?: unknown }): Promise<Settings> {
+export async function saveSettings(
+  kv: AppKV,
+  input: { protectedPaths?: unknown; blockSensitive?: unknown; semanticSearch?: unknown },
+  current: Pick<Settings, "semanticSearch"> = { semanticSearch: true },
+): Promise<Settings> {
   if (!Array.isArray(input.protectedPaths) || typeof input.blockSensitive !== "boolean") {
     throw new HttpError(400, "settingsInvalid");
   }
+  if (input.semanticSearch !== undefined && typeof input.semanticSearch !== "boolean") throw new HttpError(400, "settingsInvalid");
   if (input.protectedPaths.length > MAX_PROTECTED) throw new HttpError(400, "settingsTooMany", { max: String(MAX_PROTECTED) });
   const protectedPaths = [
     ...new Set(
@@ -64,7 +73,9 @@ export async function saveSettings(kv: AppKV, input: { protectedPaths?: unknown;
       }),
     ),
   ];
-  const settings: Settings = { protectedPaths, blockSensitive: input.blockSensitive };
+  // An older page sends no semanticSearch: it stays as it was.
+  const semanticSearch = typeof input.semanticSearch === "boolean" ? input.semanticSearch : current.semanticSearch;
+  const settings: Settings = { protectedPaths, blockSensitive: input.blockSensitive, semanticSearch };
   await kv.put(KEY, JSON.stringify(settings));
   return settings;
 }

@@ -46,6 +46,17 @@ import { effectiveMode, forgetAccess, parseFolders, parseMode, readAccess, saveA
 import { backlinksOf, healthOf, importLines, projectsOf } from "./health.ts";
 import { forgetName, MAX_NAME, readName, saveName } from "./names.ts";
 import { searchFiles, statusOf, titleOf } from "./search.ts";
+import {
+  deleteIndex,
+  hybridSearch,
+  refreshAfter,
+  refreshIndex,
+  type Semantic,
+  type SemanticDeps,
+  type SemanticKV,
+  semanticStatus,
+  STEP_FILL,
+} from "./semantic.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
@@ -66,6 +77,16 @@ export interface WebOptions {
   fetch?: StoreOptions["fetch"];
   /** The configuration, when the caller already loaded it. */
   runtime?: Runtime;
+  /** Keeps background work (the search index) alive after the response. */
+  waitUntil?: (promise: Promise<unknown>) => void;
+  /** Search by meaning: the Worker's entry passes it when the Worker has Workers AI. */
+  semantic?: SemanticDeps;
+}
+
+/** What a request did with the memory, so the search index can follow it after the response. */
+interface StoreTrack {
+  store?: GitHubStore;
+  changed: boolean;
 }
 
 export interface WebSession {
@@ -110,10 +131,33 @@ export async function handleWeb(request: Request, env: WebEnv, options: WebOptio
     const session = await readSession(request, env, rt.allowedUserId);
     if (!session) return json({ error: t(lang, "signIn"), signedOut: true, setup: !rt.ready }, 401);
     if (!rt.ready) return json({ error: t(lang, "notReady"), setup: true }, 503);
-    return await api(request, url, env, rt, lang, session, options);
+    const track: StoreTrack = { changed: false };
+    try {
+      return await api(request, url, env, rt, lang, session, options, track);
+    } finally {
+      await followIndex(env, options, track);
+    }
   } catch (error) {
     return errorResponse(error, lang);
   }
+}
+
+/** Search by meaning for this Worker, when it has Workers AI and the owner left it on. */
+async function semanticFor(env: WebEnv, options: WebOptions): Promise<Semantic | null> {
+  if (!options.semantic) return null;
+  const { semanticSearch } = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
+  return semanticSearch ? { ...options.semantic, kv: env.OAUTH_KV as unknown as SemanticKV } : null;
+}
+
+/** After a request that read or changed the memory: a step of the search index, after the response. */
+async function followIndex(env: WebEnv, options: WebOptions, track: StoreTrack): Promise<void> {
+  const store = track.store;
+  if (!store || !(track.changed || store.used)) return;
+  const semantic = await semanticFor(env, options);
+  if (!semantic) return;
+  const step = refreshAfter(semantic, () => store.snapshot(), track.changed);
+  if (options.waitUntil) options.waitUntil(step);
+  else await step;
 }
 
 export function errorResponse(error: unknown, lang: Lang): Response {
@@ -329,18 +373,23 @@ async function api(
   lang: Lang,
   { id: sessionId, session }: { id: string; session: WebSession },
   options: WebOptions,
+  track: StoreTrack = { changed: false },
 ): Promise<Response> {
   // Created on first use: signing out, the session and the connections work even when GitHub refuses a token.
   let memo: GitHubStore | undefined;
   const getStore = async (): Promise<GitHubStore> =>
-    (memo ??= new GitHubStore({
-      repo: rt.repo!,
-      branch: rt.branch,
-      token: await rt.githubToken(),
-      cache: env.OAUTH_KV,
-      fetch: options.fetch,
-      access: rt.access.kind,
-    }));
+    (memo ??= track.store =
+      new GitHubStore({
+        repo: rt.repo!,
+        branch: rt.branch,
+        token: await rt.githubToken(),
+        cache: env.OAUTH_KV,
+        fetch: options.fetch,
+        access: rt.access.kind,
+        onChange: () => {
+          track.changed = true;
+        },
+      }));
   const memoryPaths = async () => Object.keys((await (await getStore()).snapshot()).files);
   /**
    * The language the memory is written in: commit subjects and new rules follow it.
@@ -516,7 +565,11 @@ async function api(
 
     case "PUT /api/settings": {
       const body = await readJson(request);
-      return json(await saveSettings(env.OAUTH_KV, body));
+      const before = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
+      const saved = await saveSettings(env.OAUTH_KV, body, before);
+      // Turned off: the vectors go. Turned back on, the index fills again from Settings.
+      if (before.semanticSearch && !saved.semanticSearch) await deleteIndex(env.OAUTH_KV as unknown as SemanticKV);
+      return json(saved);
     }
 
     // Versions and updates don't need the memory: they work even when GitHub refuses its token.
@@ -809,16 +862,44 @@ async function api(
 
     case "GET /api/search": {
       const words = (query.get("q") ?? "").trim();
-      if (words.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return json({ hits: [] });
+      if (words.replace(/[^\p{L}\p{N}]/gu, "").length < 2) return json({ hits: [], mode: "keyword" });
       const { files } = await store.snapshot();
       const contents = new Map(Object.entries(files).map(([p, f]) => [p, f.content]));
-      let hits: ReturnType<typeof searchFiles> = [];
+      const limit = Math.min(25, Number(query.get("limit")) || 12);
+      let keyword: ReturnType<typeof searchFiles> = [];
       try {
-        hits = searchFiles(contents, words, { limit: Math.min(25, Number(query.get("limit")) || 12) });
+        keyword = searchFiles(contents, words, { limit: 25 });
       } catch {
-        hits = []; // a query without real words
+        keyword = []; // a query without real words
       }
-      return json({ hits: hits.map((h) => ({ ...h, title: titleOf(files[h.path]!.content) || null })) });
+      // As you type: keyword hits at once; "meaning=1" (after a pause) adds search by meaning.
+      const semantic = query.get("meaning") === "1" ? await semanticFor(env, options) : null;
+      const { mode, hits } = semantic
+        ? await hybridSearch(semantic, contents, words, keyword, { allow: () => true, limit })
+        : { mode: "keyword" as const, hits: keyword.slice(0, limit).map((h) => ({ ...h, byMeaning: false })) };
+      return json({ mode, hits: hits.map((h) => ({ ...h, title: titleOf(files[h.path]!.content) || null })) });
+    }
+
+    case "GET /api/semantic":
+    case "POST /api/semantic/fill": {
+      // Settings shows the index's state, and fills it a step at a time while it is open.
+      const settings = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
+      const semantic = await semanticFor(env, options);
+      const snapshot = await store.snapshot();
+      let error: string | null = null;
+      if (route === "POST /api/semantic/fill" && semantic) {
+        try {
+          await refreshIndex(semantic, snapshot, STEP_FILL);
+        } catch (failure) {
+          console.warn("Could not fill the search index", failure);
+          error = "failed";
+        }
+      }
+      const status = await semanticStatus(env.OAUTH_KV as unknown as SemanticKV, snapshot, {
+        enabled: settings.semanticSearch,
+        available: Boolean(options.semantic),
+      });
+      return json({ ...status, error });
     }
 
     case "GET /api/proposals": {

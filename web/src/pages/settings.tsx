@@ -1,8 +1,8 @@
-/** Settings: what assistants may change, the sensitive-data check, the look and language, where the memory lives, the version. */
+/** Settings: what assistants may change, the sensitive-data check, the look and language, search by meaning, where the memory lives, the version. */
 
 import { ArrowRight, ExternalLink, Lock, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { invalidate, request, type Settings, useApi } from "../api.ts";
+import { invalidate, request, type SemanticStatus, type Settings, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
 import { Button, Dialog, ErrorNote, Loading, Segmented, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
 import { VersionCard } from "../components/updates.tsx";
@@ -38,14 +38,14 @@ export function SettingsPage() {
 
   const appName = data?.access.kind === "app" ? data.access.name : null;
 
-  const save = async (next: Pick<Settings, "protectedPaths" | "blockSensitive">, done: string) => {
+  const save: Save = async (next, done) => {
     try {
       await request("PUT", "/api/settings", next);
       toast(done, "success");
     } catch (e) {
       toast((e as Error).message, "danger");
     } finally {
-      invalidate("/api/settings", "/api/memory", "/api/file");
+      invalidate("/api/settings", "/api/memory", "/api/file", "/api/semantic");
     }
   };
 
@@ -68,6 +68,7 @@ export function SettingsPage() {
           </div>
           <div className="stack">
             <AppearanceCard />
+            <SemanticCard settings={data} save={save} />
             <WhereCard settings={data} />
             {versionFirst === false && <VersionCard appName={appName} />}
           </div>
@@ -77,7 +78,7 @@ export function SettingsPage() {
   );
 }
 
-type Save = (next: Pick<Settings, "protectedPaths" | "blockSensitive">, done: string) => Promise<void>;
+type Save = (next: Pick<Settings, "protectedPaths" | "blockSensitive"> & { semanticSearch?: boolean }, done: string) => Promise<void>;
 
 function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) {
   const t = useT();
@@ -201,6 +202,61 @@ function SensitiveCard({ settings, save }: { settings: Settings; save: Save }) {
         </ul>
         <p className="muted small">{t("app.settings.sensitive.historyNote")}</p>
       </Dialog>
+    </section>
+  );
+}
+
+/** Search by meaning: the switch, and how far the index is. While it fills, this page fills it a step at a time. */
+function SemanticCard({ settings, save }: { settings: Settings; save: Save }) {
+  const t = useT();
+  const loaded = useApi<SemanticStatus>("/api/semantic");
+  const [live, setLive] = useState<SemanticStatus | null>(null);
+  const status = live ?? loaded.data;
+
+  useEffect(() => {
+    if (status?.state !== "filling") return;
+    let stopped = false;
+    const timer = setTimeout(() => {
+      request<SemanticStatus>("POST", "/api/semantic/fill")
+        .then((next) => !stopped && setLive(next))
+        .catch(() => undefined); // the next visit goes on from here
+    }, 300);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [status]);
+
+  const percent = status && status.total ? Math.round((Math.min(status.indexed, status.total) / status.total) * 100) : 0;
+  return (
+    <section className="card settings-card">
+      <div className="card-title-row">
+        <h2 className="card-title">{t("app.settings.semantic.title")}</h2>
+        <Toggle
+          label={t("app.settings.semantic.title")}
+          checked={settings.semanticSearch}
+          onChange={async (semanticSearch) => {
+            await save(
+              { protectedPaths: settings.protectedPaths, blockSensitive: settings.blockSensitive, semanticSearch },
+              semanticSearch ? t("app.settings.semantic.on") : t("app.settings.semantic.off"),
+            );
+            setLive(null);
+          }}
+        />
+      </div>
+      <p className="muted">{t("app.settings.semantic.text")}</p>
+      {status?.state === "ready" && <p className="muted small">{t("app.settings.semantic.ready", { n: status.indexed })}</p>}
+      {status?.state === "filling" && (
+        <>
+          <span className="meter" role="meter" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label={t("app.settings.semantic.title")}>
+            <span style={{ width: `${percent}%` }} />
+          </span>
+          <p className="muted small">{t("app.settings.semantic.filling", { indexed: Math.min(status.indexed, status.total), total: status.total })}</p>
+        </>
+      )}
+      {status?.state === "paused" && <p className="warning-note">{t("app.settings.semantic.paused")}</p>}
+      {status?.state === "unavailable" && <p className="warning-note">{t("app.settings.semantic.unavailable")}</p>}
+      {status?.state === "off" && <p className="muted small">{t("app.settings.semantic.offNote")}</p>}
     </section>
   );
 }

@@ -127,7 +127,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 - **Proposals**: approve, reword or discard what the assistants propose in `proposals.md`: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant. **Import** turns the memories of another assistant (ChatGPT's list, for example) into proposals.
 - **Activity**: every change, by you and your assistants, with what it changed line by line; undo one, or restore a note as it was from its history.
 - **Connections**: each connected assistant, its permissions, last use and two weeks of activity. Choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or revoke it.
-- **Settings**: protected files, the sensitive-data check, theme and language, and the version (with one-click updates).
+- **Settings**: protected files, the sensitive-data check, theme and language, search by meaning, and the version (with one-click updates).
 
 <table>
   <tr>
@@ -168,6 +168,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 - **Project files** (`projects/<name>.md`) each have a "Project rules" section, read by whoever works on that project. Each rule can say when it applies and why, so it isn't applied where it doesn't belong.
 - **Protected files** can't be changed by assistants. At first only `context.md` is protected; you choose the rest in Settings.
 - **Eight tools**: `memory_context`, `memory_search`, `memory_read`, `memory_history`, `memory_write`, `memory_edit`, `memory_append`, `memory_delete`. The write tools appear only for connections allowed to write; a connection that proposes changes gets `memory_append`, for the proposals file only.
+- **Search by meaning.** `memory_search` and Ctrl K also find notes written with other words or in another language, next to the usual search by keyword. Each section of a note becomes a vector (Workers AI's bge-m3 model), kept in the Worker's KV; it costs nothing within Workers AI's daily free allowance. On by default; turning it off in Settings deletes the vectors.
 - **No lost work.** Replacing a file needs the version the assistant read, so one assistant can't overwrite another's changes.
 - **The same for every client.** The rules of use come back in `memory_context`'s result, which every client passes to its model, and the server enforces the limits (protected files, versions, sensitive data, paths) whatever the model does.
 
@@ -177,6 +178,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 - **Minimal access to GitHub.** A private GitHub App installed on the memory repository only (and, for one-click updates, your copy of the project), using one-hour tokens that can read and write one repository's files and nothing else. Public repositories are refused as the memory, and your copy of the project is never used as one. The app's key and a cache of your notes live in your Cloudflare KV, so keep that account safe.
 - **Standard OAuth.** Cloudflare's official library, with PKCE; tokens are stored only as hashes.
 - **Sensitive data refused.** Passwords, API keys, tokens, private keys, card numbers, IBANs and Italian tax codes are blocked, using checksums to avoid false alarms. You can allow a single write on purpose, and the commit records it. Free-form personal data (health, details about others) can't be detected, so the rules forbid it instead, and the filter doesn't clean what is already in the git history.
+- **Search by meaning stays in your account.** With it on, the text of your notes goes to Workers AI, in your own Cloudflare account, to be turned into vectors; nothing goes to a third party. Turn it off in Settings and search works by keyword only.
 - **A locked-down interface.** A strict session cookie, and notes never run code: no raw HTML, a strict Content Security Policy.
 - **Checked paths, few dependencies.** Only `.md` files up to 200 KB, no hidden folders. Every dependency is pinned to an exact version.
 

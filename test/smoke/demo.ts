@@ -24,7 +24,8 @@ import { handleMcp } from "../../src/mcp.ts";
 import { handleSetup, isSetupRoute } from "../../src/setup.ts";
 import { compareVersions, parseVersion, VERSION, VERSION_URL, type VersionState } from "../../src/version.ts";
 import { createSession, handleWeb, isWebRoute, json, type WebEnv } from "../../src/web.ts";
-import { FakeGitHub, FakeKV } from "../helpers.ts";
+import type { SearchEngine, SemanticDeps } from "../../src/semantic.ts";
+import { FakeGitHub, FakeKV, fakeEmbedder } from "../helpers.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -33,6 +34,15 @@ const via = (subject: string, label: string, client: string) => `${subject}\n\nv
 
 const github = new FakeGitHub();
 const kv = new FakeKV();
+/**
+ * Search by meaning with a fake embedder: the demo has no Workers AI (and needs no
+ * Cloudflare sign-in). demo-worker.ts passes the WebAssembly module; without it
+ * (test/demo.test.ts, in Node) the demo searches by keyword only.
+ */
+let semantic: SemanticDeps | undefined;
+export function useSearchEngine(engine: SearchEngine): void {
+  semantic = { engine, embed: fakeEmbedder().embed };
+}
 
 function commit(path: string, content: string, msAgo: number, message: string, author: string): void {
   github.now = at(msAgo);
@@ -211,13 +221,13 @@ export default {
       return new Response(null, { status: 302, headers });
     }
     if (isSetupRoute(url.pathname)) return handleSetup(request, demoEnv, { fetch: github.fetch });
-    if (isWebRoute(request)) return handleWeb(request, demoEnv, { fetch: github.fetch });
+    if (isWebRoute(request)) return handleWeb(request, demoEnv, { fetch: github.fetch, semantic });
     if (url.pathname === "/mcp") {
       return handleMcp(
         request,
         demoEnv,
         { props: { githubId: "42", login: "andrea", label: "Demo", clientName: "demo", connectionId: "conn-g1" }, scope: ["memory:read", "memory:write"] },
-        { fetch: github.fetch },
+        { fetch: github.fetch, semantic },
       );
     }
     return env.ASSETS ? env.ASSETS.fetch(request) : new Response("Run `vite build` first.", { status: 500 });

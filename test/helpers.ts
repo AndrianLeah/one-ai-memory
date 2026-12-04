@@ -78,21 +78,85 @@ export async function gzip(data: Uint8Array): Promise<Uint8Array> {
 
 export class FakeKV implements AppKV {
   readonly data = new Map<string, string>();
+  /** Values written as bytes (the semantic index). */
+  readonly binary = new Map<string, ArrayBuffer>();
   /** The expirationTtl of each key's last write. */
   readonly ttls = new Map<string, number | undefined>();
   puts = 0;
-  async get(key: string, _type: "json"): Promise<unknown> {
+  get(key: string, type: "json"): Promise<unknown>;
+  get(key: string, type: "arrayBuffer"): Promise<ArrayBuffer | null>;
+  async get(key: string, type: "json" | "arrayBuffer"): Promise<unknown> {
+    if (type === "arrayBuffer") {
+      const bytes = this.binary.get(key);
+      return bytes ? bytes.slice(0) : null;
+    }
     const value = this.data.get(key);
     return value === undefined ? null : JSON.parse(value);
   }
-  async put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
+  async put(key: string, value: string | ArrayBuffer, options?: { expirationTtl?: number }): Promise<void> {
     this.puts++;
-    this.data.set(key, value);
+    if (typeof value === "string") {
+      this.data.set(key, value);
+      this.binary.delete(key);
+    } else {
+      this.binary.set(key, value.slice(0));
+      this.data.delete(key);
+    }
     this.ttls.set(key, options?.expirationTtl);
   }
   async delete(key: string): Promise<void> {
     this.data.delete(key);
+    this.binary.delete(key);
   }
+}
+
+// ---- search by meaning --------------------------------------------------------------------------
+
+/** Words the fake embedder treats as one, so tests and the demo can find a note by meaning. */
+const SYNONYMS: Record<string, string> = {
+  automobile: "car",
+  vehicle: "car",
+  macchina: "car",
+  auto: "car",
+  instrument: "guitar",
+  chitarra: "guitar",
+  strumento: "guitar",
+  accordatore: "tuner",
+  tuning: "tuner",
+  watering: "water",
+  acqua: "water",
+  annaffiare: "water",
+  plants: "plant",
+  piante: "plant",
+  houseplants: "plant",
+  delay: "latency",
+  ritardo: "latency",
+  lag: "latency",
+};
+
+/**
+ * A stand-in for Workers AI's bge-m3 in tests and the demo: each word (folded, its
+ * synonym if it has one) adds to one of 1,024 dimensions, so texts that share words
+ * or synonyms point the same way. `calls` counts the texts it embedded.
+ */
+export function fakeEmbedder(): { embed: (texts: string[]) => Promise<number[][]>; calls: string[][] } {
+  const calls: string[][] = [];
+  const embed = async (texts: string[]) => {
+    calls.push(texts);
+    return texts.map((text) => {
+      const vector = new Array<number>(1024).fill(0);
+      for (const raw of text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+        if (raw.length < 3) continue;
+        const word = SYNONYMS[raw] ?? raw;
+        let hash = 2166136261;
+        for (let i = 0; i < word.length; i++) hash = Math.imul(hash ^ word.charCodeAt(i), 16777619) >>> 0;
+        vector[hash % 1024]! += 1;
+        vector[(hash >>> 10) % 1024]! -= 0.5; // signs on both sides, like a real embedding
+      }
+      return vector;
+    });
+  };
+  return { embed, calls };
 }
 
 // ---- GitHub -------------------------------------------------------------------

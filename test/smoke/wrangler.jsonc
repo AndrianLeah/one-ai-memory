@@ -1,0 +1,27 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // For the local demo and smoke test only (npm run demo, npm run smoke:worker): the
+  // project's wrangler.jsonc without Workers AI, whose binding makes `wrangler dev`
+  // sign in to Cloudflare. The demo searches by meaning with a fake embedder instead.
+  // test/units.test.ts keeps the shared settings in step with ../../wrangler.jsonc.
+  "name": "one-ai-memory-local",
+  "main": "demo-worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": "../../dist/web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/mcp",
+      "/mcp/*",
+      "/authorize",
+      "/callback",
+      "/oauth/*",
+      "/.well-known/*",
+      "/login",
+      "/api/*",
+      "/setup/*"
+    ]
+  }
+}

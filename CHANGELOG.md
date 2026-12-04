@@ -23,7 +23,15 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Search by meaning: assistants (memory_search) and Ctrl K also find notes written with other words or in another language. It runs on Workers AI in your own Cloudflare account, within its daily free allowance, and is on by default; turn it off in Settings, which then deletes its index.
+- Settings shows how far search by meaning has got: the first time, it prepares the index while the page is open, and afterwards it follows every change by itself.
+- Search by keyword ignores words that say nothing, like "the", "of", "che" or "di", so they no longer decide the results.
+
 ### Italiano
+
+- Ricerca per significato: gli assistenti (memory_search) e Ctrl K trovano anche le note scritte con altre parole o in un'altra lingua. Funziona con Workers AI nel tuo account Cloudflare, dentro la sua quota gratuita giornaliera, ed è attiva fin da subito; puoi spegnerla nelle Impostazioni, che allora ne eliminano l'indice.
+- Le Impostazioni mostrano a che punto è la ricerca per significato: la prima volta prepara l'indice mentre la pagina è aperta, poi segue da sola ogni modifica.
+- La ricerca per parole ignora le parole che non dicono nulla, come "il", "di", "che" o "the", così non decidono più i risultati.
 
 ## 0.3.2 - 2026-12-04
 

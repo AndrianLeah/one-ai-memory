@@ -13,11 +13,34 @@ export function fold(text: string): string {
   return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
 }
 
+/**
+ * English and Italian words that say nothing about a note, folded like the query: in
+ * "in che lingua devo rispondere?" only "lingua devo rispondere" should count.
+ */
+const STOPWORDS = new Set(
+  (
+    "a an the of to in on at for and or nor is are was were be been being it its this that these those with by from as do does did " +
+    "how what which where when who whom whose why can could should would will shall may might must i me my mine you your yours he him his " +
+    "she her hers we us our they them their there here not no but if then than so into onto about over under up out off all any some " +
+    "just also too very only own same such both each few more most other again once " +
+    "il lo la gli le un uno una di da con su per tra fra ed od che chi cui come dove quando quale quali quanto quanta cosa ci si mi ti vi " +
+    "ne non sono era erano essere ho hai ha abbiamo hanno del dello della dei degli delle al allo alla ai agli alle dal dallo dalla dai " +
+    "dagli dalle nel nello nella nei negli nelle sul sullo sulla sui sugli sulle col coi questo questa questi queste quello quella quelli " +
+    "quelle mio mia miei mie tuo tua tuoi tue suo sua suoi sue nostro nostra vostro vostra loro anche ma se poi piu molto perche"
+  ).split(" "),
+);
+
 export function queryTerms(query: string): string[] {
-  const terms = fold(query)
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((t) => t.length >= 2);
-  return [...new Set(terms)].slice(0, 12);
+  const terms = [
+    ...new Set(
+      fold(query)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((t) => t.length >= 2),
+    ),
+  ];
+  // A query made only of such words ("il", "the who") is searched as written.
+  const meaningful = terms.filter((t) => !STOPWORDS.has(t));
+  return (meaningful.length ? meaningful : terms).slice(0, 12);
 }
 
 /** First Markdown heading, or else the first non-empty line. */

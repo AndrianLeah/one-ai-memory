@@ -42,6 +42,7 @@ export const appEn: Record<keyof typeof appIt, string> = {
   "app.search.results": "Results",
   "app.search.recent": "Recently changed",
   "app.search.empty": "No note contains these words.",
+  "app.search.byMeaning": "by meaning",
 
   // ---- notes as Markdown ----
   "app.markdown.when": "When: {value}",
@@ -373,6 +374,18 @@ export const appEn: Record<keyof typeof appIt, string> = {
   "app.settings.sensitive.exceptionsTitle": "Recorded exceptions",
   "app.settings.sensitive.commit": "commit {sha}",
   "app.settings.sensitive.historyNote": "Deleting data from a note isn't enough to remove it from GitHub: it stays in the repository history.",
+  "app.settings.semantic.title": "Search by meaning",
+  "app.settings.semantic.text":
+    "Assistants and Ctrl K also find notes written with other words or in another language. To do it, your notes' text goes through Workers AI, in your own Cloudflare account: each day's free allowance covers a personal memory many times over.",
+  "app.settings.semantic.on": "Search by meaning turned on",
+  "app.settings.semantic.off": "Search by meaning turned off: its index was deleted",
+  "app.settings.semantic.ready": "Ready · {n} passages indexed",
+  "app.settings.semantic.filling": "Preparing the index: {indexed} of {total} passages. It goes on while this page is open, and by itself as the memory is used.",
+  "app.settings.semantic.paused":
+    "Workers AI didn't answer, perhaps because today's free allowance is used up. Meanwhile search works by keyword, and it tries again within an hour.",
+  "app.settings.semantic.unavailable":
+    "This Worker isn't connected to Workers AI, so search works by keyword only. The connection comes with the project's wrangler.jsonc (the \"ai\" binding): install the latest version.",
+  "app.settings.semantic.offNote": "Search works by keyword only.",
   "app.settings.appearance.title": "Appearance",
   "app.settings.appearance.theme": "Theme",
   "app.settings.appearance.light": "Light",

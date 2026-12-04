@@ -30,6 +30,9 @@
     // cache of the memory. No id: Wrangler (and the Deploy button) create it.
     { "binding": "OAUTH_KV" }
   ],
+  // Workers AI, for search by meaning: nothing to create, and its daily free allowance
+  // covers a personal memory many times over. Without it, search is by keyword only.
+  "ai": { "binding": "AI" },
   "vars": {
     // Your GitHub username: only this account can set up and open the memory.
     "OWNER_GITHUB_LOGIN": ""

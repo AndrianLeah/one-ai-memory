@@ -2,6 +2,8 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 
 export interface Env {
   OAUTH_KV: KVNamespace;
+  /** Workers AI, for search by meaning (src/semantic.ts). Without it, search is by keyword only. */
+  AI?: Ai;
   /** The web interface (web/, built into dist/web), served as static assets. */
   ASSETS?: Fetcher;
   /** Injected by OAuthProvider into the default (authorization) handler. */

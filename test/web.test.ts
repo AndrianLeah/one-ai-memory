@@ -5,14 +5,16 @@
  */
 
 import assert from "node:assert/strict";
-import { beforeEach, describe, it } from "node:test";
+import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp } from "../src/mcp.ts";
 import { findItem, formatRule, insertLine, insertRule, parseProposals, removeItem, rulesOf, sectionsOf, similarRule } from "../src/proposals.ts";
+import { engineOf, type SemanticDeps } from "../src/semantic.ts";
 import { createSession, handleWeb, isWebRoute, type WebEnv } from "../src/web.ts";
-import { FakeGitHub, FakeKV } from "./helpers.ts";
+import { FakeGitHub, FakeKV, fakeEmbedder } from "./helpers.ts";
 
 const BASE = "https://memory.test";
 
@@ -30,6 +32,8 @@ let kv: FakeKV;
 let grants: FakeGrant[];
 let env: WebEnv;
 let cookie: string;
+/** Search by meaning, for the tests that turn it on (a fake embedder instead of Workers AI). */
+let semantic: SemanticDeps | undefined;
 
 const PROPOSALS = `# Proposte di regole
 
@@ -81,7 +85,7 @@ async function web(method: string, path: string, body?: unknown, headers: Record
     init.body = JSON.stringify(body);
     (init.headers as Record<string, string>)["Content-Type"] = "application/json";
   }
-  const response = await handleWeb(new Request(`${BASE}${path}`, init), env, { fetch: github.fetch });
+  const response = await handleWeb(new Request(`${BASE}${path}`, init), env, { fetch: github.fetch, semantic });
   const data = response.headers.get("Content-Type")?.includes("json") ? ((await response.json()) as Record<string, any>) : {};
   return { status: response.status, data, headers: response.headers };
 }
@@ -94,7 +98,7 @@ async function mcpCall(name: string, args: Record<string, unknown>, props: Parti
   const who: AuthProps = { githubId: "42", login: "me", label: "Claude lavoro", clientName: "Claude", ...props };
   const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), {
     fetch: (url, init) =>
-      handleMcp(new Request(url, init), env, { props: who, scope: ["memory:read", "memory:write"] }, { fetch: github.fetch }),
+      handleMcp(new Request(url, init), env, { props: who, scope: ["memory:read", "memory:write"] }, { fetch: github.fetch, semantic }),
   });
   const client = new Client({ name: "test", version: "1.0.0" });
   await client.connect(transport);
@@ -703,7 +707,7 @@ describe("settings", () => {
     assert.deepEqual([before.data.protectedPaths, before.data.blockSensitive, before.data.source], [["context.md"], true, "default"]);
 
     const saved = await web("PUT", "/api/settings", { protectedPaths: ["context.md", "Regole/"], blockSensitive: false });
-    assert.deepEqual(saved.data, { protectedPaths: ["context.md", "regole/"], blockSensitive: false });
+    assert.deepEqual(saved.data, { protectedPaths: ["context.md", "regole/"], blockSensitive: false, semanticSearch: true });
 
     const blocked = await mcpCall("memory_append", { path: "regole/codice.md", text: "x", reason: "Prova" });
     assert.equal(blocked.isError, true);
@@ -721,10 +725,62 @@ describe("settings", () => {
     assert.equal(english.data.error, "Invalid path: “../x”. Use for example context.md or rules/.");
   });
 
+  it("search by meaning: on by default, says when Workers AI is missing", async () => {
+    assert.equal((await web("GET", "/api/settings")).data.semanticSearch, true);
+    const status = await web("GET", "/api/semantic");
+    assert.deepEqual([status.data.state, status.data.indexed], ["unavailable", 0]);
+    assert.ok(status.data.total > 0);
+  });
+
   it("reports when the GitHub token expires", async () => {
     github.tokenExpiration = "2026-12-15 00:00:00 UTC";
     const { data } = await web("GET", "/api/settings");
     assert.equal(data.tokenExpiresAt, "2026-12-15T00:00:00.000Z");
     assert.equal(data.repo, github.repo);
+  });
+});
+
+describe("search by meaning", () => {
+  beforeEach(() => {
+    semantic = { engine: engineOf(new WebAssembly.Module(readFileSync(new URL("../src/search.wasm", import.meta.url)))), embed: fakeEmbedder().embed };
+  });
+  afterEach(() => {
+    semantic = undefined;
+  });
+
+  it("fills from Settings, follows changes, and finds notes that share no word with the query", async () => {
+    const start = await web("GET", "/api/semantic");
+    assert.equal(start.data.state, "filling");
+    for (let i = 0; i < 5 && (await web("GET", "/api/semantic")).data.state !== "ready"; i++) await web("POST", "/api/semantic/fill");
+    const ready = await web("GET", "/api/semantic");
+    assert.deepEqual([ready.data.state, ready.data.indexed], ["ready", ready.data.total]);
+
+    // A note written by an assistant enters the index after the response.
+    const written = await mcpCall("memory_write", { path: "note/garage.md", content: "# Garage\n\nCar tyres, brakes.\n", reason: "Garage" });
+    assert.equal(written.isError, false, written.text);
+    assert.equal((await web("GET", "/api/semantic")).data.state, "ready");
+
+    const typing = await web("GET", "/api/search?q=automobile");
+    assert.deepEqual([typing.data.mode, typing.data.hits.length], ["keyword", 0]);
+    const paused = await web("GET", "/api/search?q=automobile&meaning=1");
+    assert.equal(paused.data.mode, "hybrid");
+    assert.deepEqual(paused.data.hits.map((h: { path: string; byMeaning: boolean }) => [h.path, h.byMeaning]), [["note/garage.md", true]]);
+    assert.equal(paused.data.hits[0].title, "Garage");
+
+    const tool = await mcpCall("memory_search", { query: "automobile" });
+    assert.match(tool.text, /^1\. note\/garage\.md \(score [\d.]+, by meaning\)/);
+  });
+
+  it("turned off, deletes the vectors and searches by keyword again", async () => {
+    await web("POST", "/api/semantic/fill");
+    assert.ok(kv.binary.has("semantic-index:v1"));
+    const saved = await web("PUT", "/api/settings", { protectedPaths: ["context.md"], blockSensitive: true, semanticSearch: false });
+    assert.equal(saved.data.semanticSearch, false);
+    assert.equal(kv.binary.has("semantic-index:v1"), false);
+    assert.equal((await web("GET", "/api/semantic")).data.state, "off");
+    assert.equal((await web("GET", "/api/search?q=accordatore&meaning=1")).data.mode, "keyword");
+    // An older page that doesn't know the setting leaves it as it is.
+    const older = await web("PUT", "/api/settings", { protectedPaths: ["context.md"], blockSensitive: true });
+    assert.equal(older.data.semanticSearch, false);
   });
 });

@@ -16,6 +16,7 @@ import { canSee } from "./access.ts";
 import { isArchived } from "./health.ts";
 import { decisionOf, reasonOf } from "./proposals.ts";
 import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
+import { hybridSearch, type Semantic } from "./semantic.ts";
 import { ConflictError, type CommitAuthor, type GitHubStore } from "./store.ts";
 
 export interface Session {
@@ -40,6 +41,8 @@ export interface Session {
   proposeOnly?: boolean;
   /** Set by the owner: the folders this connection sees ("" for notes outside folders); null or absent: every note. */
   folders?: readonly string[] | null;
+  /** Search by meaning (src/semantic.ts), when the Worker has Workers AI and the owner left it on. */
+  semantic?: Semantic | null;
 }
 
 export const CONTEXT_FILE = "context.md";
@@ -355,7 +358,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     {
       title: "Search the shared memory",
       description:
-        "Keyword search across all memory files (ignores case and accents). Returns the best-matching files with a snippet. Use it before answering questions about the user's past work, and before creating a new file.",
+        "Search across all memory files by keyword (ignores case and accents) and, when it is on, by meaning: it then also finds notes written with other words or in another language. Returns the best-matching files with a snippet. Use it before answering questions about the user's past work, and before creating a new file.",
       inputSchema: {
         query: z.string().min(2).max(300).describe("Words to look for."),
         folder: z.string().max(200).optional().describe(`Only search inside this folder, e.g. "${projects.replace(/\/$/, "")}".`),
@@ -367,9 +370,19 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       run(async () => {
         const { files } = await store.snapshot();
         const contents = new Map(Object.entries(files).flatMap(([p, f]) => (visible(p) ? [[p, f.content] as const] : [])));
-        const hits = searchFiles(contents, query, { prefix: normalizePrefix(folder), limit: limit ?? 10 });
+        const prefix = normalizePrefix(folder);
+        let keyword: ReturnType<typeof searchFiles> = [];
+        try {
+          keyword = searchFiles(contents, query, { prefix, limit: 25 });
+        } catch (error) {
+          // A query without a real word: search by meaning may still understand it.
+          if (!session.semantic) throw error;
+        }
+        const { hits } = session.semantic
+          ? await hybridSearch(session.semantic, contents, query, keyword, { allow: (p) => !prefix || p.startsWith(prefix), limit: limit ?? 10 })
+          : { hits: keyword.slice(0, limit ?? 10).map((h) => ({ ...h, byMeaning: false })) };
         if (hits.length === 0) return `No matches for "${query}". Try other words, or memory_context for the index.`;
-        return hits.map((h, i) => `${i + 1}. ${h.path} (score ${h.score})\n   ${h.snippet}`).join("\n");
+        return hits.map((h, i) => `${i + 1}. ${h.path} (score ${h.score}${h.byMeaning ? ", by meaning" : ""})\n   ${h.snippet}`).join("\n");
       }),
   );
 
