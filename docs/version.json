@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.4.0",
+  "latest": "0.4.1",
   "releases": [
+    {
+      "version": "0.4.1",
+      "date": "2026-12-04",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.4.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.4.1/one-ai-memory-0.4.1.tar.gz",
+      "sha256": "5a8cc0094cdb226dd0e391d72c818ea731d3ae234d3353c9e26210b55162c0dc",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "The README and the website explain in plain words what One AI Memory is for, why it helps and who it's for; the technical details moved to TECHNICAL.md. The app itself doesn't change."
+        ],
+        "it": [
+          "Il README e il sito spiegano con parole semplici a cosa serve One AI Memory, perché è utile e per chi è; i dettagli tecnici sono passati in TECHNICAL.md. L'app in sé non cambia."
+        ]
+      }
+    },
     {
       "version": "0.4.0",
       "date": "2026-12-04",
