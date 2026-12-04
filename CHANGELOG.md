@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- One AI Memory is listed in the official MCP Registry, where apps and directories look for servers to connect. Each listing points to the install page: everyone still runs their own server. The app itself doesn't change.
+
 ### Italiano
+
+- One AI Memory è nel registro ufficiale MCP, dove app e cataloghi cercano i server da collegare. La scheda rimanda alla pagina di installazione: ognuno continua ad avere il proprio server. L'app in sé non cambia.
 
 ## 0.4.3 - 2026-12-04
 
