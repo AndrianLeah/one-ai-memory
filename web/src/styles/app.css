@@ -238,6 +238,10 @@ pre,
   color: var(--text-secondary);
 }
 
+.search-trigger-label {
+  white-space: nowrap;
+}
+
 .kbd {
   display: inline-flex;
   align-items: center;
@@ -2646,6 +2650,13 @@ pre,
 }
 
 /* ---- smaller screens ------------------------------------------------------------------------- */
+
+/* Five sections leave the search no room for its label beside a centred navigation: icon and shortcut only. */
+@media (max-width: 1360px) {
+  .search-trigger-label {
+    display: none;
+  }
+}
 
 @media (max-width: 1280px) {
   .memory-layout {

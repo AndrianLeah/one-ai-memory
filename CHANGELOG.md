@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- The search in the top bar no longer breaks onto two lines in windows narrower than about 1360 pixels: there it shows only its icon and Ctrl K.
+
 ### Italiano
+
+- La ricerca nella barra in alto non va più a capo nelle finestre più strette di circa 1360 pixel: lì mostra solo l'icona e Ctrl K.
 
 ## 0.3.1 - 2026-12-04
 
