@@ -1,6 +1,6 @@
 {
   "name": "one-ai-memory",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "One shared memory for all your AI assistants (Claude, ChatGPT, Gemini CLI, Codex) as a remote MCP server on Cloudflare Workers, stored as Markdown in a private GitHub repo.",
   "author": "Andrian Leah (https://github.com/AndrianLeah)",

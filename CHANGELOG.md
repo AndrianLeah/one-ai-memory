@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.3.1 - 2026-12-04
+
+### English
+
 - Note summaries, project statuses, next steps and titles keep the underscores inside words: memory_append no longer shows as memoryappend.
 
 ### Italiano
