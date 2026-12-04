@@ -115,6 +115,8 @@ In the interface, **Connections → Connect an assistant** shows the quickest wa
 - **ChatGPT**: on the web only. Read and write on Business, Enterprise and Edu; read only on Pro.
 - **Also** Claude Code, Codex, Cursor, VS Code and Copilot CLI, Gemini CLI, Antigravity, LM Studio, Grok Build, and any app with remote MCP and OAuth (Zed, Warp, Raycast, Devin…) at `https://<your-worker>/mcp`.
 
+Apps that show MCP prompts as commands (Claude among them) offer three to connections that can write: **Wrap up the session** saves the project's status, next steps, decisions and lessons; **Start a project** creates its note from the template; **Tidy the memory** merges duplicates and removes what is no longer true, asking before deleting. Apps that support MCP resources can attach any note to a conversation.
+
 ![Connect an assistant, with the instructions for one app open](docs/screenshots/connect.webp)
 
 ## The web interface

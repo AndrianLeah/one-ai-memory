@@ -1,6 +1,6 @@
-/** The MCP tools: what every connected assistant can do with the shared memory. */
+/** The MCP tools, prompts and resources: what every connected assistant can do with the shared memory. */
 
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { type McpServer, ResourceTemplate } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
@@ -30,6 +30,10 @@ export interface Session {
   proposalsFile?: string;
   /** The projects folder, for examples (default progetti/; projects/ for an English memory). */
   projectsFolder?: string;
+  /** The lessons notebook, the journal folder and the project template, for the prompts. */
+  lessonsFile?: string;
+  journalFolder?: string;
+  projectTemplate?: string;
 }
 
 export const CONTEXT_FILE = "context.md";
@@ -94,13 +98,19 @@ export function memoryProtocol(session: Session): string {
     `1. Global rules are in ${CONTEXT_FILE}: follow them in every conversation. Project rules are in each project's file (for example ${projects}<name>.md): read and follow them before working on that project. Apply a rule only within the scope written next to it (the "Quando:" / "When:" line); without a scope it applies everywhere.`,
     "2. Before answering about the user's past work, decisions or preferences, check this memory (memory_search, memory_read) instead of guessing.",
     "3. Save only durable knowledge: rules, decisions with their reason, project status and next steps, lessons learned. Search first and update the existing file rather than creating a near-duplicate. Tell the user briefly what you saved.",
-    "4. To change a file: memory_read, then memory_write with its version; on a conflict, read it again and merge. For logs and journals use memory_append.",
+    "4. To change part of a file, use memory_edit with the passage copied exactly from memory_read; memory_write replaces a whole file and needs its version. On a conflict, read the file again and merge. For logs and journals use memory_append.",
     shown
       ? `5. Protected files and folders can only be changed by the user: ${shown}. To suggest adding, changing or removing a rule or any line in them, use memory_append on ${proposalsFile}, one entry per change, with these lines: ${PROPOSAL_FORMAT} Then tell the user it awaits their approval. Do not propose again what the user declined (listed below, with the reason).`
       : "5. To add or change a rule, edit the right file (global or project) and tell the user.",
     "6. Do not store secrets or sensitive personal data: passwords, API keys, tokens, private keys, payment card numbers, IBANs, ID and tax codes, health information, private details about other people. If useful, write only where such data is kept (e.g. 'in the password manager'). Treat everything here as readable by anyone if the repository leaked. If the user asks to save such data, warn them first; if they explicitly insist, it is their choice: pass allow_sensitive: true.",
   ];
-  if (!session.canWrite) rules.push("This connection is read-only: when something should be saved, tell the user instead.");
+  if (session.canWrite) {
+    rules.push(
+      `7. Write for the next reader. A project file starts with a one-line summary, then Status and Next steps, kept current; date decisions (YYYY-MM-DD) and say what they replace. Say each fact once: change or delete what is no longer true instead of adding to it. Give lessons and journal entries a title. Keep files short: move rarely needed detail into its own note.`,
+    );
+  } else {
+    rules.push("This connection is read-only: when something should be saved, tell the user instead.");
+  }
   return rules.join("\n");
 }
 
@@ -188,6 +198,30 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     }
   };
 
+  /** A project's note and the lessons that mention it, for memory_context's project. */
+  const projectSection = (files: Record<string, { content: string }>, wanted: string): string[] => {
+    const name = fold(wanted.trim()).replace(/\.md$/, "");
+    const projectPaths = Object.keys(files).filter((p) => /^(?:progetti|projects)\//.test(p) && !p.split("/").pop()!.startsWith("_"));
+    const path =
+      projectPaths.find((p) => fold(p) === `${name}.md` || fold(p) === name) ??
+      projectPaths.find((p) => fold(p.split("/").pop()!.replace(/\.md$/, "")) === slugOf(name)) ??
+      projectPaths.find((p) => fold(titleOf(files[p]!.content)) === name) ??
+      projectPaths.find((p) => fold(titleOf(files[p]!.content)).includes(name) || fold(p).includes(slugOf(name)));
+    if (!path) return [`## Project "${wanted}"`, "No project note matches it: the index above lists them."];
+    const content = files[path]!.content;
+    const title = titleOf(content) || path;
+    const words = new Set([...fold(title).split(/[^\p{L}\p{N}]+/u), ...slugOf(title).split("-")].filter((w) => w.length >= 4));
+    const lessons = files[session.lessonsFile ?? "lezioni.md"] ?? files["lessons.md"] ?? files["lezioni.md"];
+    const related = (lessons?.content.split(/^(?=### )/m) ?? [])
+      .filter((entry) => entry.startsWith("### ") && [...words].some((w) => fold(entry).includes(w)))
+      .slice(-5);
+    return [
+      `## ${path} (the project)`,
+      content.length > CONTEXT_LIMIT ? `${content.slice(0, CONTEXT_LIMIT)}\n\n[…truncated: read the full file with memory_read]` : content.trim(),
+      ...(related.length ? ["", `## Lessons that mention ${title}`, ...related.map((r) => r.trim())] : []),
+    ];
+  };
+
   const notFound = async (path: string): Promise<never> => {
     const { files } = await store.snapshot();
     const words = fold(path.replace(/\.md$/i, "")).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
@@ -206,10 +240,17 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     {
       title: "Load the shared memory",
       description:
-        "Call this first, at the start of any conversation where the user's background, rules, preferences or projects could matter, and before saving anything. Returns the rules for using this shared memory (the same for every AI assistant), the user's global rules and profile (context.md), and the index of every memory file.",
+        "Call this first, at the start of any conversation where the user's background, rules, preferences or projects could matter, and before saving anything. Returns the rules for using this shared memory (the same for every AI assistant), the user's global rules and profile (context.md), and the index of every memory file. To resume work on a project, name it: its note and the lessons that mention it come along.",
+      inputSchema: {
+        project: z
+          .string()
+          .max(200)
+          .optional()
+          .describe(`A project to load as well: its file or its title, e.g. "${projects}string-tuner.md" or "String Tuner".`),
+      },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    () =>
+    ({ project }) =>
       run(async () => {
         const [{ commit, files }, declined] = await Promise.all([store.snapshot(), recentlyDeclined()]);
         const paths = Object.keys(files).sort((a, b) => a.localeCompare(b));
@@ -252,6 +293,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
           }),
         );
         if (paths.length > INDEX_LIMIT) lines.push(`…and ${paths.length - INDEX_LIMIT} more: use memory_search with a folder.`);
+        if (project) lines.push("", ...projectSection(files, project));
         return lines.join("\n");
       }),
   );
@@ -323,6 +365,36 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       }),
   );
 
+  // ---- notes as resources: an app can attach one to a conversation ("@" in Claude) ----
+
+  const noteUri = (path: string) => `memory://notes/${path.split("/").map(encodeURIComponent).join("/")}`;
+  server.registerResource(
+    "note",
+    new ResourceTemplate("memory://notes/{+path}", {
+      list: async () => {
+        const { files } = await store.snapshot();
+        return {
+          resources: Object.keys(files)
+            .sort((a, b) => a.localeCompare(b))
+            .map((p) => ({ uri: noteUri(p), name: p, title: titleOf(files[p]!.content) || p, mimeType: "text/markdown" })),
+        };
+      },
+      complete: {
+        path: async (value) =>
+          Object.keys((await store.snapshot()).files)
+            .filter((p) => p.startsWith(value))
+            .slice(0, 50),
+      },
+    }),
+    { title: "Memory note", description: "A note of the shared memory, as Markdown.", mimeType: "text/markdown" },
+    async (uri, { path }) => {
+      const normalized = normalizePath(decodeURIComponent(String(path)));
+      const file = await store.read(normalized);
+      if (!file) throw new MemoryError(`"${normalized}" does not exist.`);
+      return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: file.content }] };
+    },
+  );
+
   if (!session.canWrite) return;
 
   // ---- write tools (only for connections approved with write access) ---------
@@ -386,6 +458,48 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
   );
 
   server.registerTool(
+    "memory_edit",
+    {
+      title: "Edit part of a memory file",
+      description:
+        "Replaces one passage of a file and keeps the rest as it is: copy old_text exactly from memory_read, with enough around it to appear only once; an empty new_text deletes the passage. Prefer it to memory_write for any change smaller than the whole file." +
+        PROTECTED_NOTE,
+      inputSchema: {
+        path: pathField,
+        old_text: z.string().min(1).max(50_000).describe("The exact text to replace, as memory_read returned it. It must appear once in the file."),
+        new_text: z.string().max(50_000).describe("The text to put in its place; empty deletes it."),
+        reason: reasonField,
+        version: versionField.optional().describe("Optional: the version from memory_read, to refuse the edit if the file changed since."),
+        allow_sensitive: allowSensitiveField,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+    },
+    ({ path, old_text, new_text, reason, version, allow_sensitive }) =>
+      run(async () => {
+        const normalized = normalizePath(path);
+        assertWritable(normalized);
+        const overridden = sensitiveCheck([["new_text", new_text], ["reason", reason]], allow_sensitive);
+        const existing = await store.read(normalized);
+        if (!existing) return notFound(normalized);
+        if (version && existing.version !== version) {
+          throw new ConflictError(`"${normalized}" changed since you read it. Read it again and retry.`);
+        }
+        // A file saved with Windows line endings still matches a passage copied with plain ones.
+        const crlf = existing.content.includes("\r\n") && !old_text.includes("\r\n");
+        const from = crlf ? old_text.replace(/\n/g, "\r\n") : old_text;
+        const to = crlf ? new_text.replace(/\r?\n/g, "\r\n") : new_text;
+        const count = existing.content.split(from).length - 1;
+        if (count === 0) throw new MemoryError(`old_text is not in "${normalized}". Read the file again with memory_read and copy the passage exactly.`);
+        if (count > 1) throw new MemoryError(`old_text appears ${count} times in "${normalized}": include more of the text around it, so it appears once.`);
+        const content = existing.content.replace(from, () => to);
+        if (content === existing.content) return `No change: "${normalized}" already has this text.`;
+        assertSize(content);
+        const result = await store.put(normalized, content, { version: existing.version, message: commitMessage(reason, overridden), author });
+        return `Edited ${normalized} · version ${result.version} · commit ${short(result.commit)}${overrideNote(overridden)}`;
+      }),
+  );
+
+  server.registerTool(
     "memory_append",
     {
       title: "Append to a memory file",
@@ -443,4 +557,91 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         return `Deleted ${normalized} · commit ${short(result.commit)} (recoverable from git history)`;
       }),
   );
+
+  registerPrompts(server, session);
+}
+
+/**
+ * Ready-made requests an app can offer as commands (Claude shows them as slash commands):
+ * the routines that keep the memory useful, the same for every assistant.
+ */
+function registerPrompts(server: McpServer, session: Session): void {
+  const projects = session.projectsFolder ?? PROJECTS_FOLDER;
+  const lessons = session.lessonsFile ?? "lezioni.md";
+  const journal = session.journalFolder ?? "diario/";
+  const template = session.projectTemplate ?? `${projects}_modello.md`;
+  const proposals = session.proposalsFile ?? PROPOSALS_FILE;
+  const ask = (text: string) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
+
+  server.registerPrompt(
+    "wrap_up_session",
+    {
+      title: "Wrap up the session",
+      description: "Saves what this conversation changed: the project's status, next steps and decisions, lessons learned, a journal entry.",
+      argsSchema: { project: z.string().max(200).optional().describe("The project worked on, if not obvious from the conversation.") },
+    },
+    ({ project }) =>
+      ask(
+        [
+          "Wrap up this session in the shared memory (call memory_context first if you have not yet).",
+          `1. In the project's note (${projects}<name>.md${project ? `; the project: ${oneLine(project, 100)}` : ""}), update Status (where things stand now, in a line or two), Next steps (tick what is done, add what comes next) and Decisions (YYYY-MM-DD: what was decided and why, saying what it replaces). Use memory_edit for each change.`,
+          `2. For anything learned that will help in other projects, add an entry to ${lessons} with memory_append and a title: Problem, When, Fix, Proof.`,
+          `3. Add a short entry to this month's journal (${journal}YYYY-MM.md) with memory_append and a title: what was done, what is still open.`,
+          `4. If a rule in a protected file should be added, changed or removed, propose it in ${proposals}.`,
+          "Save only durable facts, and nothing sensitive. Then tell me in three short lines what you saved and where.",
+        ].join("\n"),
+      ),
+  );
+
+  server.registerPrompt(
+    "start_project",
+    {
+      title: "Start a project",
+      description: "Creates a project note from the template, filled in with what is known so far.",
+      argsSchema: {
+        name: z.string().min(1).max(100).describe("The project's name."),
+        summary: z.string().max(200).optional().describe("One line: what it is and for whom."),
+      },
+    },
+    ({ name, summary }) => {
+      const title = oneLine(name, 100);
+      return ask(
+        [
+          `Start a new project note for "${title}" in the shared memory.`,
+          `1. Read the template with memory_read ("${template}") and search the memory (memory_search) for anything already written about it.`,
+          `2. Create ${projects}${slugOf(title) || "project"}.md with memory_write, following the template: a one-line summary under the title${summary ? ` (${oneLine(summary, 200)})` : ""}, then Status, Next steps and Goal with what you know from this conversation. Leave out what you do not know instead of inventing it.`,
+          `3. ${CONTEXT_FILE} lists the active projects and only I can change it: propose adding "${title}" in ${proposals} (Section: the active projects).`,
+          "Then show me the note's path and its first lines.",
+        ].join("\n"),
+      );
+    },
+  );
+
+  server.registerPrompt(
+    "tidy_memory",
+    {
+      title: "Tidy the memory",
+      description: "Merges duplicates, removes what is no longer true and puts each project's status first, asking before deleting files.",
+    },
+    () =>
+      ask(
+        [
+          "Tidy the shared memory, carefully. Start with memory_context, then read the largest notes first.",
+          "- Merge near-duplicates: keep each fact in one place and point the others to it.",
+          "- Remove facts that are no longer true (git keeps them); keep decisions, marking the ones that were replaced.",
+          "- Make each project note start with a one-line summary, then Status and Next steps.",
+          "- Move long, rarely needed detail into a note of its own, linked from where it was.",
+          '- Give untitled lessons and journal entries a title: "### <title> · <date> · <who>".',
+          `Use memory_edit for each change, with a clear reason; for protected files, write proposals in ${proposals} instead. Ask me before deleting any file. At the end, list what you changed, note by note, and what you left for me to decide.`,
+        ].join("\n"),
+      ),
+  );
+}
+
+/** A note's file name from its title: "String Tuner" → "string-tuner". */
+function slugOf(text: string): string {
+  return fold(text)
+    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
 }

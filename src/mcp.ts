@@ -78,6 +78,9 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     blockSensitive: settings.blockSensitive,
     proposalsFile: layout.proposals,
     projectsFolder: layout.projects,
+    lessonsFile: layout.lessons,
+    journalFolder: layout.journal,
+    projectTemplate: layout.projectTemplate,
   });
 
   const transport = new WebStandardStreamableHTTPServerTransport({

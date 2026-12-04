@@ -379,3 +379,53 @@ describe("the memory's language without a wizard installation", () => {
     assert.equal(github.count("GET /commits/main"), heads + 1);
   });
 });
+
+describe("editing a passage, loading a project, prompts and notes as resources", () => {
+  it("edits one passage, and refuses one that is missing, repeated or protected", async () => {
+    const client = await connect(READ_WRITE);
+    const edit = (args: Record<string, unknown>) => call(client, "memory_edit", { path: "progetti/string-tuner.md", reason: "Precisa lo scopo", ...args });
+    assert.match((await edit({ old_text: "Accordatore per chitarra.", new_text: "Accordatore per chitarra e basso." })).text, /^Edited progetti\/string-tuner\.md/);
+    assert.equal(github.text("progetti/string-tuner.md"), "# String Tuner\n\nAccordatore per chitarra e basso. Perché: precisione.\n");
+    assert.match(github.commits[0]!.message, /^Precisa lo scopo\n\nvia: Claude lavoro · Claude/);
+
+    const missing = await edit({ old_text: "violino", new_text: "x" });
+    assert.ok(missing.isError);
+    assert.match(missing.text, /is not in/);
+    github.externalEdit("progetti/string-tuner.md", "# String Tuner\n\nUno. Uno.\n");
+    const twice = await edit({ old_text: "Uno.", new_text: "Due." });
+    assert.ok(twice.isError);
+    assert.match(twice.text, /appears 2 times/);
+    const guarded = await call(client, "memory_edit", { path: "context.md", old_text: "Andrian", new_text: "A.", reason: "Prova" });
+    assert.ok(guarded.isError);
+    assert.match(guarded.text, /is protected/);
+  });
+
+  it("loads one project with the lessons that mention it", async () => {
+    github.externalEdit(
+      "lezioni.md",
+      "# Lezioni\n\n### Microfono lento · 2026-12-01 · Claude\n\nString Tuner: il buffer minimo non basta.\n\n### Gradle · 2026-12-02 · ChatGPT\n\nSvuota la cache.\n",
+    );
+    const { text } = await call(await connect(READ), "memory_context", { project: "String Tuner" });
+    assert.match(text, /## progetti\/string-tuner\.md \(the project\)\n# String Tuner/);
+    assert.match(text, /## Lessons that mention String Tuner\n### Microfono lento/);
+    assert.doesNotMatch(text, /### Gradle/);
+    assert.match((await call(await connect(READ), "memory_context", { project: "Violino" })).text, /No project note matches it/);
+  });
+
+  it("gives write connections the writing guide and three prompts, and every connection the notes as resources", async () => {
+    const writer = await connect(READ_WRITE);
+    assert.match((await call(writer, "memory_context")).text, /7\. Write for the next reader/);
+    assert.deepEqual((await writer.listPrompts()).prompts.map((p) => p.name).sort(), ["start_project", "tidy_memory", "wrap_up_session"]);
+    const wrap = await writer.getPrompt({ name: "wrap_up_session", arguments: { project: "String Tuner" } });
+    assert.match((wrap.messages[0]!.content as { text: string }).text, /lezioni\.md[\s\S]*diario\/YYYY-MM\.md/);
+    const start = await writer.getPrompt({ name: "start_project", arguments: { name: "Plant Care" } });
+    assert.match((start.messages[0]!.content as { text: string }).text, /progetti\/plant-care\.md/);
+
+    const reader = await connect(READ);
+    assert.doesNotMatch((await call(reader, "memory_context")).text, /Write for the next reader/);
+    const { resources } = await reader.listResources();
+    assert.ok(resources.some((r) => r.uri === "memory://notes/progetti/string-tuner.md" && r.title === "String Tuner"));
+    const note = await reader.readResource({ uri: "memory://notes/progetti/string-tuner.md" });
+    assert.match((note.contents[0] as { text: string }).text, /^# String Tuner/);
+  });
+});

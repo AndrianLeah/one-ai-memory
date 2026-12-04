@@ -58,7 +58,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/setup.ts`, `src/templates.ts` | The guided setup steps and the starter notes, in English and Italian |
 | `src/auth.ts`, `src/html.ts`, `src/signin.ts` | The consent page for a new connection, the account check, and the GitHub sign-in shared with the web interface |
 | `src/mcp.ts` | The stateless MCP endpoint: a new server per request, JSON responses, no Durable Objects |
-| `src/tools.ts` | The 7 tools, the rules of use that `memory_context` returns, and file protection |
+| `src/tools.ts` | The 8 tools, the 3 prompts, notes as resources, the rules of use that `memory_context` returns, and file protection |
 | `src/web.ts` | The web session and the interface's API (notes, search, history, proposals, connections, settings) |
 | `src/proposals.ts` | Reads proposals and files approved rules in the right section, in both languages |
 | `src/settings.ts`, `src/usage.ts` | Settings in KV, and each connection's last use |

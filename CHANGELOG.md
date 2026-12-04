@@ -34,6 +34,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - New project notes start with a one-line summary, then Status and Next steps; assistants see each note's summary in the memory's index.
 - A new Activity page lists every change to the memory, by you and your assistants, day by day: filter by who made it, open one to see what it changed line by line, and undo it.
 - A note's history shows what each change did, and can restore the note as it was after any of them.
+- Assistants can change one passage of a note without rewriting the whole file, so a long note no longer risks losing parts in a rewrite.
+- Assistants can load a project together with the memory: its note and the lessons that mention it come in one step.
+- Three ready-made commands in apps that support them (Claude among them): Wrap up the session, Start a project, Tidy the memory.
+- Apps that support it can attach any note of the memory to a conversation.
+- The rules every assistant receives now say how to write for the next reader: status first, each fact once, titles on lessons, short notes.
 
 ### Italiano
 
@@ -48,6 +53,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Le nuove note di progetto iniziano con una riga di riassunto, poi Stato e Prossimi passi; gli assistenti vedono il riassunto di ogni nota nell'indice della memoria.
 - La nuova pagina Attività elenca ogni modifica alla memoria, tua e degli assistenti, giorno per giorno: filtra per chi l'ha fatta, aprila per vedere cosa ha cambiato riga per riga, e annullala.
 - La cronologia di una nota mostra cosa ha fatto ogni modifica, e può riportare la nota com'era dopo una qualsiasi di esse.
+- Gli assistenti possono cambiare un solo passaggio di una nota senza riscriverla tutta, così una nota lunga non rischia più di perdere pezzi.
+- Gli assistenti possono caricare un progetto insieme alla memoria: la sua nota e le lezioni che lo citano arrivano in un solo passo.
+- Tre comandi pronti nelle app che li supportano (tra cui Claude): Wrap up the session (chiude la sessione), Start a project (inizia un progetto), Tidy the memory (riordina la memoria).
+- Nelle app che lo supportano puoi allegare qualsiasi nota della memoria a una conversazione.
+- Le regole che ogni assistente riceve ora dicono come scrivere per chi legge dopo: prima lo stato, ogni fatto una volta, titoli sulle lezioni, note brevi.
 
 ## 0.2.1 - 2026-12-03
 
