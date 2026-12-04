@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.3.0",
+  "latest": "0.3.1",
   "releases": [
+    {
+      "version": "0.3.1",
+      "date": "2026-12-04",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.3.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.3.1/one-ai-memory-0.3.1.tar.gz",
+      "sha256": "96a401aa429d7ed9000d23ac11c651911026fccb602cc8190a6d5cdd6ba7ba1f",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Note summaries, project statuses, next steps and titles keep the underscores inside words: memory_append no longer shows as memoryappend."
+        ],
+        "it": [
+          "Riassunti delle note, stato dei progetti, prossimi passi e titoli mantengono i trattini bassi dentro le parole: memory_append non diventa più memoryappend."
+        ]
+      }
+    },
     {
       "version": "0.3.0",
       "date": "2026-12-04",
