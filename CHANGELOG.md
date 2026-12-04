@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.4.2 - 2026-12-04
+
+### English
+
 - The website and the README open with what One AI Memory changes for you: the same request in a new chat, without and with it, and who it's for, with examples. The app itself doesn't change.
 
 ### Italiano
