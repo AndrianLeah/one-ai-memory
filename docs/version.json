@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.4.3",
+  "latest": "0.4.4",
   "releases": [
+    {
+      "version": "0.4.4",
+      "date": "2026-12-04",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.4.4",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.4.4/one-ai-memory-0.4.4.tar.gz",
+      "sha256": "60c0d406119c85a766de6fa86589242f4b3348620faac8cdf897cd837ded61a0",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "One AI Memory is listed in the official MCP Registry, where apps and directories look for servers to connect. Each listing points to the install page: everyone still runs their own server. The app itself doesn't change."
+        ],
+        "it": [
+          "One AI Memory è nel registro ufficiale MCP, dove app e cataloghi cercano i server da collegare. La scheda rimanda alla pagina di installazione: ognuno continua ad avere il proprio server. L'app in sé non cambia."
+        ]
+      }
+    },
     {
       "version": "0.4.3",
       "date": "2026-12-04",
