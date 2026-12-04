@@ -1113,6 +1113,11 @@ pre,
   font-weight: 600;
 }
 
+.outline .outline-sub a {
+  padding: 3px 0 3px 28px;
+  font-size: 14px;
+}
+
 .writers,
 .timeline {
   display: flex;
@@ -1347,24 +1352,136 @@ pre,
   gap: 12px;
   padding: 0;
   list-style: none;
-  counter-reset: rule;
 }
 
 .prose .rules > li {
   position: relative;
   margin: 0;
-  padding: 16px 20px 16px 58px;
+  padding: 16px 48px 16px 58px;
   border: 1px solid var(--line-hairline);
   border-radius: 16px;
   background: var(--surface-raised);
   color: var(--text-primary);
   font-weight: 500;
   line-height: 1.55;
-  counter-increment: rule;
 }
 
+/* The pencil shows on hover (always on touch screens) and opens the card's form. */
+.rule-edit {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.prose .rules > li:hover .rule-edit,
+.prose .rules > li:focus-within .rule-edit {
+  opacity: 1;
+}
+
+.rule-edit:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+@media (hover: none) {
+  .rule-edit {
+    opacity: 1;
+  }
+}
+
+.prose .rules > li.rule-editing,
+.rule-add-form {
+  padding: 16px 18px;
+  border: 1.5px solid var(--accent);
+  border-radius: 16px;
+  background: var(--surface-raised);
+}
+
+.prose .rules > li.rule-editing::before {
+  content: none;
+}
+
+.rule-add-form {
+  margin-top: 12px;
+}
+
+.rule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.rule-form textarea {
+  font-weight: 600;
+  resize: vertical;
+}
+
+.rule-form-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.rule-form-scope .field > span {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+@media (max-width: 640px) {
+  .rule-form-scope {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rule-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-form-actions .spacer {
+  flex: 1;
+}
+
+.btn.btn-danger-text {
+  color: var(--danger);
+}
+
+.rule-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rule-add:hover {
+  color: var(--text-primary);
+}
+
+/* Numbered across the groups of one rules section (data-n, from the renderer). */
 .prose .rules > li::before {
-  content: counter(rule);
+  content: attr(data-n);
   position: absolute;
   left: 22px;
   top: 11px;
@@ -1391,9 +1508,12 @@ pre,
 }
 
 /* Task lists */
+/* The box hangs to the left: a long task wraps under its own text. */
 .prose li.task-list-item {
+  position: relative;
   list-style: none;
   margin-left: -22px;
+  padding-left: 33px;
 }
 
 .prose .contains-task-list {
@@ -1402,14 +1522,20 @@ pre,
 
 .prose li.task-list-item input {
   appearance: none;
-  position: relative;
+  cursor: pointer;
+  position: absolute;
+  left: 0;
+  top: 4px;
   width: 21px;
   height: 21px;
-  margin: 0 12px 0 0;
+  margin: 0;
   border: 1.5px solid var(--line-strong);
   border-radius: 6px;
   background: var(--surface-raised);
-  vertical-align: -4px;
+}
+
+.prose li.task-list-item input:disabled {
+  cursor: default;
 }
 
 .prose li.task-list-item input:checked {
@@ -1638,10 +1764,74 @@ pre,
   font-size: 15.5px;
 }
 
-.preview-rules li::before {
-  content: "•";
-  margin-right: 10px;
+.preview-rules li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.preview-n {
+  flex: none;
+  min-width: 1.1em;
   color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-rules li.preview-removed {
+  margin-top: 4px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.preview-removed .preview-n {
+  color: var(--danger);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.preview-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+.input.input-compact {
+  width: auto;
+  max-width: 100%;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+
+/* A note above the preview: the rule it looks like, or the line that is gone. */
+.proposal-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 12px 12px 12px 16px;
+  border-radius: 12px;
+  background: var(--warning-soft);
+  color: var(--text-primary);
+  font-size: 15px;
+}
+
+.proposal-hint > span {
+  flex: 1 1 240px;
+}
+
+.proposal-quote-removed {
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+
+.warning-text {
+  color: var(--warning);
 }
 
 .preview-rules li.preview-added {
@@ -1654,10 +1844,6 @@ pre,
   background: var(--success-soft);
   color: var(--text-primary);
   font-weight: 600;
-}
-
-.preview-rules li.preview-added::before {
-  content: none;
 }
 
 .preview-added > span:first-child {
@@ -1727,12 +1913,23 @@ pre,
   line-height: 1.3;
 }
 
+.rule-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rule-group + .rule-group {
+  margin-top: 6px;
+}
+
 .rule-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding-left: 22px;
   color: var(--text-primary);
+  font-size: 14.5px;
   font-weight: 600;
 }
 
@@ -2742,4 +2939,477 @@ pre,
   color: var(--text-primary);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* ---- a project's summary, under its title ------------------------------------------------- */
+
+.prose .note-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+  border-radius: 16px;
+  background: var(--surface-sunken);
+}
+
+.note-brief p {
+  margin: 0;
+}
+
+.note-brief .eyebrow {
+  margin-bottom: 4px;
+}
+
+.note-brief .contains-task-list li + li {
+  margin-top: 4px;
+}
+
+/* ---- notebooks: lessons and journals ------------------------------------------------------- */
+
+.prose .notebook-filter {
+  margin-top: 20px;
+}
+
+.prose .notebook-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.notebook-entry {
+  border: 1px solid var(--line-hairline);
+  border-radius: 14px;
+  background: var(--surface-raised);
+}
+
+.notebook-entry > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 13px 18px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.notebook-entry > summary::-webkit-details-marker {
+  display: none;
+}
+
+.notebook-entry > summary::after {
+  content: "›";
+  color: var(--text-tertiary);
+  transition: transform 0.15s ease;
+}
+
+.notebook-entry[open] > summary::after {
+  transform: rotate(90deg);
+}
+
+.notebook-title {
+  flex: 1;
+  color: var(--text-primary);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.notebook-meta {
+  color: var(--text-tertiary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.notebook-body {
+  padding: 0 18px 16px;
+  font-size: 15.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notebook-entry > summary::after {
+    transition: none;
+  }
+}
+
+/* ---- activity and history: changes that open to show their diff -------------------------- */
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.activity > .card {
+  align-self: stretch;
+}
+
+.activity-day {
+  padding: 18px 22px 6px;
+}
+
+.changes {
+  list-style: none;
+}
+
+.change + .change {
+  border-top: 1px solid var(--line-hairline);
+}
+
+.change-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.change-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.change-text .tag {
+  margin-left: 8px;
+}
+
+.change-time {
+  color: var(--text-tertiary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.change-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 0 14px 40px;
+}
+
+.change-file {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.change-path {
+  color: var(--text-tertiary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+
+.change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 420px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff > span {
+  display: block;
+  padding: 1px 8px;
+  border-radius: 6px;
+}
+
+.diff-hunk {
+  color: var(--text-tertiary);
+}
+
+.diff-ctx {
+  color: var(--text-secondary);
+}
+
+.diff-add {
+  background: var(--success-soft);
+  color: var(--text-primary);
+}
+
+.diff-del {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---- a connection's access: what it can do, which notes it sees ---------------------------- */
+
+.access-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.access-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.access-group legend {
+  margin-bottom: 8px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px 10px 12px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.choice strong {
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.choice.selected {
+  border: 1.5px solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.choice.disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.choice input,
+.access-scope input,
+.folder-list input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.access-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 14px;
+}
+
+.access-scope label,
+.folder-list label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 24px;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.access-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.access-preview-text {
+  max-height: 60vh;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Today ----------------------------------------------------------------------------------- */
+
+.today .today-lede {
+  color: var(--text-secondary);
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-style: italic;
+}
+
+.today-heading {
+  margin: 28px 0 12px;
+  color: var(--text-primary);
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.today-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 680px;
+  list-style: none;
+}
+
+.today-project,
+.today-health {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 680px;
+  padding: 14px 18px;
+  border: 1px solid var(--line-hairline);
+  border-radius: 14px;
+  background: var(--surface-raised);
+}
+
+.today-project-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+
+.today-project-head a {
+  color: var(--accent-text);
+  font-size: 15.5px;
+  font-weight: 600;
+}
+
+.today-when {
+  margin-left: auto;
+  color: var(--text-tertiary);
+  font-size: 12.5px;
+}
+
+.today-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  color: var(--text-primary);
+  font-size: 14.5px;
+}
+
+.today-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.today-steps input {
+  margin-top: 4px;
+  accent-color: var(--accent);
+}
+
+.meter {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-sunken);
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.today-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  list-style: none;
+  font-size: 14px;
+}
+
+.today-issues li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.today-issues li > span:nth-child(2) {
+  flex: 1;
+}
+
+.issue-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warning);
+  transform: translateY(-1px);
+}
+
+.backlinks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  font-size: 14.5px;
+}
+
+.library-archived > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.library-archived > summary::-webkit-details-marker {
+  display: none;
+}
+
+.library-archived > summary::after {
+  content: " ›";
+}
+
+.library-archived[open] > summary::after {
+  content: " ⌄";
+}
+
+.page-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
 }

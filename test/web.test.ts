@@ -10,7 +10,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp } from "../src/mcp.ts";
-import { formatRule, insertRule, parseProposals, rulesOf } from "../src/proposals.ts";
+import { findItem, formatRule, insertLine, insertRule, parseProposals, removeItem, rulesOf, sectionsOf, similarRule } from "../src/proposals.ts";
 import { createSession, handleWeb, isWebRoute, type WebEnv } from "../src/web.ts";
 import { FakeGitHub, FakeKV } from "./helpers.ts";
 
@@ -251,7 +251,7 @@ describe("rule proposals", () => {
   it("approves a rule into the rules section of context.md and removes the proposal", async () => {
     const { data } = await web("GET", "/api/proposals");
     assert.equal(data.pending.length, 2);
-    assert.deepEqual(data.globalRules, ["Rispondi in italiano."]);
+    assert.deepEqual(data.globalGroups, [{ path: "Regole globali", rules: true, items: [{ n: 1, text: "Rispondi in italiano." }] }]);
     const proposal = data.pending[0];
     assert.equal(proposal.target, "context.md");
     assert.equal(
@@ -276,12 +276,12 @@ describe("rule proposals", () => {
 
   it("discards a proposal and keeps count of decisions in the history", async () => {
     const { data } = await web("GET", "/api/proposals");
-    assert.equal((await web("POST", "/api/proposals/discard", { id: data.pending[1].id })).status, 200);
+    assert.equal((await web("POST", "/api/proposals/discard", { id: data.pending[1].id, reason: "Lo dice già context.md" })).status, 200);
     const after = await web("GET", "/api/proposals");
     assert.equal(after.data.pending.length, 1);
     assert.deepEqual(
-      after.data.decided.map((d: { decision: string; rule: string }) => [d.decision, d.rule]),
-      [["discarded", "Rispondi in modo conciso: prima la risposta, poi i dettagli."]],
+      after.data.decided.map((d: { decision: string; rule: string; reason: string | null }) => [d.decision, d.rule, d.reason]),
+      [["discarded", "Rispondi in modo conciso: prima la risposta, poi i dettagli.", "Lo dice già context.md"]],
     );
   });
 
@@ -311,6 +311,232 @@ describe("rule proposals", () => {
       "# P\n\n## Regole del progetto\n\nNessuna per ora.\n\n- Usa Expo.\n\n## Stato\n\nOk.\n",
     );
     assert.deepEqual(rulesOf("## Regole globali\n\n- Uno.\n- …  Quando: …\n* Due.\n", "context.md"), ["Uno.", "Due."]);
+  });
+});
+
+describe("proposals that change, remove or place a line", () => {
+  const GROUPED =
+    "# Chi sono\n\n## Regole globali\n\nValgono ovunque.\n\n### Risposte\n\n- Rispondi in italiano.\n- Sii conciso.\n\n### Codice\n\n" +
+    "- Prima di proporre codice, leggi le regole del progetto. Perché: ogni progetto ha le sue.\n\n## Progetti attivi\n\n- String Tuner\n";
+
+  it("reads changes, removals and the section a rule goes in", async () => {
+    const [change, remove, add] = await parseProposals(
+      "# Proposte di regole\n\n### 2026-12-04 · ChatGPT\n\n- Regola: Rispondi in italiano; codice e commit in inglese\n- Sostituisce: Rispondi in italiano.\n- Dove: `context.md`\n\n" +
+        '### 2026-12-04 · Claude\n\n- Togli: "Non salvare dati sensibili nella memoria."\n- Perché: lo blocca già il server\n\n' +
+        "### 2026-12-04 · Codex\n\n- Rule: Read the tests before changing code\n- Section: Code\n",
+    );
+    assert.deepEqual([change!.kind, change!.replaces, change!.rule], ["change", "Rispondi in italiano.", "Rispondi in italiano; codice e commit in inglese"]);
+    assert.deepEqual([remove!.kind, remove!.rule, remove!.why], ["remove", "Non salvare dati sensibili nella memoria.", "lo blocca già il server"]);
+    assert.deepEqual([add!.kind, add!.group, add!.replaces], ["add", "Code", null]);
+  });
+
+  it("numbers the rules across their groups and finds a line by its words", () => {
+    assert.deepEqual(
+      sectionsOf(GROUPED).map((s) => [s.path, s.rules, s.items.map((i) => i.n)]),
+      [
+        ["Chi sono", false, []],
+        ["Regole globali", true, []],
+        ["Regole globali › Risposte", true, [1, 2]],
+        ["Regole globali › Codice", true, [3]],
+        ["Progetti attivi", false, [null]],
+      ],
+    );
+    assert.equal(findItem(GROUPED, "rispondi in italiano")?.n, 1);
+    assert.equal(findItem(GROUPED, "Prima di proporre codice, leggi le regole del progetto")?.n, 3);
+    assert.equal(findItem(GROUPED, "Usa le tab"), null);
+    assert.equal(similarRule(GROUPED, "Prima di scrivere codice, leggi le regole del progetto e i test")?.n, 3);
+    assert.equal(similarRule(GROUPED, "Usa le tab"), null);
+    assert.equal(insertLine(GROUPED, "context.md", "Niente emoji.", "Risposte"), GROUPED.replace("- Sii conciso.\n", "- Sii conciso.\n- Niente emoji.\n"));
+    assert.equal(removeItem(GROUPED, findItem(GROUPED, "Sii conciso")!), GROUPED.replace("- Sii conciso.\n", ""));
+    assert.equal(
+      insertLine("# P\n\n## Regole globali\n\n### Vuoto\n\n## Altro\n", "context.md", "Uno.", "Vuoto"),
+      "# P\n\n## Regole globali\n\n### Vuoto\n\n- Uno.\n\n## Altro\n",
+    );
+  });
+
+  it("changes, removes and files rules in the group the owner picks", async () => {
+    github.externalEdit("context.md", GROUPED);
+    github.externalEdit(
+      "proposte.md",
+      "# Proposte di regole\n\n### 2026-12-04 · ChatGPT\n\n- Regola: Rispondi in italiano; codice e commit in inglese\n- Sostituisce: Rispondi in italiano\n\n" +
+        "### 2026-12-04 · Claude\n\n- Togli: Sii conciso\n\n### 2026-12-04 · Codex\n\n- Regola: Niente emoji\n- Sezione: Codice\n",
+    );
+    const { data } = await web("GET", "/api/proposals");
+    const [change, remove, add] = data.pending;
+    assert.deepEqual(change.match, { path: "Regole globali › Risposte", n: 1, text: "Rispondi in italiano." });
+    assert.equal(remove.kind, "remove");
+    assert.equal(add.group, "Regole globali › Codice");
+    assert.deepEqual(
+      data.globalGroups.map((g: { path: string }) => g.path),
+      ["Regole globali", "Regole globali › Risposte", "Regole globali › Codice"],
+    );
+
+    assert.equal((await web("POST", "/api/proposals/approve", { id: add.id, group: "Regole globali › Risposte" })).status, 200);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: change.id, replaces: change.match.text })).status, 200);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: remove.id })).status, 200);
+    assert.equal(
+      github.text("context.md"),
+      GROUPED.replace("- Rispondi in italiano.\n- Sii conciso.\n", "- Rispondi in italiano; codice e commit in inglese.\n- Niente emoji.\n"),
+    );
+    assert.deepEqual(
+      github.commits.slice(0, 6).map((c) => c.message.split("\n")[0]),
+      [
+        "Proposta approvata: Sii conciso",
+        "Regola tolta: Sii conciso.",
+        "Proposta approvata: Rispondi in italiano; codice e commit in inglese.",
+        "Regola cambiata: Rispondi in italiano; codice e commit in inglese.",
+        "Proposta approvata: Niente emoji.",
+        "Nuova regola: Niente emoji.",
+      ],
+    );
+  });
+
+  it("refuses to change a line that is gone, and can add it as a new rule instead", async () => {
+    github.externalEdit("proposte.md", "# Proposte di regole\n\n### 2026-12-04 · ChatGPT\n\n- Regola: Usa gli spazi\n- Sostituisce: Usa le tab\n");
+    const { data } = await web("GET", "/api/proposals");
+    assert.equal(data.pending[0].match, null);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: data.pending[0].id })).status, 409);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: data.pending[0].id, kind: "add" })).status, 200);
+    assert.match(github.text("context.md")!, /- Rispondi in italiano\.\n- Usa gli spazi\.\n/);
+  });
+});
+
+describe("editing a note line by line, and moving it", () => {
+  const read = async (path: string) => (await web("GET", `/api/file?path=${encodeURIComponent(path)}`)).data;
+
+  it("changes, adds and deletes a rule from its card, and ticks a next step", async () => {
+    const path = "progetti/string-tuner.md";
+    github.externalEdit(path, "# String Tuner\n\n## Regole del progetto\n\n- Usa pnpm. Quando: build.\n\n## Prossimi passi\n\n- [ ] Calibrare il microfono\n");
+    let file = await read(path);
+    const change = { path, version: file.version, op: "change", line: 4, rule: "Usa pnpm, non npm", when: "installazione e build", why: "il lockfile è pnpm" };
+    assert.equal((await web("POST", "/api/line", change)).status, 200);
+    assert.equal((await web("POST", "/api/line", change)).status, 409, "a stale version is refused");
+    file = await read(path);
+    assert.equal((await web("POST", "/api/line", { path, version: file.version, op: "add", group: "Regole del progetto", rule: "Niente Yarn" })).status, 200);
+    file = await read(path);
+    assert.equal((await web("POST", "/api/line", { path, version: file.version, op: "tick", line: 9, done: true })).status, 200);
+    assert.equal(
+      github.text(path),
+      "# String Tuner\n\n## Regole del progetto\n\n- Usa pnpm, non npm. Quando: installazione e build. Perché: il lockfile è pnpm.\n- Niente Yarn.\n\n## Prossimi passi\n\n- [x] Calibrare il microfono\n",
+    );
+    file = await read(path);
+    assert.equal((await web("POST", "/api/line", { path, version: file.version, op: "remove", line: 5 })).status, 200);
+    assert.doesNotMatch(github.text(path)!, /Yarn/);
+    assert.deepEqual(
+      github.commits.slice(0, 4).map((c) => c.message.split("\n")[0]),
+      ["Regola tolta: Niente Yarn.", "Fatto: Calibrare il microfono", "Nuova regola: Niente Yarn.", "Regola cambiata: Usa pnpm, non npm. Quando: installazione e build. Perché: il lockfile è pnpm."],
+    );
+  });
+
+  it("moves a note, and refuses to move context.md", async () => {
+    const file = await read("progetti/string-tuner.md");
+    assert.equal((await web("POST", "/api/move", { from: file.path, to: "archivio/string-tuner.md", version: file.version })).status, 200);
+    assert.equal(github.text("progetti/string-tuner.md"), undefined);
+    assert.equal(github.text("archivio/string-tuner.md"), "# String Tuner\n\nAccordatore.\n");
+    const context = await read("context.md");
+    assert.equal((await web("POST", "/api/move", { from: "context.md", to: "chi-sono.md", version: context.version })).status, 400);
+  });
+});
+
+describe("activity: what changed, undo and restore", () => {
+  const path = "progetti/string-tuner.md";
+  const read = async () => (await web("GET", `/api/file?path=${encodeURIComponent(path)}`)).data;
+
+  it("lists every change, newest first, and shows one with its diff", async () => {
+    github.externalEdit(path, "# String Tuner\n\nAccordatore per chitarra.\n", "Descrive meglio il progetto", "Claude");
+    const { data } = await web("GET", "/api/activity");
+    assert.equal(data.more, false);
+    assert.equal(data.commits[0].subject, "Descrive meglio il progetto");
+    const detail = (await web("GET", `/api/commit?sha=${data.commits[0].sha}`)).data;
+    assert.deepEqual(
+      detail.files.map((f: { path: string; status: string }) => [f.path, f.status]),
+      [[path, "modified"]],
+    );
+    assert.match(detail.files[0].patch, /^-Accordatore\.$/m);
+    assert.match(detail.files[0].patch, /^\+Accordatore per chitarra\.$/m);
+    assert.equal((await web("GET", "/api/commit?sha=not-a-sha")).status, 400);
+  });
+
+  it("undoes a change, and refuses when the note changed afterwards", async () => {
+    github.externalEdit(path, "# String Tuner\n\nAccordatore per chitarra.\n", "Descrive meglio il progetto", "Claude");
+    const sha = github.head!;
+    assert.equal((await web("POST", "/api/revert", { sha })).status, 200);
+    assert.equal(github.text(path), "# String Tuner\n\nAccordatore.\n");
+    assert.equal(github.commits[0]!.message.split("\n")[0], "Annulla: Descrive meglio il progetto");
+
+    github.externalEdit(path, "# String Tuner\n\nUn'altra cosa.\n");
+    assert.equal((await web("POST", "/api/revert", { sha })).status, 409, "the note changed since");
+    assert.equal(github.text(path), "# String Tuner\n\nUn'altra cosa.\n");
+  });
+
+  it("undoes a new note by deleting it", async () => {
+    github.externalEdit("appunti.md", "# Appunti\n", "Crea appunti.md", "ChatGPT");
+    assert.equal((await web("POST", "/api/revert", { sha: github.head })).status, 200);
+    assert.equal(github.text("appunti.md"), undefined);
+  });
+
+  it("restores a note as it was right after an earlier change", async () => {
+    github.externalEdit(path, "# String Tuner\n\nVersione due.\n");
+    const second = github.head!;
+    github.externalEdit(path, "# String Tuner\n\nVersione tre.\n");
+    const file = await read();
+    assert.equal((await web("POST", "/api/restore", { path, sha: second, version: file.version })).status, 200);
+    assert.equal(github.text(path), "# String Tuner\n\nVersione due.\n");
+    assert.equal(github.commits[0]!.message.split("\n")[0], `Ripristina ${path} (${second.slice(0, 7)})`);
+    assert.equal((await web("POST", "/api/restore", { path, sha: second, version: file.version })).status, 409, "a stale version is refused");
+  });
+});
+
+describe("today, health, links and imports", () => {
+  it("lists the projects with their open next steps, what needs care, and the notes that link to one", async () => {
+    github.externalEdit(
+      "progetti/string-tuner.md",
+      "# String Tuner\n\nAccordatore.\n\n## Stato\n\nIn test.\n\n## Prossimi passi\n\n- [x] Fatto\n- [ ] Calibrare il **microfono**\n- [ ] Pubblicare la beta\n",
+    );
+    github.externalEdit("progetti/vecchio.md", "# Vecchio\n\n## Stato\n\nFermo.\n");
+    github.externalEdit("lezioni.md", "# Lezioni\n\n### 2026-12-01 · Claude\n\nUna lezione.\n\n### Gradle lento · 2026-12-02 · Claude\n\nAltra.\n");
+    github.externalEdit("appunti.md", "# Appunti\n\nVedi [il progetto](progetti/string-tuner.md) e [questa](progetti/manca.md).\n");
+    github.externalEdit("archivio/finito.md", "# Finito\n\n## Stato\n\nChiuso.\n");
+
+    const { data } = await web("GET", "/api/today");
+    const tuner = data.projects.find((p: { path: string }) => p.path === "progetti/string-tuner.md");
+    assert.deepEqual([tuner.status, tuner.open, tuner.next.map((n: { text: string }) => n.text)], ["In test.", 2, ["Calibrare il microfono", "Pubblicare la beta"]]);
+    assert.equal(tuner.next[0].line, 11);
+    assert.ok(!data.projects.some((p: { path: string }) => p.path.startsWith("archivio/")));
+    assert.ok(data.contextBytes > 500);
+    const kinds = data.issues.map((i: { kind: string; path?: string }) => `${i.kind}:${i.path ?? ""}`);
+    assert.ok(kinds.includes("noSummary:progetti/vecchio.md"), kinds.join(" "));
+    assert.ok(kinds.includes("untitled:lezioni.md"));
+    assert.deepEqual(
+      data.issues.find((i: { kind: string }) => i.kind === "brokenLink"),
+      { kind: "brokenLink", path: "appunti.md", target: "progetti/manca.md" },
+    );
+    assert.deepEqual((await web("GET", "/api/links?path=progetti/string-tuner.md")).data.backlinks, [{ path: "appunti.md", title: "Appunti" }]);
+  });
+
+  it("imports memories from another assistant as proposals, without what context.md says or what looks secret", async () => {
+    const result = await web("POST", "/api/import", {
+      source: "ChatGPT",
+      text: "Ecco le tue memorie:\n- Rispondi in italiano.\n- Lavora con Vue 3 e TypeScript\n- La mia chiave: sk-ant-abcdefghijklmnopqrstuvwxyz123456\n* Lavora con Vue 3 e TypeScript\n# Altro\n\n1. Preferisce risposte brevi",
+    });
+    assert.deepEqual(result.data, { added: 3, duplicates: 1, sensitive: 1 });
+    const pending = (await web("GET", "/api/proposals")).data.pending.filter((p: { author: string }) => p.author === "Import (ChatGPT)");
+    assert.deepEqual(
+      pending.map((p: { rule: string; target: string }) => [p.rule, p.target]),
+      [
+        ["Ecco le tue memorie:", "context.md"],
+        ["Lavora con Vue 3 e TypeScript", "context.md"],
+        ["Preferisce risposte brevi", "context.md"],
+      ],
+    );
+    assert.equal((await web("POST", "/api/import", { source: "ChatGPT", text: "\n- ok\n" })).status, 400);
+  });
+
+  it("leaves archived notes out of the index assistants load", async () => {
+    github.externalEdit("archivio/finito.md", "# Finito\n\nChiuso nel 2025.\n");
+    const { text } = await mcpCall("memory_context", {});
+    assert.doesNotMatch(text, /- archivio\/finito\.md/);
+    assert.match(text, /Archived: 1 more notes in archivio\//);
   });
 });
 
@@ -414,6 +640,33 @@ describe("connections", () => {
     assert.deepEqual(grants.map((g) => g.id), ["g2", "g3"]);
     assert.equal(kv.data.has("usage:v1:conn-1"), false);
     assert.equal((await web("POST", "/api/connections/revoke", { id: "g3" })).status, 404);
+  });
+
+  it("changes what a connection may do and see, never past its consent, and previews what it receives", async () => {
+    grants.push(
+      { id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude lavoro", clientName: "Claude", connectionId: "conn-1" }, createdAt: 1_764_700_000 },
+      { id: "g2", clientId: "c2", userId: "42", scope: ["memory:read"], metadata: { label: "Gemini CLI", clientName: "gemini-cli", connectionId: "conn-2" }, createdAt: 1_764_600_000 },
+    );
+    const set = await web("POST", "/api/connections/access", { id: "g1", mode: "propose", folders: ["progetti", ""] });
+    assert.deepEqual([set.status, set.data.mode, set.data.folders], [200, "propose", ["", "progetti/"]]);
+    assert.equal((await web("POST", "/api/connections/access", { id: "g2", mode: "write", folders: null })).status, 400, "read-only consent");
+    assert.equal((await web("POST", "/api/connections/access", { id: "g1", mode: "admin" })).status, 400);
+    assert.equal((await web("POST", "/api/connections/access", { id: "g1", mode: "read", folders: ["../x"] })).status, 400);
+
+    const list = (await web("GET", "/api/connections")).data.connections;
+    assert.deepEqual(
+      list.map((c: { id: string; mode: string; folders: string[] | null }) => [c.id, c.mode, c.folders]),
+      [["g1", "propose", ["", "progetti/"]], ["g2", "read", null]],
+    );
+    const preview = (await web("GET", "/api/connections/preview?id=g1")).data;
+    assert.match(preview.text, /"Claude lavoro" \(Claude\) · propose only/);
+    assert.ok(preview.bytes > 100);
+    const draft = (await web("GET", `/api/connections/preview?id=g1&mode=read&folders=${encodeURIComponent('["progetti/"]')}`)).data;
+    assert.match(draft.text, /· read only[\s\S]*sees only context\.md, proposte\.md and progetti\//);
+    assert.equal((await web("GET", "/api/connections/preview?id=g2&mode=write")).data.text.includes("· read only"), true, "never past the consent");
+
+    assert.equal((await web("POST", "/api/connections/revoke", { id: "g1" })).status, 200);
+    assert.equal(kv.data.has("connection-access:v1:conn-1"), false);
   });
 
   it("renames a connection: in the list, in its next commits and in memory_context", async () => {

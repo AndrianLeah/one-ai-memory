@@ -76,11 +76,41 @@ export type SetupStatus =
 export interface MemoryEntry {
   path: string;
   title: string | null;
+  /** The first line of its Status section, for a project. */
+  status: string | null;
   bytes: number;
   entries: number;
   updated: string | null;
   updatedBy: string | null;
   protected: boolean;
+}
+
+export interface ProjectCard {
+  path: string;
+  version: string | null;
+  title: string;
+  status: string | null;
+  summary: string | null;
+  next: Array<{ line: number; text: string }>;
+  open: number;
+  updated: string | null;
+}
+
+export type HealthIssue =
+  | { kind: "contextLarge"; path: string; percent: number }
+  | { kind: "noteLarge"; path: string; kb: number }
+  | { kind: "noSummary"; path: string }
+  | { kind: "stale"; path: string; days: number }
+  | { kind: "untitled"; path: string; count: number }
+  | { kind: "brokenLink"; path: string; target: string }
+  | { kind: "indexFull"; count: number; limit: number };
+
+export interface Today {
+  proposals: number;
+  projects: ProjectCard[];
+  contextBytes: number;
+  contextPercent: number;
+  issues: HealthIssue[];
 }
 
 export interface MemoryIndex {
@@ -107,6 +137,11 @@ export interface Change {
   sensitive: boolean;
 }
 
+export interface CommitDetail extends Change {
+  parent: string | null;
+  files: Array<{ path: string; status: string; previous: string | null; patch: string | null }>;
+}
+
 export interface SearchHit {
   path: string;
   title: string | null;
@@ -114,37 +149,63 @@ export interface SearchHit {
   snippet: string;
 }
 
+export type ProposalKind = "add" | "change" | "remove";
+
+/** A section of a note that holds lines: a group of rules ("Global rules › Answers") or any list. */
+export interface RuleGroup {
+  path: string;
+  rules: boolean;
+  /** n: the rule's number across the groups; null outside the rules. */
+  items: Array<{ n: number | null; text: string }>;
+}
+
 export interface PendingProposal {
   id: string;
   date: string;
   author: string;
+  kind: ProposalKind;
+  /** The new line (add, change), or the line to take away (remove). */
   rule: string;
+  replaces: string | null;
   target: string;
+  /** add: where the line goes (the proposal's section, else the last group of the rules). */
+  group: string | null;
   when: string | null;
   why: string | null;
   body: string;
+  /** The rules section's title, for a file that has none yet. */
   section: string;
   line: string;
-  rules: string[];
+  groups: RuleGroup[];
+  /** change, remove: the line found in the file; null when it is gone. */
+  match: { path: string; n: number | null; text: string } | null;
+  /** add: an existing rule it looks like. */
+  similar: { n: number; text: string; path: string } | null;
 }
 
 export interface DecidedProposal extends Change {
   decision: "approved" | "discarded";
   rule: string;
+  reason: string | null;
 }
 
 export interface Proposals {
   proposalsFile: string;
   pending: PendingProposal[];
   decided: DecidedProposal[];
-  globalRules: string[];
+  globalGroups: RuleGroup[];
 }
 
 export interface Connection {
   id: string;
   label: string;
   clientName: string;
+  /** What its consent granted: writing, or reading only. */
   canWrite: boolean;
+  /** What it may do now (never more than its consent): write, propose or read. */
+  mode: "write" | "propose" | "read";
+  /** The folders it sees ("" for notes outside folders); null: every note. */
+  folders: string[] | null;
   createdAt: string;
   lastUsed: string | null;
   activity: number[];

@@ -22,22 +22,35 @@ import { assertSize, findSecret, MemoryError, normalizePath, oneLine } from "./g
 import { htmlHeaders, messagePage } from "./html.ts";
 import { HttpError, pickLang, t } from "./i18n.ts";
 import {
+  alreadySays,
   decisionOf,
+  defaultGroup,
+  findItem,
   formatRule,
-  insertRule,
+  groupsOf,
+  insertLine,
   type Proposal,
+  type ProposalKind,
   parseProposals,
+  REASON_TRAILER,
+  reasonOf,
+  removeItem,
   removeProposal,
-  rulesOf,
+  replaceItem,
   rulesSectionTitle,
+  sectionByName,
+  sectionsOf,
+  similarRule,
 } from "./proposals.ts";
+import { effectiveMode, forgetAccess, parseFolders, parseMode, readAccess, saveAccess } from "./access.ts";
+import { backlinksOf, healthOf, importLines, projectsOf } from "./health.ts";
 import { forgetName, MAX_NAME, readName, saveName } from "./names.ts";
-import { searchFiles, titleOf } from "./search.ts";
+import { searchFiles, statusOf, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
-import { memoryLangOf, proposalsFileOf } from "./templates.ts";
-import { CONTEXT_FILE, isProtected } from "./tools.ts";
+import { LAYOUTS, memoryLangOf, proposalsFileOf } from "./templates.ts";
+import { CONTEXT_FILE, CONTEXT_LIMIT, INDEX_LIMIT, isProtected, memoryContextText } from "./tools.ts";
 import { runUpdate } from "./update.ts";
 import { forgetUsage, readUsage } from "./usage.ts";
 import { versionState } from "./version.ts";
@@ -253,6 +266,15 @@ export async function readJson(request: Request): Promise<Record<string, unknown
 
 export const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
+/** How many changes a page of the activity holds. */
+const ACTIVITY_PAGE = 30;
+
+function commitId(input: unknown): string {
+  const sha = text(input);
+  if (!/^[0-9a-f]{7,64}$/.test(sha)) throw new HttpError(400, "invalidRequest");
+  return sha;
+}
+
 function webPath(input: unknown): string {
   try {
     return normalizePath(text(input));
@@ -285,7 +307,6 @@ function describeCommit(commit: CommitInfo) {
     sensitive: rest.some((line) => line.startsWith(SENSITIVE_TRAILER)),
   };
 }
-
 /** Last 14 days of activity, oldest first. */
 function activity(days: Record<string, number> | undefined, now = Date.now()): number[] {
   return Array.from({ length: ACTIVITY_DAYS }, (_, i) => {
@@ -346,14 +367,14 @@ async function api(
     throw new HttpError(422, "sensitive", { sensitive: kind });
   };
 
-  const removeEntry = async (file: string, proposalId: string, subject: (p: Proposal) => string): Promise<Proposal> => {
+  const removeEntry = async (file: string, proposalId: string, subject: (p: Proposal) => string, trailer?: string): Promise<Proposal> => {
     const store = await getStore();
     for (let attempt = 1; ; attempt++) {
       const current = await store.read(file);
       const found = current ? await removeProposal(current.content, proposalId) : null;
       if (!current || !found) throw new HttpError(409, "proposalChanged");
       try {
-        await store.put(file, found.content, { version: current.version, message: message(subject(found.proposal)), author });
+        await store.put(file, found.content, { version: current.version, message: message(subject(found.proposal), trailer), author });
         return found.proposal;
       } catch (error) {
         // An assistant appended a proposal in between: read again and retry.
@@ -389,11 +410,15 @@ async function api(
           const meta = (grant.metadata ?? {}) as Record<string, unknown>;
           const usage = text(meta.connectionId) ? await readUsage(env.OAUTH_KV, text(meta.connectionId)) : null;
           const renamed = await readName(env.OAUTH_KV, text(meta.connectionId));
+          const access = await readAccess(env.OAUTH_KV, text(meta.connectionId) || undefined);
+          const granted = grant.scope.includes(SCOPE_WRITE);
           return {
             id: grant.id,
             label: renamed || text(meta.label) || "AI",
             clientName: text(meta.clientName),
-            canWrite: grant.scope.includes(SCOPE_WRITE),
+            canWrite: granted,
+            mode: effectiveMode(granted, access),
+            folders: access?.folders ?? null,
             createdAt: new Date(grant.createdAt * 1000).toISOString(),
             lastUsed: usage?.last ?? null,
             activity: activity(usage?.days),
@@ -410,7 +435,9 @@ async function api(
       if (!grant) throw new HttpError(404, "connectionGone");
       await env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId);
       const connectionId = text((grant.metadata as Record<string, unknown> | undefined)?.connectionId);
-      if (connectionId) await Promise.all([forgetUsage(env.OAUTH_KV, connectionId), forgetName(env.OAUTH_KV, connectionId)]);
+      if (connectionId) {
+        await Promise.all([forgetUsage(env.OAUTH_KV, connectionId), forgetName(env.OAUTH_KV, connectionId), forgetAccess(env.OAUTH_KV, connectionId)]);
+      }
       return json({ revoked: grant.id });
     }
 
@@ -424,6 +451,67 @@ async function api(
       if (!label) throw new HttpError(400, "connectionNameEmpty");
       await saveName(env.OAUTH_KV, connectionId, label);
       return json({ id: grant.id, label });
+    }
+
+    /** What a connection may do and which notes it sees: never more than its consent granted. */
+    case "POST /api/connections/access": {
+      const body = await readJson(request);
+      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
+      const connectionId = text((grant?.metadata as Record<string, unknown> | undefined)?.connectionId);
+      if (!grant || !connectionId) throw new HttpError(404, "connectionGone");
+      const mode = parseMode(body.mode);
+      if (!mode) throw new HttpError(400, "invalidRequest");
+      if (mode !== "read" && !grant.scope.includes(SCOPE_WRITE)) throw new HttpError(400, "connectAgain");
+      let folders: string[] | null;
+      try {
+        folders = parseFolders(body.folders);
+      } catch {
+        throw new HttpError(400, "invalidRequest");
+      }
+      await saveAccess(env.OAUTH_KV, connectionId, { mode, folders });
+      return json({ id: grant.id, mode, folders });
+    }
+
+    /** The text a connection receives from memory_context: as it would now, or with the access being chosen (mode, folders). */
+    case "GET /api/connections/preview": {
+      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === query.get("id"));
+      const meta = (grant?.metadata ?? {}) as Record<string, unknown>;
+      if (!grant) throw new HttpError(404, "connectionGone");
+      const connectionId = text(meta.connectionId) || undefined;
+      const [access, renamed, settings] = await Promise.all([
+        readAccess(env.OAUTH_KV, connectionId),
+        readName(env.OAUTH_KV, connectionId),
+        loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS),
+      ]);
+      let draft = access;
+      if (query.has("mode")) {
+        const mode = parseMode(query.get("mode"));
+        if (!mode) throw new HttpError(400, "invalidRequest");
+        try {
+          draft = { mode, folders: parseFolders(query.has("folders") ? JSON.parse(query.get("folders")!) : null) };
+        } catch {
+          throw new HttpError(400, "invalidRequest");
+        }
+      }
+      const mode = effectiveMode(grant.scope.includes(SCOPE_WRITE), draft);
+      const layout = LAYOUTS[await memoryLang()];
+      const preview = await memoryContextText(await getStore(), {
+        githubId: session.githubId,
+        login: session.login,
+        label: renamed || text(meta.label) || "AI",
+        clientName: text(meta.clientName),
+        canWrite: mode !== "read",
+        proposeOnly: mode === "propose",
+        folders: draft?.folders ?? null,
+        protectedPaths: settings.protectedPaths,
+        blockSensitive: settings.blockSensitive,
+        proposalsFile: await proposalsFile(),
+        projectsFolder: layout.projects,
+        lessonsFile: layout.lessons,
+        journalFolder: layout.journal,
+        projectTemplate: layout.projectTemplate,
+      });
+      return json({ text: preview, bytes: new TextEncoder().encode(preview).byteLength });
     }
 
     case "PUT /api/settings": {
@@ -470,6 +558,7 @@ async function api(
             return {
               path,
               title: titleOf(content) || null,
+              status: statusOf(content),
               bytes: new TextEncoder().encode(content).byteLength,
               entries: content.match(/^### /gm)?.length ?? 0,
               updated: changes[path]?.date ?? null,
@@ -515,6 +604,202 @@ async function api(
       return json({ path, commit: result.commit });
     }
 
+    /**
+     * One line of a note, from the note's own page: a rule added to a group, changed or
+     * deleted from its card, a next step ticked. The version keeps the line numbers true.
+     */
+    case "POST /api/line": {
+      const body = await readJson(request);
+      const path = webPath(body.path);
+      const memLang = await memoryLang();
+      const existing = await store.read(path);
+      if (!existing) throw new HttpError(404, "noteMissing");
+      if (existing.version !== text(body.version)) throw new ConflictError("changed");
+      const lines = existing.content.split("\n");
+      const at = Number(body.line);
+      const item = sectionsOf(existing.content)
+        .flatMap((s) => s.items)
+        .find((i) => i.start === at);
+      let next: string;
+      let subject: string;
+      let trailer: string | undefined;
+      switch (body.op) {
+        case "tick": {
+          const task = /^(\s*(?:[-*+]|\d+\.)\s+\[)([ xX])(\]\s*)(.*)$/.exec(lines[at] ?? "");
+          if (!task) throw new HttpError(409, "ruleGone");
+          lines[at] = `${task[1]}${body.done === true ? "x" : " "}${task[3]}${task[4]}`;
+          next = lines.join("\n");
+          subject = `${t(memLang, body.done === true ? "taskDone" : "taskReopened")}: ${oneLine(task[4]!, 80)}`;
+          break;
+        }
+        case "add":
+        case "change": {
+          const line = oneLine(formatRule({ rule: text(body.rule), when: text(body.when) || null, why: text(body.why) || null }, memLang), 600);
+          if (text(body.rule).trim().length < 3) throw new HttpError(400, "ruleEmpty");
+          trailer = await sensitiveTrailer([line], body.allowSensitive);
+          if (body.op === "change") {
+            if (!item) throw new HttpError(409, "ruleGone");
+            next = replaceItem(existing.content, item, line);
+            subject = `${t(memLang, "ruleChanged")}: ${oneLine(line, 80)}`;
+          } else {
+            next = insertLine(existing.content, path, line, text(body.group) || null, memLang);
+            subject = `${t(memLang, "newRule")}: ${oneLine(line, 80)}`;
+          }
+          break;
+        }
+        case "remove": {
+          if (!item) throw new HttpError(409, "ruleGone");
+          next = removeItem(existing.content, item);
+          subject = `${t(memLang, "ruleRemoved")}: ${oneLine(item.text, 80)}`;
+          break;
+        }
+        default:
+          throw new HttpError(400, "invalidRequest");
+      }
+      const result = await store.put(path, next, { version: existing.version, message: message(subject, trailer), author });
+      return json({ path, version: result.version, commit: result.commit });
+    }
+
+    /** Rename or move a note: the new file, then the old one deleted (two commits; the history stays on GitHub). */
+    case "POST /api/move": {
+      const body = await readJson(request);
+      const from = webPath(body.from);
+      const to = webPath(body.to);
+      const memLang = await memoryLang();
+      if (from === to) return json({ path: to });
+      if (from === CONTEXT_FILE || from === (await proposalsFile())) throw new HttpError(400, "cannotMove");
+      const existing = await store.read(from);
+      if (!existing) throw new HttpError(404, "noteMissing");
+      if (existing.version !== text(body.version)) throw new ConflictError("changed");
+      if (await store.read(to)) throw new HttpError(409, "noteExists", { conflict: true });
+      const subject = `${t(memLang, "move")} ${from} → ${to}`;
+      const created = await store.put(to, existing.content, { message: message(subject), author });
+      await store.remove(from, { version: existing.version, message: message(subject), author });
+      return json({ path: to, version: created.version });
+    }
+
+    /** The owner's day: what waits for them, the projects and their next steps, and what needs care. */
+    case "GET /api/today": {
+      const { files } = await store.snapshot();
+      const [changes, settings, pFile, memLang] = await Promise.all([
+        store.lastChanges(),
+        loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS),
+        proposalsFile(),
+        memoryLang(),
+      ]);
+      const layout = LAYOUTS[memLang];
+      // What a connection with full access loads at the start of each chat: the memory's weight in a conversation.
+      const context = await memoryContextText(store, {
+        githubId: session.githubId,
+        login: session.login,
+        label: "AI",
+        clientName: "",
+        canWrite: true,
+        protectedPaths: settings.protectedPaths,
+        blockSensitive: settings.blockSensitive,
+        proposalsFile: pFile,
+        projectsFolder: layout.projects,
+        lessonsFile: layout.lessons,
+        journalFolder: layout.journal,
+        projectTemplate: layout.projectTemplate,
+      });
+      return json({
+        proposals: files[pFile] ? (await parseProposals(files[pFile].content)).length : 0,
+        projects: projectsOf(files, changes),
+        contextBytes: new TextEncoder().encode(context).byteLength,
+        contextPercent: Math.round(((files[CONTEXT_FILE]?.content.length ?? 0) / CONTEXT_LIMIT) * 100),
+        issues: healthOf(files, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT }),
+      });
+    }
+
+    case "GET /api/links": {
+      const path = webPath(query.get("path"));
+      return json({ backlinks: backlinksOf(path, (await store.snapshot()).files) });
+    }
+
+    /**
+     * Memories pasted from another assistant, one per line, become proposals for context.md:
+     * the owner files, rewords or discards each on the Proposals page. Lines context.md already
+     * says, and lines that look like secrets, are left out.
+     */
+    case "POST /api/import": {
+      const body = await readJson(request);
+      const source = oneLine(text(body.source), 40) || "?";
+      const lines = importLines(text(body.text));
+      if (!lines.length) throw new HttpError(400, "importEmpty");
+      const { files } = await store.snapshot();
+      const context = files[CONTEXT_FILE]?.content ?? "";
+      let duplicates = 0;
+      let sensitive = 0;
+      const kept = lines.filter((line) => {
+        if (findSecret(line)) return (sensitive++, false);
+        if (alreadySays(context, line)) return (duplicates++, false);
+        return true;
+      });
+      if (kept.length) {
+        const memLang = await memoryLang();
+        const [rule, where] = memLang === "it" ? ["Regola", "Dove"] : ["Rule", "Where"];
+        const date = new Date().toISOString().slice(0, 10);
+        const entries = kept.map((line) => `### ${date} · Import (${source})\n\n- ${rule}: ${line}\n- ${where}: \`${CONTEXT_FILE}\``).join("\n\n");
+        await store.append(await proposalsFile(), entries, { message: message(`${t(memLang, "imported")}: ${kept.length} · ${source}`), author });
+      }
+      return json({ added: kept.length, duplicates, sensitive });
+    }
+
+    case "GET /api/activity": {
+      const page = Math.max(1, Math.min(50, Number(query.get("page")) || 1));
+      const commits = (await store.history(undefined, ACTIVITY_PAGE, page)).map(describeCommit);
+      return json({ commits, more: commits.length === ACTIVITY_PAGE });
+    }
+
+    case "GET /api/commit": {
+      const sha = commitId(query.get("sha"));
+      const detail = await store.commit(sha);
+      return json({ ...describeCommit(detail), parent: detail.parent, files: detail.files });
+    }
+
+    /**
+     * Undo one change: every file it touched goes back to how it was before, as new
+     * commits. Refused, with nothing written, when one of them changed since.
+     */
+    case "POST /api/revert": {
+      const body = await readJson(request);
+      const detail = await store.commit(commitId(body.sha));
+      if (!detail.parent) throw new HttpError(400, "cannotRevert");
+      const touched = detail.files.flatMap((f) => (f.status === "renamed" && f.previous ? [f.path, f.previous] : [f.path])).filter((p) => /\.md$/i.test(p));
+      const plan = [];
+      for (const path of touched) {
+        const [after, before, current] = await Promise.all([store.readAt(path, detail.sha), store.readAt(path, detail.parent), store.read(path)]);
+        if ((current?.content ?? null) !== after) throw new HttpError(409, "changedSince", { conflict: true, path });
+        plan.push({ path, before, current });
+      }
+      const memLang = await memoryLang();
+      const subject = `${t(memLang, "undo")}: ${oneLine(detail.message.split("\n")[0] ?? "", 80)}`;
+      for (const { path, before, current } of plan) {
+        if (before === null && current) await store.remove(path, { version: current.version, message: message(subject), author });
+        else if (before !== null) await store.put(path, before, { version: current?.version, message: message(subject), author });
+      }
+      return json({ paths: plan.map((p) => p.path) });
+    }
+
+    /** Puts a note back as it was right after one of its changes. */
+    case "POST /api/restore": {
+      const body = await readJson(request);
+      const path = webPath(body.path);
+      const sha = commitId(body.sha);
+      const content = await store.readAt(path, sha);
+      if (content === null) throw new HttpError(404, "noteMissing");
+      const existing = await store.read(path);
+      if (existing && existing.version !== text(body.version)) throw new ConflictError("changed");
+      if (existing?.content === content) return json({ path, version: existing.version, unchanged: true });
+      const result = await store.put(path, content, {
+        version: existing?.version,
+        message: message(`${t(await memoryLang(), "restore")} ${path} (${sha.slice(0, 7)})`),
+        author,
+      });
+      return json({ path, version: result.version });
+    }
+
     case "GET /api/history": {
       const raw = query.get("path");
       const path = raw ? webPath(raw) : undefined;
@@ -542,26 +827,34 @@ async function api(
       const memLang = await memoryLang();
       const file = files[pFile];
       const pending = file ? await parseProposals(file.content) : [];
-      const decided = (await store.history(pFile, 100)).map(describeCommit).flatMap((c) => {
+      const decided = (await store.history(pFile, 100)).flatMap((commit) => {
+        const c = describeCommit(commit);
         const decision = decisionOf(c.subject);
-        return decision ? [{ ...c, ...decision }] : [];
+        return decision ? [{ ...c, ...decision, reason: reasonOf(commit.message) }] : [];
       });
       const context = files[CONTEXT_FILE];
       return json({
         proposalsFile: pFile,
         pending: pending.map((proposal) => {
           const target = proposalTarget(proposal.target);
-          const targetFile = files[target];
+          const content = files[target]?.content ?? "";
+          const sections = sectionsOf(content);
+          // A change or removal shows the line it touches; an addition, the group it goes in.
+          const match = proposal.replaces ? findItem(content, proposal.replaces) : null;
+          const named = proposal.group ? sectionByName(sections, proposal.group) : null;
           return {
             ...proposal,
             target,
             section: rulesSectionTitle(target, memLang),
             line: formatRule(proposal, memLang),
-            rules: targetFile ? rulesOf(targetFile.content, target) : [],
+            groups: groupsOf(content),
+            group: named?.path ?? defaultGroup(content),
+            match: match && { path: match.path, n: match.n, text: match.text },
+            similar: proposal.kind === "add" ? similarRule(content, proposal.rule) : null,
           };
         }),
         decided,
-        globalRules: context ? rulesOf(context.content, CONTEXT_FILE) : [],
+        globalGroups: context ? groupsOf(context.content).filter((g) => g.rules) : [],
       });
     }
 
@@ -575,25 +868,45 @@ async function api(
       if (!found) throw new HttpError(409, "proposalChanged");
       const target = text(body.target) ? webPath(body.target) : proposalTarget(found.proposal.target);
       if (target === pFile) throw new HttpError(400, "ruleInProposals");
+      // The owner may turn an addition into a change ("change rule 4 instead"), or a change into an addition.
+      const kind: ProposalKind = body.kind === "add" || body.kind === "change" || body.kind === "remove" ? body.kind : found.proposal.kind;
       const line = oneLine(text(body.rule) || formatRule(found.proposal, memLang), 600);
-      if (line.length < 3) throw new HttpError(400, "ruleEmpty");
-      const trailer = await sensitiveTrailer([line], body.allowSensitive);
-      const summary = oneLine(line, 80);
+      if (kind !== "remove" && line.length < 3) throw new HttpError(400, "ruleEmpty");
+      const trailer = kind === "remove" ? undefined : await sensitiveTrailer([line], body.allowSensitive);
       const current = await store.read(target);
-      await store.put(target, insertRule(current?.content ?? "", target, line, memLang), {
-        version: current?.version,
-        message: message(`${t(memLang, "newRule")}: ${summary}`, trailer),
-        author,
-      });
-      await removeEntry(pFile, proposalId, () => `${t(memLang, "proposalApproved")}: ${summary}`);
-      return json({ target, line });
+      const content = current?.content ?? "";
+      let next: string;
+      let subject: string;
+      if (kind === "add") {
+        next = insertLine(content, target, line, text(body.group) || found.proposal.group, memLang);
+        subject = `${t(memLang, "newRule")}: ${oneLine(line, 80)}`;
+      } else {
+        // The line the owner saw in the preview, exactly; else the one the proposal names.
+        const wanted = text(body.replaces);
+        const item = wanted
+          ? sectionsOf(content).flatMap((s) => s.items).find((i) => i.text === wanted)
+          : findItem(content, found.proposal.replaces ?? "");
+        if (!item) throw new HttpError(409, "ruleGone");
+        next = kind === "change" ? replaceItem(content, item, line) : removeItem(content, item);
+        subject = `${t(memLang, kind === "change" ? "ruleChanged" : "ruleRemoved")}: ${oneLine(kind === "change" ? line : item.text, 80)}`;
+      }
+      await store.put(target, next, { version: current?.version, message: message(subject, trailer), author });
+      await removeEntry(pFile, proposalId, () => `${t(memLang, "proposalApproved")}: ${oneLine(kind === "remove" ? found.proposal.rule : line, 80)}`);
+      return json({ target, line, kind });
     }
 
     case "POST /api/proposals/discard": {
       const body = await readJson(request);
       const pFile = await proposalsFile();
       const memLang = await memoryLang();
-      const proposal = await removeEntry(pFile, text(body.id), (p) => `${t(memLang, "proposalDiscarded")}: ${oneLine(p.rule || "—", 80)}`);
+      const reason = oneLine(text(body.reason), 200);
+      if (reason) await sensitiveTrailer([reason], false);
+      const proposal = await removeEntry(
+        pFile,
+        text(body.id),
+        (p) => `${t(memLang, "proposalDiscarded")}: ${oneLine(p.rule || "—", 80)}`,
+        reason ? `${REASON_TRAILER}${reason}` : undefined,
+      );
       return json({ discarded: proposal.id });
     }
 

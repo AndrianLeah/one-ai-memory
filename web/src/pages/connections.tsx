@@ -1,11 +1,11 @@
 /** Connections: every assistant that can use the memory, its permissions, its recent use. */
 
 import { ArrowRight, Pencil } from "lucide-react";
-import { type CSSProperties, type FormEvent, useId, useState } from "react";
-import { type Change, type Connection, type Connections, invalidate, request, useApi } from "../api.ts";
+import { type CSSProperties, type FormEvent, useEffect, useId, useState } from "react";
+import { type Change, type Connection, type Connections, invalidate, type MemoryIndex, request, useApi } from "../api.ts";
 import { AssistantBadge, assistantOf } from "../assistants.tsx";
 import { Button, Dialog, ErrorNote, Loading, Tag, toast } from "../components/ui.tsx";
-import { tn, useT } from "../i18n/index.ts";
+import { getLang, type MessageKey, t, tn, useT } from "../i18n/index.ts";
 import { hrefOf, onLinkClick } from "../router.ts";
 import { ago, shortDate } from "../time.ts";
 
@@ -75,6 +75,9 @@ export function ConnectionsPage() {
           })}
         </ul>
         <p className="muted small">{t("app.connections.readsNote")}</p>
+        <a className="link-button" href={hrefOf({ page: "activity" })} onClick={onLinkClick}>
+          {t("app.connections.allActivity")} <ArrowRight size={15} aria-hidden />
+        </a>
       </section>
     </div>
   );
@@ -85,6 +88,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   const [revoking, setRevoking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState(false);
+  const [accessOpen, setAccessOpen] = useState(false);
   const [name, setName] = useState(connection.label);
   const nameId = useId();
   const hintId = useId();
@@ -138,11 +142,11 @@ function ConnectionCard({ connection }: { connection: Connection }) {
         <AssistantBadge name={connection.label} client={connection.clientName} size={44} />
         <span className="connection-name">
           <strong>{connection.label}</strong>
-          <span className="muted small">{client ? `${client} · ${connected}` : connected}</span>
+          <span className="muted small">
+            {[client, connected, connection.folders && foldersLabel(connection.folders)].filter(Boolean).join(" · ")}
+          </span>
         </span>
-        <Tag tone={connection.canWrite ? "accent" : "neutral"}>
-          {connection.canWrite ? t("app.connections.readWrite") : t("app.connections.readOnly")}
-        </Tag>
+        <Tag tone={connection.mode === "read" ? "neutral" : "accent"}>{t(MODE_LABEL[connection.mode])}</Tag>
       </header>
       <div
         className="bars"
@@ -160,6 +164,9 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           {connection.lastUsed ? ago(connection.lastUsed) : t("app.connections.notYet")}
         </span>
         <span className="connection-actions">
+          <Button kind="ghost" onClick={() => setAccessOpen(true)}>
+            {t("app.connections.access")}
+          </Button>
           <Button kind="ghost" onClick={openRename}>
             <Pencil size={15} aria-hidden />
             {t("app.connections.rename")}
@@ -220,6 +227,181 @@ function ConnectionCard({ connection }: { connection: Connection }) {
       >
         <p>{t("app.connections.revokeText")}</p>
       </Dialog>
+      <AccessDialog open={accessOpen} onClose={() => setAccessOpen(false)} connection={connection} />
     </section>
+  );
+}
+
+const MODE_LABEL = {
+  write: "app.connections.readWrite",
+  propose: "app.connections.proposes",
+  read: "app.connections.readOnly",
+} as const;
+
+const OUTSIDE = "";
+
+function foldersLabel(folders: string[]): string {
+  if (!folders.length) return t("app.access.nothingElse");
+  return folders.map((f) => (f === OUTSIDE ? t("app.access.outside") : f)).join(", ");
+}
+
+/** Every folder of the memory, at every depth ("projects/", "projects/work/"), and the notes outside folders. */
+function foldersOf(paths: string[]): string[] {
+  const all = new Set<string>();
+  for (const path of paths) {
+    const parts = path.split("/").slice(0, -1);
+    parts.forEach((_, i) => all.add(`${parts.slice(0, i + 1).join("/")}/`));
+  }
+  return [OUTSIDE, ...[...all].sort((a, b) => a.localeCompare(b))];
+}
+
+/** What a connection may do and which notes it sees; a link shows what it receives at the start of a chat. */
+function AccessDialog({ open, onClose, connection }: { open: boolean; onClose: () => void; connection: Connection }) {
+  const t = useT();
+  const index = useApi<MemoryIndex>(open ? "/api/memory" : null);
+  const [mode, setMode] = useState(connection.mode);
+  const [some, setSome] = useState(connection.folders !== null);
+  const [folders, setFolders] = useState<string[]>(connection.folders ?? []);
+  const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const name = useId();
+  useEffect(() => {
+    if (!open) return setPreviewing(false);
+    setMode(connection.mode);
+    setSome(connection.folders !== null);
+    setFolders(connection.folders ?? []);
+  }, [open, connection.mode, connection.folders]);
+
+  const choices = foldersOf((index.data?.files ?? []).map((f) => f.path));
+  const toggle = (folder: string) => setFolders((list) => (list.includes(folder) ? list.filter((f) => f !== folder) : [...list, folder]));
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      await request("POST", "/api/connections/access", { id: connection.id, mode, folders: some ? folders : null });
+      toast(t("app.access.saved", { name: connection.label }), "success");
+      invalidate("/api/connections");
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const option = (value: Connection["mode"], title: MessageKey, text: MessageKey) => {
+    const locked = value !== "read" && !connection.canWrite;
+    return (
+      <label className={`choice${mode === value ? " selected" : ""}${locked ? " disabled" : ""}`}>
+        <input type="radio" name={`${name}-mode`} value={value} checked={mode === value} disabled={locked} onChange={() => setMode(value)} />
+        <span>
+          <strong>{t(title)}</strong>
+          <span className="muted small">{locked ? t("app.access.connectAgain") : t(text)}</span>
+        </span>
+      </label>
+    );
+  };
+
+  return (
+    <>
+      <Dialog
+        open={open}
+        onClose={onClose}
+        title={t("app.access.title", { name: connection.label })}
+        footer={
+          <>
+            <Button kind="ghost" onClick={onClose}>
+              {t("app.common.cancel")}
+            </Button>
+            <Button kind="primary" busy={busy} onClick={save}>
+              {t("app.connections.renameSave")}
+            </Button>
+          </>
+        }
+      >
+        <div className="access-form">
+          <fieldset className="access-group">
+            <legend>{t("app.access.what")}</legend>
+            {option("write", "app.access.write", "app.access.writeText")}
+            {option("propose", "app.access.propose", "app.access.proposeText")}
+            {option("read", "app.access.read", "app.access.readText")}
+          </fieldset>
+          <fieldset className="access-group">
+            <legend>{t("app.access.which")}</legend>
+            <span className="access-scope">
+              <label>
+                <input type="radio" name={`${name}-scope`} checked={!some} onChange={() => setSome(false)} /> {t("app.access.all")}
+              </label>
+              <label>
+                <input type="radio" name={`${name}-scope`} checked={some} onChange={() => setSome(true)} /> {t("app.access.some")}
+              </label>
+            </span>
+            {some && (
+              <ul className="folder-list">
+                {choices.map((folder) => (
+                  <li key={folder || "outside"}>
+                    <label>
+                      <input type="checkbox" checked={folders.includes(folder)} onChange={() => toggle(folder)} />
+                      {folder === OUTSIDE ? <span>{t("app.access.outside")}</span> : <span className="mono">{folder}</span>}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="muted small">{t("app.access.always")}</p>
+          </fieldset>
+          <button type="button" className="link-button" onClick={() => setPreviewing(true)}>
+            {t("app.access.preview")} <ArrowRight size={15} aria-hidden />
+          </button>
+        </div>
+      </Dialog>
+      <PreviewDialog open={open && previewing} onClose={() => setPreviewing(false)} connection={connection} mode={mode} folders={some ? folders : null} />
+    </>
+  );
+}
+
+/** The exact text the connection would receive from memory_context with the access being chosen, and its size. */
+function PreviewDialog({
+  open,
+  onClose,
+  connection,
+  mode,
+  folders,
+}: {
+  open: boolean;
+  onClose: () => void;
+  connection: Connection;
+  mode: Connection["mode"];
+  folders: string[] | null;
+}) {
+  const t = useT();
+  const query = new URLSearchParams({ id: connection.id, mode, folders: JSON.stringify(folders) });
+  const preview = useApi<{ text: string; bytes: number }>(open ? `/api/connections/preview?${query}` : null);
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      wide
+      title={t("app.access.previewTitle", { name: connection.label })}
+      footer={
+        <Button kind="primary" onClick={onClose}>
+          {t("app.access.back")}
+        </Button>
+      }
+    >
+      {preview.error && <ErrorNote error={preview.error} onRetry={preview.reload} />}
+      {!preview.data && !preview.error && <Loading />}
+      {preview.data && (
+        <div className="access-preview">
+          <p className="muted small">
+            {t("app.access.previewText", {
+              tokens: new Intl.NumberFormat(getLang()).format(Math.round(preview.data.bytes / 4 / 100) * 100),
+              size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 1 }).format(preview.data.bytes / 1024),
+            })}
+          </p>
+          <pre className="access-preview-text">{preview.data.text}</pre>
+        </div>
+      )}
+    </Dialog>
   );
 }

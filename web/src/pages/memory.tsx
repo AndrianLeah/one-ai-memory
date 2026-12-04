@@ -1,6 +1,6 @@
 /** Memory: the library on the left, the note in the middle, its outline and authors on the right. */
 
-import { ArrowRight, BookOpen, Clock, ExternalLink, FileText, Inbox, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Archive, ArrowRight, BookOpen, Clock, ExternalLink, FileText, Inbox, Lock, Plus, Sparkles, Trash2 } from "lucide-react";
 import { type MouseEvent, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
@@ -12,15 +12,17 @@ import {
   request,
   type Resource,
   type Session,
+  type Today,
   useApi,
 } from "../api.ts";
 import { AssistantBadge, BadgeStack } from "../assistants.tsx";
+import { ChangeRow } from "../components/changes.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
-import { MarkdownView, titleFromMarkdown } from "../markdown.tsx";
-import { navigate, noteHref, onLinkClick } from "../router.ts";
-import { ago, dayAndTime, monthOf } from "../time.ts";
+import { MarkdownView, type NoteEdit, NoteEditContext, titleFromMarkdown } from "../markdown.tsx";
+import { hrefOf, navigate, noteHref, onLinkClick } from "../router.ts";
+import { ago, dayAndTime, monthOf, shortDate } from "../time.ts";
 
 // ---- the memory's own files, in Italian or English (as in src/templates.ts) ---------------
 
@@ -51,15 +53,19 @@ const isTemplate = (path: string) => ALL_LAYOUTS.some((layout) => layout.project
 const inProjects = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.projects));
 const inJournal = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.journal));
 const PROJECT_FOLDERS = new Set(ALL_LAYOUTS.map((layout) => layout.projects.slice(0, -1)));
+/** Where finished projects go, by the memory's language (as src/health.ts reads them). */
+const ARCHIVE: Record<MemoryLang, string> = { it: "archivio/", en: "archive/" };
+const isArchivedPath = (path: string) => Object.values(ARCHIVE).some((folder) => path.startsWith(folder));
 
 // ---- how files are shown in the library ------------------------------------------------
 
 /** Library groups: the fixed ones, then one per other folder ("folder:ricette"). */
-type Group = "pinned" | "projects" | "notebooks" | "other" | `folder:${string}`;
+type Group = "pinned" | "projects" | "notebooks" | "other" | "archived" | `folder:${string}`;
 
 const GROUP_ORDER: Group[] = ["pinned", "projects", "notebooks"];
 
-const GROUP_NAMES: Record<"pinned" | "projects" | "notebooks" | "other", MessageKey> = {
+const GROUP_NAMES: Record<"pinned" | "projects" | "notebooks" | "other" | "archived", MessageKey> = {
+  archived: "app.memory.group.archived",
   pinned: "app.memory.group.pinned",
   projects: "app.memory.group.projects",
   notebooks: "app.memory.group.notebooks",
@@ -83,6 +89,9 @@ interface Shown {
 function show(file: MemoryEntry, proposals: number, proposalsFile: string): Shown {
   const name = file.path.split("/").pop()!.replace(/\.md$/i, "");
   const updated = file.updated ? t("app.memory.updated", { when: ago(file.updated) }) : file.path;
+  if (isArchivedPath(file.path)) {
+    return { title: file.title ?? name, sub: updated, icon: <Archive size={16} />, kind: t("app.memory.archivedKind"), group: "archived" };
+  }
   if (file.path === CONTEXT) {
     return {
       title: t("app.memory.context.title"),
@@ -133,7 +142,7 @@ function show(file: MemoryEntry, proposals: number, proposalsFile: string): Show
   }
   if (inProjects(file.path) && !name.startsWith("_")) {
     const title = file.title ?? name;
-    return { title, sub: updated, icon: <span className="letter">{title.slice(0, 1).toUpperCase()}</span>, kind: t("app.memory.project"), group: "projects" };
+    return { title, sub: file.status ?? updated, icon: <span className="letter">{initials(title)}</span>, kind: t("app.memory.project"), group: "projects" };
   }
   const folder = file.path.includes("/") ? file.path.split("/")[0]! : "";
   return {
@@ -143,6 +152,12 @@ function show(file: MemoryEntry, proposals: number, proposalsFile: string): Show
     kind: folder ? capitalize(folder) : t("app.memory.note"),
     group: folder && !PROJECT_FOLDERS.has(folder) ? `folder:${folder}` : "other",
   };
+}
+
+/** Two letters tell projects apart where one ("O" for onpage-ui, One AI Memory…) did not. */
+function initials(title: string): string {
+  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return (words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? "?").slice(0, 2)).toUpperCase();
 }
 
 function groupFiles(files: MemoryEntry[], proposals: number, proposalsFile: string) {
@@ -160,6 +175,8 @@ function groupFiles(files: MemoryEntry[], proposals: number, proposalsFile: stri
     const ia = GROUP_ORDER.indexOf(a);
     const ib = GROUP_ORDER.indexOf(b);
     if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    if (a === "archived") return 1;
+    if (b === "archived") return -1;
     if (a === "other") return 1;
     if (b === "other") return -1;
     return a.localeCompare(b);
@@ -176,12 +193,6 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
   const t = useT();
   const files = index.data?.files;
 
-  useEffect(() => {
-    if (path || !files) return;
-    const first = files.find((f) => f.path === CONTEXT) ?? files[0];
-    if (first) navigate(noteHref(first.path), { replace: true });
-  }, [path, files]);
-
   return (
     <div className="memory-layout">
       <Library index={index} current={path} />
@@ -190,6 +201,7 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
           key={path}
           path={path}
           entry={files?.find((f) => f.path === path)}
+          files={files ?? []}
           proposals={index.data?.proposals ?? 0}
           proposalsFile={index.data?.proposalsFile ?? ""}
         />
@@ -197,6 +209,8 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
         <section className="card note-card">
           <ErrorNote error={index.error} onRetry={index.reload} />
         </section>
+      ) : files && files.length > 0 ? (
+        <TodayView files={files} />
       ) : files && files.length === 0 ? (
         <section className="card note-card empty-note">
           <h1>{t("app.memory.empty.title")}</h1>
@@ -239,9 +253,8 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
       </button>
       <nav className="library-groups" onClick={() => setOpen(false)}>
         {index.loading && !index.data && <Loading />}
-        {groups.map((group) => (
-          <div key={group.id} className="library-group">
-            <h3 className="eyebrow">{group.name}</h3>
+        {groups.map((group) => {
+          const list = (
             <ul>
               {group.items.map(({ file, shown }) => (
                 <li key={file.path}>
@@ -263,8 +276,21 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
                 </li>
               ))}
             </ul>
-          </div>
-        ))}
+          );
+          return group.id === "archived" ? (
+            <details key={group.id} className="library-group library-archived" open={group.items.some(({ file }) => file.path === current)}>
+              <summary className="eyebrow">
+                {group.name} · {group.items.length}
+              </summary>
+              {list}
+            </details>
+          ) : (
+            <div key={group.id} className="library-group">
+              <h3 className="eyebrow">{group.name}</h3>
+              {list}
+            </div>
+          );
+        })}
       </nav>
       {index.data && (
         <p className="library-foot">
@@ -279,13 +305,48 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
 
 // ---- one note -------------------------------------------------------------------------------
 
-function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: MemoryEntry | undefined; proposals: number; proposalsFile: string }) {
+function Note({
+  path,
+  entry,
+  files,
+  proposals,
+  proposalsFile,
+}: {
+  path: string;
+  entry: MemoryEntry | undefined;
+  files: MemoryEntry[];
+  proposals: number;
+  proposalsFile: string;
+}) {
   const t = useT();
   const file = useApi<MemoryFile>(`/api/file?path=${encodeURIComponent(path)}`);
   const history = useApi<{ commits: Change[] }>(`/api/history?path=${encodeURIComponent(path)}&limit=30`);
   const session = useApi<Session>("/api/session");
   const [editing, setEditing] = useState(() => editOnOpen === path);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const links = useApi<{ backlinks: Array<{ path: string; title: string }> }>(`/api/links?path=${encodeURIComponent(path)}`);
+  const archivable = inProjects(path) && !isTemplate(path) && !isArchivedPath(path);
+  /** Archiving moves a project to the archive folder (out of the index assistants load); restoring brings it back. */
+  const archive = async () => {
+    if (!file.data) return;
+    const name = path.split("/").pop()!;
+    const lang: MemoryLang = session.data?.memoryLang ?? (proposalsFile === "proposals.md" ? "en" : "it");
+    const to = isArchivedPath(path) ? `${LAYOUTS[lang].projects}${name}` : `${ARCHIVE[lang]}${name}`;
+    setArchiving(true);
+    try {
+      await request("POST", "/api/move", { from: path, to, version: file.data.version });
+      toast(t(isArchivedPath(path) ? "app.note.restored" : "app.note.archived"), "success");
+      invalidate("/api/memory", "/api/history", "/api/today");
+      navigate(noteHref(to));
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setArchiving(false);
+    }
+  };
+  const lines = useLineEdits(editing ? undefined : file.data);
   const article = useRef<HTMLDivElement>(null);
   const outline = useOutline(article, file.data?.content);
 
@@ -331,6 +392,16 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
             <Button kind="ghost" onClick={() => setHistoryOpen(true)} disabled={!commits.length}>
               {t("app.note.history")}
             </Button>
+            {!editing && file.data && (archivable || isArchivedPath(path)) && (
+              <Button kind="ghost" busy={archiving} onClick={() => void archive()}>
+                {isArchivedPath(path) ? t("app.note.restore") : t("app.note.archive")}
+              </Button>
+            )}
+            {!editing && path !== CONTEXT && path !== proposalsFile && (
+              <Button kind="ghost" onClick={() => setMoving(true)} disabled={!file.data}>
+                {t("app.note.move")}
+              </Button>
+            )}
             {!editing && (
               <Button kind="secondary" onClick={() => setEditing(true)} disabled={!file.data}>
                 {t("app.common.edit")}
@@ -361,8 +432,15 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
                 .join(" · ")}
             </p>
             <div className="prose" ref={article} id="note-title">
-              <MarkdownView content={file.data.content} />
+              {isLessons(path) || inJournal(path) ? (
+                <Notebook content={file.data.content} />
+              ) : (
+                <NoteEditContext.Provider value={lines.value}>
+                  <MarkdownView key={file.data.version} content={file.data.content} />
+                </NoteEditContext.Provider>
+              )}
             </div>
+            {lines.dialog}
           </div>
         )}
       </article>
@@ -372,13 +450,15 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
           <section className="card side-card">
             <h2 className="eyebrow">{t("app.note.outline")}</h2>
             <ul className="outline">
-              {outline.items.map((item) => (
-                <li key={item.id}>
-                  <a href={`#${item.id}`} className={item.id === outline.active ? "active" : ""} onClick={(e) => outline.jump(e, item.id)}>
-                    {item.text}
-                  </a>
-                </li>
-              ))}
+              {outline.items
+                .filter((item) => !item.parent || item.parent === outline.section)
+                .map((item) => (
+                  <li key={item.id} className={item.parent ? "outline-sub" : undefined}>
+                    <a href={`#${item.id}`} className={item.id === outline.active ? "active" : ""} onClick={(e) => outline.jump(e, item.id)}>
+                      {item.text}
+                    </a>
+                  </li>
+                ))}
             </ul>
           </section>
         )}
@@ -403,6 +483,20 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
             </button>
           </section>
         )}
+        {links.data && links.data.backlinks.length > 0 && (
+          <section className="card side-card">
+            <h2 className="eyebrow">{t("app.note.mentionedIn")}</h2>
+            <ul className="backlinks">
+              {links.data.backlinks.map((link) => (
+                <li key={link.path}>
+                  <a href={noteHref(link.path)} onClick={onLinkClick}>
+                    {link.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {file.data && session.data && (
           <section className="card side-card side-card-accent">
             <h2 className="eyebrow eyebrow-accent">{t("app.note.file")}</h2>
@@ -423,7 +517,8 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
         )}
       </aside>
 
-      <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} commits={commits} title={title} />
+      <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} commits={commits} title={title} file={file.data} />
+      {file.data && <MoveDialog open={moving} onClose={() => setMoving(false)} file={file.data} files={files} />}
     </>
   );
 }
@@ -434,9 +529,19 @@ function formatBytes(bytes: number): string {
   return t("app.note.kilobytes", { size: kilobytes });
 }
 
-/** The note's sections (its ## headings), and which one is being read. */
+interface OutlineItem {
+  id: string;
+  text: string;
+  /** The ## a ### belongs to; null for a ##. */
+  parent: string | null;
+}
+
+/**
+ * The note's sections (## headings, and the ### inside them), and which one is being read.
+ * A ### before any ## is left out: a notebook made only of ### entries has no outline.
+ */
 function useOutline(article: RefObject<HTMLDivElement | null>, content: string | undefined) {
-  const [items, setItems] = useState<Array<{ id: string; text: string }>>([]);
+  const [items, setItems] = useState<OutlineItem[]>([]);
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
@@ -445,8 +550,16 @@ function useOutline(article: RefObject<HTMLDivElement | null>, content: string |
       setItems([]);
       return;
     }
-    const headings = [...root.querySelectorAll<HTMLHeadingElement>("h2[id]")];
-    setItems(headings.map((h) => ({ id: h.id, text: h.textContent ?? "" })));
+    let parent: string | null = null;
+    const found: OutlineItem[] = [];
+    const headings: HTMLHeadingElement[] = [];
+    for (const h of root.querySelectorAll<HTMLHeadingElement>("h2[id], h3[id]")) {
+      if (h.tagName === "H2") parent = h.id;
+      else if (!parent) continue;
+      found.push({ id: h.id, text: h.textContent ?? "", parent: h.tagName === "H2" ? null : parent });
+      headings.push(h);
+    }
+    setItems(found);
     setActive(headings[0]?.id ?? null);
     const onScroll = () => {
       let current = headings[0]?.id ?? null;
@@ -462,7 +575,499 @@ function useOutline(article: RefObject<HTMLDivElement | null>, content: string |
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     setActive(id);
   };
-  return { items, active, jump };
+  // The ## being read: its ### show under it.
+  const current = items.find((item) => item.id === active);
+  const section = current ? (current.parent ?? current.id) : null;
+  return { items, active, section, jump };
+}
+
+// ---- Today: what waits, the projects and their next steps, the memory's health ---------------
+
+const LAST_VISIT = "one-ai-memory:last-visit";
+const VISIT_START = "one-ai-memory:visit-start";
+const LAST_SEEN = "one-ai-memory:last-seen";
+const HOUR = 3_600_000;
+
+function TodayView({ files }: { files: MemoryEntry[] }) {
+  const t = useT();
+  const today = useApi<Today>("/api/today");
+  const activity = useApi<{ commits: Change[] }>("/api/activity");
+  const session = useApi<Session>("/api/session");
+  // A visit lasts until an hour without opening Today: "since your last visit" stays put while you work.
+  const [since] = useState(() => {
+    const now = Date.now();
+    const current = Number(localStorage.getItem(VISIT_START)) || 0;
+    const seen = Number(localStorage.getItem(LAST_SEEN)) || 0;
+    if (now - seen > HOUR) {
+      if (current) localStorage.setItem(LAST_VISIT, new Date(seen || current).toISOString());
+      localStorage.setItem(VISIT_START, String(now));
+    }
+    localStorage.setItem(LAST_SEEN, String(now));
+    return localStorage.getItem(LAST_VISIT);
+  });
+  useEffect(() => {
+    document.title = `${t("app.today.title")} · One AI Memory`;
+  }, [t]);
+  const titleOf = (path: string) => files.find((f) => f.path === path)?.title ?? path;
+  const lang: MemoryLang = session.data?.memoryLang ?? "en";
+  const refresh = () => invalidate("/api/today", "/api/memory", "/api/history", "/api/activity", "/api/file");
+
+  const tick = (project: Today["projects"][number], line: number) => {
+    if (!project.version) return;
+    request("POST", "/api/line", { path: project.path, version: project.version, op: "tick", line, done: true }).then(refresh, (e: Error) => {
+      toast(e.message, "danger");
+      refresh();
+    });
+  };
+  const archive = async (path: string) => {
+    const project = today.data?.projects.find((p) => p.path === path);
+    if (!project?.version) return;
+    try {
+      await request("POST", "/api/move", { from: path, to: `${ARCHIVE[lang]}${path.split("/").pop()}`, version: project.version });
+      toast(t("app.note.archived"), "success");
+      refresh();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    }
+  };
+
+  const recent = (activity.data?.commits ?? []).filter((c) => c.client !== "web" && (!since || c.date > since));
+  const data = today.data;
+  return (
+    <>
+      <article className="card note-card today">
+        <div className="note-toolbar">
+          <nav className="crumbs" aria-label={t("app.note.breadcrumb")}>
+            <span className="crumb-current">{t("app.today.title")}</span>
+          </nav>
+        </div>
+        <div className="note-body">
+          <p className="eyebrow eyebrow-accent">{new Intl.DateTimeFormat(getLang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
+          <div className="prose">
+            <h1>{t("app.today.title")}</h1>
+            <p className="today-lede">{t("app.today.lede")}</p>
+          </div>
+          {today.error && <ErrorNote error={today.error} onRetry={today.reload} />}
+          {!data && !today.error && <Loading />}
+          {data && (
+            <>
+              <h2 className="today-heading">{t("app.today.projects")}</h2>
+              {data.projects.length === 0 && <p className="muted">{t("app.today.noProjects")}</p>}
+              <ul className="today-projects">
+                {data.projects.map((project) => (
+                  <li key={project.path} className="today-project">
+                    <p className="today-project-head">
+                      <a href={noteHref(project.path)} onClick={onLinkClick}>
+                        {project.title}
+                      </a>
+                      {project.status && <span className="muted">{project.status}</span>}
+                      {project.updated && <span className="today-when">{ago(project.updated)}</span>}
+                    </p>
+                    {project.next.length === 0 ? (
+                      <p className="muted small">{t("app.today.noSteps")}</p>
+                    ) : (
+                      <ul className="today-steps">
+                        {project.next.map((step) => (
+                          <li key={step.line}>
+                            <input type="checkbox" aria-label={step.text} onChange={() => tick(project, step.line)} />
+                            <span>{step.text}</span>
+                          </li>
+                        ))}
+                        {project.open > project.next.length && <li className="muted small">{t("app.brief.more", { count: project.open - project.next.length })}</li>}
+                      </ul>
+                    )}
+                  </li>
+                ))}
+              </ul>
+
+              <h2 className="today-heading">{t("app.today.health")}</h2>
+              <section className="today-health">
+                <p>
+                  {t("app.today.budget", {
+                    tokens: new Intl.NumberFormat(getLang()).format(Math.round(data.contextBytes / 4 / 100) * 100),
+                    size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 0 }).format(data.contextBytes / 1024),
+                  })}
+                </p>
+                <span className="meter" role="meter" aria-valuenow={data.contextPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("app.today.contextShare", { percent: data.contextPercent })}>
+                  <span style={{ width: `${Math.min(100, data.contextPercent)}%` }} />
+                </span>
+                <p className="muted small">{t("app.today.contextShare", { percent: data.contextPercent })}</p>
+                {data.issues.length === 0 ? (
+                  <p className="muted small">{t("app.today.healthy")}</p>
+                ) : (
+                  <ul className="today-issues">
+                    {data.issues.map((issue, i) => (
+                      <li key={i}>
+                        <span className="issue-dot" aria-hidden />
+                        <span>{issueText(issue, titleOf)}</span>
+                        {issue.kind === "stale" ? (
+                          <button type="button" className="link-button" onClick={() => void archive(issue.path)}>
+                            {t("app.note.archive")}
+                          </button>
+                        ) : (
+                          "path" in issue && (
+                            <a className="link-button" href={noteHref(issue.path)} onClick={onLinkClick}>
+                              {t("app.today.open")}
+                            </a>
+                          )
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      </article>
+      <aside className="note-aside" aria-label={t("app.note.details")}>
+        {data && data.proposals > 0 && (
+          <section className="card side-card side-card-accent">
+            <h2 className="eyebrow eyebrow-accent">{t("app.today.waiting")}</h2>
+            <p className="small">{tn("app.today.proposals", data.proposals)}</p>
+            <a className="link-button" href={hrefOf({ page: "proposals" })} onClick={onLinkClick}>
+              {t("app.today.openProposals")} <ArrowRight size={15} aria-hidden />
+            </a>
+          </section>
+        )}
+        <section className="card side-card">
+          <h2 className="eyebrow">{since ? tn("app.today.sinceVisit", recent.length) : t("app.today.lately")}</h2>
+          {recent.length === 0 ? (
+            <p className="muted small">{t("app.today.nothingNew")}</p>
+          ) : (
+            <ul className="writers">
+              {recent.slice(0, 4).map((c) => (
+                <li key={c.sha}>
+                  <AssistantBadge name={c.label} client={c.client} size={32} />
+                  <span>
+                    <span className="writer-subject">{c.subject}</span>
+                    <span className="writer-meta">
+                      {c.label} · {ago(c.date)}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <a className="link-button" href={hrefOf({ page: "activity" })} onClick={onLinkClick}>
+            {t("app.connections.allActivity")} <ArrowRight size={15} aria-hidden />
+          </a>
+        </section>
+      </aside>
+    </>
+  );
+}
+
+function issueText(issue: Today["issues"][number], titleOf: (path: string) => string): string {
+  switch (issue.kind) {
+    case "contextLarge":
+      return t("app.health.contextLarge", { percent: issue.percent });
+    case "indexFull":
+      return t("app.health.indexFull", { count: issue.count, limit: issue.limit });
+    case "noteLarge":
+      return t("app.health.noteLarge", { title: titleOf(issue.path), kb: issue.kb });
+    case "noSummary":
+      return t("app.health.noSummary", { title: titleOf(issue.path) });
+    case "stale":
+      return t("app.health.stale", { title: titleOf(issue.path), days: issue.days });
+    case "untitled":
+      return tn("app.health.untitled", issue.count, { title: titleOf(issue.path) });
+    case "brokenLink":
+      return t("app.health.brokenLink", { title: titleOf(issue.path), target: issue.target });
+  }
+}
+
+// ---- notebooks: lessons and journals as a list of entries, newest first --------------------
+
+interface Entry {
+  line: number;
+  title: string;
+  date: string | null;
+  author: string | null;
+  body: string;
+}
+
+/** "### npm fails · 2026-12-03 · Claude" (a title, then the date memory_append writes); older entries have no title. */
+function parseNotebook(content: string): { preamble: string; entries: Entry[] } {
+  const lines = content.split("\n");
+  const starts = lines.flatMap((line, i) => (/^###\s/.test(line) ? [i] : []));
+  const entries = starts.map((start, k) => {
+    const end = starts[k + 1] ?? lines.length;
+    const parts = lines[start]!.replace(/^###\s+/, "").split(" · ").map((p) => p.trim());
+    const at = parts.findIndex((p) => /^\d{4}-\d{2}-\d{2}$/.test(p));
+    const body = lines.slice(start + 1, end).join("\n").trim();
+    const named = at > 0 ? parts.slice(0, at).join(" · ") : at < 0 ? parts.join(" · ") : "";
+    const firstLine = body.split("\n").find((l) => l.trim()) ?? "";
+    const fallback = firstLine.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/^\**(?:problem|problema)\**\s*:\s*/i, "").replace(/[*_`]/g, "");
+    const title = named || (fallback.length > 90 ? `${fallback.slice(0, 89)}…` : fallback) || "…";
+    return { line: start, title, date: at >= 0 ? parts[at]! : null, author: at >= 0 ? parts.slice(at + 1).join(" · ") || null : null, body };
+  });
+  return { preamble: lines.slice(0, starts[0] ?? lines.length).join("\n"), entries: entries.reverse() };
+}
+
+const folded = (text: string) => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+
+function Notebook({ content }: { content: string }) {
+  const t = useT();
+  const { preamble, entries } = useMemo(() => parseNotebook(content), [content]);
+  const [filter, setFilter] = useState("");
+  const words = folded(filter).split(/\s+/).filter(Boolean);
+  const shown = words.length ? entries.filter((e) => words.every((w) => folded(`${e.title} ${e.body}`).includes(w))) : entries;
+  return (
+    <>
+      <MarkdownView content={preamble} />
+      {entries.length >= 5 && (
+        <input className="input notebook-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("app.notebook.filter")} aria-label={t("app.notebook.filter")} />
+      )}
+      <div className="notebook-entries">
+        {shown.map((entry, i) => (
+          <details key={entry.line} className="notebook-entry" open={words.length > 0 || i === 0}>
+            <summary>
+              <span className="notebook-title">{entry.title}</span>
+              {(entry.date || entry.author) && (
+                <span className="notebook-meta">{[entry.date && shortDate(`${entry.date}T12:00:00`), entry.author].filter(Boolean).join(" · ")}</span>
+              )}
+            </summary>
+            <div className="notebook-body">
+              <MarkdownView content={entry.body} />
+            </div>
+          </details>
+        ))}
+        {words.length > 0 && shown.length === 0 && <p className="muted">{t("app.notebook.none")}</p>}
+      </div>
+    </>
+  );
+}
+
+// ---- editing one line from the page: rules and next steps ----------------------------------
+
+/** A list item's text as written: its first line without the marker, and the lines that go on from it. */
+function itemText(content: string, line: number): string {
+  const lines = content.split("\n");
+  const parts = [(lines[line] ?? "").replace(/^\s*(?:[-*+]|\d+\.)\s+/, "")];
+  for (let i = line + 1; i < lines.length && lines[i]!.trim() && !/^\s*(?:#{1,6}\s|(?:[-*+]|\d+\.)\s)/.test(lines[i]!); i++) parts.push(lines[i]!.trim());
+  return parts.join(" ").trim();
+}
+
+const SCOPE = /\b(Quando(?: si applica)?|Perch[eé]|When|Why)\s*:\s*/giu;
+
+/** "Use pnpm. When: building. Why: the lockfile." → the rule, when it applies, why. */
+function splitRule(text: string): { rule: string; when: string; why: string } {
+  const parts = [...text.matchAll(SCOPE)];
+  if (!parts.length) return { rule: text, when: "", why: "" };
+  const found = { rule: text.slice(0, parts[0]!.index).trim(), when: "", why: "" };
+  parts.forEach((part, k) => {
+    const end = k + 1 < parts.length ? parts[k + 1]!.index! : text.length;
+    const value = text.slice(part.index! + part[0].length, end).trim().replace(/[.;,]$/, "");
+    if (/^(quando|when)/i.test(part[1]!)) found.when ||= value;
+    else found.why ||= value;
+  });
+  return found;
+}
+
+/** What the note's page can change line by line, while the whole file isn't open in the editor. */
+function useLineEdits(file: MemoryFile | undefined): { value: NoteEdit | null; dialog: ReactNode } {
+  const [editing, setEditing] = useState<string | null>(null);
+  const guard = useSensitiveGuard();
+  const path = file?.path;
+  useEffect(() => setEditing(null), [path]);
+  if (!file) return { value: null, dialog: guard.dialog };
+  const refresh = () => invalidate("/api/memory", `/api/file?path=${encodeURIComponent(file.path)}`, "/api/history");
+  return {
+    dialog: guard.dialog,
+    value: {
+      editing,
+      setEditing,
+      toggleTask: (line, done) => {
+        request("POST", "/api/line", { path: file.path, version: file.version, op: "tick", line, done }).then(refresh, (e: Error) => {
+          toast(e.message, "danger");
+          refresh();
+        });
+      },
+      ruleForm: ({ line, group }) => (
+        <RuleForm
+          file={file}
+          line={line}
+          group={group}
+          run={guard.run}
+          onDone={(saved) => {
+            setEditing(null);
+            if (saved) refresh();
+          }}
+        />
+      ),
+    },
+  };
+}
+
+function RuleForm({
+  file,
+  line,
+  group,
+  run,
+  onDone,
+}: {
+  file: MemoryFile;
+  line: number | null;
+  group: string | null;
+  run: ReturnType<typeof useSensitiveGuard>["run"];
+  onDone: (saved: boolean) => void;
+}) {
+  const t = useT();
+  const initial = useMemo(() => (line === null ? { rule: "", when: "", why: "" } : splitRule(itemText(file.content, line))), [file.content, line]);
+  const [rule, setRule] = useState(initial.rule);
+  const [when, setWhen] = useState(initial.when);
+  const [why, setWhy] = useState(initial.why);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const send = async (op: "add" | "change" | "remove", done: MessageKey) => {
+    setBusy(true);
+    try {
+      const sent = await run((allowSensitive) =>
+        request("POST", "/api/line", { path: file.path, version: file.version, op, line, group, rule: rule.trim(), when: when.trim(), why: why.trim(), allowSensitive }),
+      );
+      if (sent) {
+        toast(t(done), "success");
+        onDone(true);
+      }
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    if (rule.trim().length >= 3) void send(line === null ? "add" : "change", "app.rule.saved");
+  };
+
+  return (
+    <form
+      className="rule-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onDone(false);
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") save();
+      }}
+    >
+      <textarea className="input" rows={2} value={rule} onChange={(e) => setRule(e.target.value)} aria-label={t("app.rule.text")} autoFocus />
+      <div className="rule-form-scope">
+        <label className="field">
+          <span>{t("app.rule.when")}</span>
+          <input className="input" value={when} onChange={(e) => setWhen(e.target.value)} placeholder={t("app.rule.optional")} />
+        </label>
+        <label className="field">
+          <span>{t("app.rule.why")}</span>
+          <input className="input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("app.rule.optional")} />
+        </label>
+      </div>
+      <div className="rule-form-actions">
+        {line !== null && (
+          <Button kind="ghost" className="btn-danger-text" disabled={busy} onClick={() => (confirmDelete ? void send("remove", "app.rule.deleted") : setConfirmDelete(true))}>
+            {confirmDelete ? t("app.rule.deleteConfirm") : t("app.rule.delete")}
+          </Button>
+        )}
+        <span className="spacer" />
+        <Button kind="ghost" onClick={() => onDone(false)}>
+          {t("app.common.cancel")}
+        </Button>
+        <Button kind="primary" type="submit" busy={busy} disabled={rule.trim().length < 3}>
+          {t("app.editor.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Rename a note or move it to another folder: a new path, the same content and history on GitHub. */
+function MoveDialog({ open, onClose, file, files }: { open: boolean; onClose: () => void; file: MemoryFile; files: MemoryEntry[] }) {
+  const t = useT();
+  const folderOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "");
+  const [name, setName] = useState("");
+  const [folder, setFolder] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setName(file.path.split("/").pop()!.replace(/\.md$/i, ""));
+    setFolder(folderOf(file.path));
+    setError(null);
+  }, [open, file.path]);
+
+  const folders = [...new Set(["", ...files.map((f) => folderOf(f.path))])].sort((a, b) => a.localeCompare(b));
+  const to = `${folder}${slugify(name)}.md`;
+  const exists = to !== file.path && files.some((f) => f.path === to);
+  const valid = slugify(name).length > 0 && !exists;
+
+  const move = async () => {
+    if (!valid) return;
+    if (to === file.path) return onClose();
+    setBusy(true);
+    setError(null);
+    try {
+      await request("POST", "/api/move", { from: file.path, to, version: file.version });
+      toast(t("app.move.done", { path: to }), "success");
+      invalidate("/api/memory", "/api/history");
+      onClose();
+      navigate(noteHref(to));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("app.move.title")}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>
+            {t("app.common.cancel")}
+          </Button>
+          <Button kind="primary" busy={busy} disabled={!valid} onClick={move}>
+            {t("app.move.confirm")}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="form-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void move();
+        }}
+      >
+        <label className="field">
+          <span>{t("app.move.name")}</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </label>
+        <label className="field">
+          <span>{t("app.move.folder")}</span>
+          <select className="input" value={folder} onChange={(e) => setFolder(e.target.value)}>
+            {folders.map((f) => (
+              <option key={f} value={f}>
+                {f || t("app.move.top")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted small">
+          {exists ? t("app.move.exists") : withNodes(t("app.move.willBe"), { path: <span className="mono">{to}</span> })}
+        </p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
 }
 
 // ---- editing --------------------------------------------------------------------------------
@@ -712,22 +1317,67 @@ function NewNoteDialog({ open, onClose, files, proposalsFile }: { open: boolean;
   );
 }
 
-function HistoryDialog({ open, onClose, commits, title }: { open: boolean; onClose: () => void; commits: Change[]; title: string }) {
+function HistoryDialog({
+  open,
+  onClose,
+  commits,
+  title,
+  file,
+}: {
+  open: boolean;
+  onClose: () => void;
+  commits: Change[];
+  title: string;
+  file: MemoryFile | undefined;
+}) {
   const t = useT();
+  const [openSha, setOpenSha] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setOpenSha(null);
+      setConfirm(null);
+    }
+  }, [open]);
+
+  const restore = async (sha: string) => {
+    if (!file) return;
+    if (confirm !== sha) return setConfirm(sha);
+    setBusy(true);
+    try {
+      await request("POST", "/api/restore", { path: file.path, sha, version: file.version });
+      toast(t("app.history.restored"), "success");
+      invalidate("/api/memory", `/api/file?path=${encodeURIComponent(file.path)}`, "/api/history", "/api/activity");
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+      setConfirm(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Dialog open={open} onClose={onClose} title={t("app.history.title", { title })} wide>
-      <ul className="timeline">
-        {commits.map((c) => (
-          <li key={c.sha}>
-            <AssistantBadge name={c.client === "web" ? t("app.you") : c.label} client={c.client} size={30} />
-            <span>
-              <span className="writer-subject">{c.subject}</span>
-              <span className="writer-meta">
-                {c.client === "web" ? t("app.youFromApp") : c.client ? `${c.label} · ${c.client}` : c.label} · {dayAndTime(c.date)}
-                {c.sensitive && <span className="tag tag-warning">{t("app.history.sensitive")}</span>}
-              </span>
-            </span>
-          </li>
+      <ul className="changes">
+        {commits.map((c, i) => (
+          <ChangeRow
+            key={c.sha}
+            change={c}
+            when={dayAndTime(c.date)}
+            open={openSha === c.sha}
+            onToggle={() => setOpenSha(openSha === c.sha ? null : c.sha)}
+            actions={
+              i === 0 || !file
+                ? undefined
+                : () => (
+                    <Button kind="secondary" busy={busy} onClick={() => restore(c.sha)}>
+                      {confirm === c.sha ? t("app.history.restoreConfirm") : t("app.history.restore")}
+                    </Button>
+                  )
+            }
+          />
         ))}
       </ul>
     </Dialog>

@@ -1,12 +1,15 @@
 /**
  * Rule proposals: assistants append them to proposte.md (memory_append adds a
  * "### <date> · <connection>" heading), the owner approves or discards them
- * from the web interface. Approving moves the rule into its file's rules
- * section; both decisions remove the entry, and the commit subject records it
- * ("Proposta approvata: …", "Proposta scartata: …") so the history keeps count.
+ * from the web interface. A proposal adds a line (into a chosen section, by
+ * default the file's rules), changes one ("Replaces:") or removes one
+ * ("Remove:"), in context.md or any other note. Both decisions remove the
+ * entry, and the commit subject records it ("Proposta approvata: …",
+ * "Proposta scartata: …", with the reason in the body) so the history keeps count.
  */
 
 import type { Lang } from "./config.ts";
+import { fold } from "./search.ts";
 import { CONTEXT_FILE } from "./tools.ts";
 
 /** Commit subjects that record a decision, in every language the app writes them in. */
@@ -17,6 +20,17 @@ const DECISIONS: ReadonlyArray<readonly ["approved" | "discarded", string]> = [
   ["discarded", "Proposal discarded: "],
 ];
 
+/** The reason the owner gave when discarding: a "Reason: …" line in the decision's commit. */
+export const REASON_TRAILER = "Reason: ";
+
+export function reasonOf(message: string): string | null {
+  const line = message
+    .split("\n")
+    .slice(1)
+    .find((l) => l.startsWith(REASON_TRAILER));
+  return line?.slice(REASON_TRAILER.length).trim() || null;
+}
+
 export function decisionOf(subject: string): { decision: "approved" | "discarded"; rule: string } | null {
   for (const [decision, prefix] of DECISIONS) {
     if (subject.startsWith(prefix)) return { decision, rule: subject.slice(prefix.length) };
@@ -24,14 +38,23 @@ export function decisionOf(subject: string): { decision: "approved" | "discarded
   return null;
 }
 
+/** add: a new line; change: a line replaced by another; remove: a line taken away. */
+export type ProposalKind = "add" | "change" | "remove";
+
 export interface Proposal {
   /** Hash of the entry's text: stable while the entry is unchanged. */
   id: string;
   date: string;
   author: string;
+  kind: ProposalKind;
+  /** The new line (add, change), or the line to take away (remove). */
   rule: string;
+  /** change and remove: the current line, as the assistant copied it. */
+  replaces: string | null;
   /** The file the rule belongs in, when the proposal says so. */
   target: string | null;
+  /** The heading the new line goes under, when the proposal says so ("Answers"). */
+  group: string | null;
   when: string | null;
   why: string | null;
   /** The entry as written, without its heading. */
@@ -43,10 +66,14 @@ interface Entry extends Proposal {
   end: number;
 }
 
+type Field = "rule" | "target" | "when" | "why" | "replaces" | "remove" | "group";
+
 const FIELD = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?([\p{L} ]{3,24}?)(?:\*\*|__)?\s*:(?:\*\*|__)?\s*(.+?)\s*$/u;
-const KEYS: Record<string, "rule" | "target" | "when" | "why"> = {
+const KEYS: Record<string, Field> = {
   regola: "rule",
   rule: "rule",
+  "nuova regola": "rule",
+  "new rule": "rule",
   dove: "target",
   file: "target",
   where: "target",
@@ -57,6 +84,22 @@ const KEYS: Record<string, "rule" | "target" | "when" | "why"> = {
   "perché": "why",
   "perche": "why",
   why: "why",
+  sostituisce: "replaces",
+  "al posto di": "replaces",
+  cambia: "replaces",
+  replaces: "replaces",
+  replace: "replaces",
+  "instead of": "replaces",
+  change: "replaces",
+  togli: "remove",
+  rimuovi: "remove",
+  elimina: "remove",
+  remove: "remove",
+  delete: "remove",
+  sezione: "group",
+  gruppo: "group",
+  section: "group",
+  group: "group",
 };
 
 async function hash(text: string): Promise<string> {
@@ -91,9 +134,11 @@ async function entries(content: string): Promise<Entry[]> {
       lines.slice(0, endLine).reduce((n, l) => n + l.length + 1, 0),
     );
     const heading = lines[line]!.replace(/^###\s+/, "").trim();
-    const [date = "", ...who] = heading.split(" · ");
+    const parts = heading.split(" · ");
+    const at = parts.findIndex((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.trim()));
+    const [date = "", ...who] = at > 0 ? parts.slice(at) : parts;
     const bodyLines = lines.slice(line + 1, endLine);
-    const fields: Partial<Record<"rule" | "target" | "when" | "why", string>> = {};
+    const fields: Partial<Record<Field, string>> = {};
     for (const bodyLine of bodyLines) {
       const match = FIELD.exec(bodyLine);
       const key = match && KEYS[match[1]!.trim().toLowerCase()];
@@ -101,13 +146,17 @@ async function entries(content: string): Promise<Entry[]> {
     }
     const body = bodyLines.join("\n").trim();
     const firstLine = body.split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").trim()).find(Boolean) ?? "";
+    const kind: ProposalKind = fields.remove ? "remove" : fields.replaces ? "change" : "add";
     found.push({
       id: await hash(content.slice(start, end).trim()),
       date: who.length ? date.trim() : "",
       author: who.length ? who.join(" · ").trim() : heading,
-      rule: fields.rule ?? firstLine,
+      kind,
+      rule: kind === "remove" ? fields.remove! : (fields.rule ?? firstLine),
+      replaces: fields.remove ?? fields.replaces ?? null,
       target: fields.target ?? null,
-      when: fields.when ?? null,
+      group: fields.group ?? null,
+      when: kind === "remove" ? null : (fields.when ?? null),
       why: fields.why ?? null,
       body,
       start,
@@ -204,4 +253,195 @@ export function insertRule(content: string, path: string, rule: string, lang: La
     lines.splice(at, 0, item);
   }
   return `${lines.join("\n")}\n`;
+}
+
+// ---- a note's sections and lines: where a proposal lands ----------------------------------
+
+/** A heading that introduces rules, as the interface shows them: "Global rules", "Regole del progetto"… */
+const RULES_HEADING = /^(?:regole|rules)\b|\brules$/i;
+const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
+const MARKER = /^((?:[-*+]|\d+\.)\s+)(.*)$/;
+
+/** One top-level list item: lines [start, end) of the note, and its text without the marker. */
+export interface Item {
+  start: number;
+  end: number;
+  text: string;
+  /** Its number among the rules, as the note shows it (across their groups); null outside the rules. */
+  n: number | null;
+}
+
+/** A heading, with the list items of its own (up to the next heading). */
+export interface Section {
+  /** "Global rules › Answers": the headings above it, without the note's title (#). */
+  path: string;
+  depth: number;
+  line: number;
+  /** The line of the next heading, or the end of the note. */
+  end: number;
+  /** Under a rules heading, or one itself. */
+  rules: boolean;
+  items: Item[];
+}
+
+export function sectionsOf(content: string): Section[] {
+  const lines = content.split("\n");
+  const sections: Section[] = [];
+  const stack: Array<{ depth: number; title: string }> = [];
+  let rulesDepth = 0;
+  let n = 0;
+  let fence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fence = !fence;
+      continue;
+    }
+    if (fence) continue;
+    const heading = HEADING.exec(line);
+    if (heading) {
+      const depth = heading[1]!.length;
+      const title = heading[2]!.replace(/[*_`]/g, "").trim();
+      while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
+      stack.push({ depth, title });
+      if (depth <= 3 && RULES_HEADING.test(title) && (!rulesDepth || depth <= rulesDepth)) {
+        rulesDepth = depth;
+        n = 0;
+      } else if (depth <= rulesDepth) {
+        rulesDepth = 0;
+      }
+      const previous = sections[sections.length - 1];
+      if (previous) previous.end = i;
+      const above = stack.filter((h) => h.depth > 1);
+      sections.push({
+        path: (above.length ? above : stack).map((h) => h.title).join(" › "),
+        depth,
+        line: i,
+        end: lines.length,
+        rules: rulesDepth > 0,
+        items: [],
+      });
+      continue;
+    }
+    const section = sections[sections.length - 1];
+    const item = MARKER.exec(line);
+    if (!section || !item) continue;
+    // The item goes on over indented lines (a wrapped line, a nested list) and lazy continuations.
+    let end = i + 1;
+    while (end < lines.length && lines[end]!.trim() && !HEADING.test(lines[end]!) && !MARKER.test(lines[end]!)) end++;
+    section.items.push({ start: i, end, text: item[2]!.trim(), n: section.rules ? ++n : null });
+    i = end - 1;
+  }
+  return sections;
+}
+
+const plainText = (text: string) =>
+  fold(text.replace(/[*_`"“”«»]/g, ""))
+    .replace(/\s+/g, " ")
+    .replace(/[\s.;:,!?…]+$/, "")
+    .trim();
+/** The rule without its "When: … Why: …". */
+const core = (text: string) => plainText(text.split(/\b(?:quando(?: si applica)?|perch[eé]|when|why)\s*:/i)[0] ?? text);
+const words = (text: string) => new Set(core(text).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3));
+
+/** How much two lines say the same thing: 1 the same words, 0 none in common. */
+function likeness(a: string, b: string): number {
+  const [pa, pb] = [plainText(a), plainText(b)];
+  if (pa === pb || core(a) === core(b)) return 1;
+  if (Math.min(pa.length, pb.length) >= 12 && (pa.startsWith(pb) || pb.startsWith(pa))) return 0.9;
+  const [wa, wb] = [words(a), words(b)];
+  const shared = [...wa].filter((w) => wb.has(w)).length;
+  return shared / (new Set([...wa, ...wb]).size || 1);
+}
+
+/** The line a proposal changes or removes: the same text, its start, or nearly the same words. */
+export function findItem(content: string, text: string): (Item & { path: string }) | null {
+  let best: (Item & { path: string }) | null = null;
+  let score = 0.6;
+  for (const section of sectionsOf(content)) {
+    for (const item of section.items) {
+      const s = likeness(item.text, text);
+      if (s > score || (s === score && !best)) {
+        best = { ...item, path: section.path };
+        score = s;
+      }
+    }
+  }
+  return best;
+}
+
+/** Whether a note already says this (the same words, give or take punctuation and "When/Why"). */
+export function alreadySays(content: string, text: string): boolean {
+  return sectionsOf(content).some((section) => section.items.some((item) => likeness(item.text, text) >= 0.9));
+}
+
+/** The rule a new one looks like, so the owner can change that one instead of adding a near-duplicate. */
+export function similarRule(content: string, text: string): { n: number; text: string; path: string } | null {
+  let best: { n: number; text: string; path: string } | null = null;
+  let score = 0.5;
+  for (const section of sectionsOf(content)) {
+    for (const item of section.items) {
+      if (item.n === null) continue;
+      const s = likeness(item.text, text);
+      if (s >= score) {
+        best = { n: item.n, text: item.text, path: section.path };
+        score = s;
+      }
+    }
+  }
+  return best;
+}
+
+const samePath = (a: string, b: string) => fold(a).replace(/\s+/g, " ").trim() === fold(b).replace(/\s+/g, " ").trim();
+
+/** A section by its path ("Global rules › Answers") or by its own title ("Answers"). */
+export function sectionByName(sections: Section[], name: string): Section | null {
+  return sections.find((s) => samePath(s.path, name)) ?? sections.find((s) => samePath(s.path.split(" › ").pop() ?? "", name)) ?? null;
+}
+
+/** Where a new rule goes when nobody chose: the last group of the rules that has some, as insertRule does. */
+export function defaultGroup(content: string): string | null {
+  const rules = sectionsOf(content).filter((s) => s.rules);
+  return ([...rules].reverse().find((s) => s.items.length) ?? rules[0])?.path ?? null;
+}
+
+/** The sections a line can go in: the rules and their groups, and every other section with a list. */
+export function groupsOf(content: string): Array<{ path: string; rules: boolean; items: Array<{ n: number | null; text: string }> }> {
+  return sectionsOf(content)
+    .filter((s) => s.rules || s.items.length)
+    .map((s) => ({ path: s.path, rules: s.rules, items: s.items.map(({ n, text }) => ({ n, text })) }));
+}
+
+/** Adds a line at the end of the named section's list; without one (or not found), as insertRule does. */
+export function insertLine(content: string, path: string, line: string, group: string | null, lang: Lang = "it"): string {
+  const section = group ? sectionByName(sectionsOf(content), group) : null;
+  if (!section) return insertRule(content, path, line, lang);
+  const lines = content.replace(/\s+$/, "").split("\n");
+  const item = `- ${line.trim()}`;
+  const last = section.items[section.items.length - 1];
+  if (last) {
+    lines.splice(last.end, 0, item);
+  } else {
+    let at = Math.min(section.end, lines.length) - 1;
+    while (at > section.line && !lines[at]!.trim()) at--;
+    const after = lines[at + 1];
+    lines.splice(at + 1, 0, "", item, ...(after !== undefined && after.trim() ? [""] : []));
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+/** Puts a new text in place of an item, keeping its list marker. */
+export function replaceItem(content: string, item: Item, line: string): string {
+  const lines = content.split("\n");
+  const marker = MARKER.exec(lines[item.start] ?? "")?.[1] ?? "- ";
+  lines.splice(item.start, item.end - item.start, `${marker}${line.trim()}`);
+  return lines.join("\n");
+}
+
+/** Takes an item away, without leaving two blank lines in its place. */
+export function removeItem(content: string, item: Item): string {
+  const lines = content.split("\n");
+  lines.splice(item.start, item.end - item.start);
+  if (item.start > 0 && item.start < lines.length && !lines[item.start - 1]!.trim() && !lines[item.start]!.trim()) lines.splice(item.start, 1);
+  return lines.join("\n");
 }

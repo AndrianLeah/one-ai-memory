@@ -36,6 +36,20 @@ export interface CommitInfo {
   message: string;
 }
 
+/** A file one commit touched, with GitHub's unified diff (none for a diff too large to show). */
+export interface CommitFile {
+  path: string;
+  status: "added" | "modified" | "removed" | "renamed" | string;
+  /** For a renamed file: its path before. */
+  previous: string | null;
+  patch: string | null;
+}
+
+export interface CommitDetail extends CommitInfo {
+  parent: string | null;
+  files: CommitFile[];
+}
+
 export interface WriteResult {
   version: string | null;
   commit: string;
@@ -203,9 +217,10 @@ export class GitHubStore {
     return false;
   }
 
-  async history(path: string | undefined, limit: number): Promise<CommitInfo[]> {
+  async history(path: string | undefined, limit: number, page = 1): Promise<CommitInfo[]> {
     const query = new URLSearchParams({ sha: this.branch, per_page: String(limit) });
     if (path) query.set("path", path);
+    if (page > 1) query.set("page", String(page));
     const response = await this.#request(`/commits?${query}`);
     if (response.status === 409) return [];
     if (!response.ok) return this.#fail(response, "read the history");
@@ -219,6 +234,35 @@ export class GitHubStore {
       author: c.commit.author?.name ?? "",
       message: c.commit.message,
     }));
+  }
+
+  /** One commit, with the files it changed and their diffs. */
+  async commit(sha: string): Promise<CommitDetail> {
+    const response = await this.#request(`/commits/${encodeURIComponent(sha)}`);
+    if (response.status === 404 || response.status === 422) throw new MemoryError(`Change ${sha.slice(0, 7)} not found.`);
+    if (!response.ok) return this.#fail(response, "read a change");
+    const body = (await response.json()) as {
+      sha: string;
+      commit: { message: string; author?: { name?: string; date?: string } | null };
+      parents?: Array<{ sha: string }>;
+      files?: Array<{ filename: string; status: string; previous_filename?: string; patch?: string }>;
+    };
+    return {
+      sha: body.sha,
+      date: body.commit.author?.date ?? "",
+      author: body.commit.author?.name ?? "",
+      message: body.commit.message,
+      parent: body.parents?.[0]?.sha ?? null,
+      files: (body.files ?? []).map((f) => ({ path: f.filename, status: f.status, previous: f.previous_filename ?? null, patch: f.patch ?? null })),
+    };
+  }
+
+  /** A file as it was at a commit; null when it did not exist there. */
+  async readAt(path: string, ref: string): Promise<string | null> {
+    const response = await this.#request(`/contents/${encodePath(path)}?ref=${encodeURIComponent(ref)}`, {}, "application/vnd.github.raw+json");
+    if (response.status === 404) return null;
+    if (!response.ok) return this.#fail(response, "read an earlier version");
+    return fromUtf8(new Uint8Array(await response.arrayBuffer()));
   }
 
   // ---- writes --------------------------------------------------------------

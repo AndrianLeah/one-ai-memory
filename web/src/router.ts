@@ -1,10 +1,11 @@
-/** A tiny router over the History API: the app has five places, no need for more. */
+/** A tiny router over the History API: the app has six places, no need for more. */
 
 import { type MouseEvent, useSyncExternalStore } from "react";
 
 export type Route =
   | { page: "memory"; path: string | null }
   | { page: "proposals" }
+  | { page: "activity" }
   | { page: "connections" }
   | { page: "connect" }
   | { page: "settings" };
@@ -21,6 +22,7 @@ function subscribe(listener: () => void): () => void {
 export function parseRoute(pathname: string): Route {
   const decoded = decodeURIComponent(pathname);
   if (decoded === "/proposals") return { page: "proposals" };
+  if (decoded === "/activity") return { page: "activity" };
   if (decoded === "/connections") return { page: "connections" };
   if (decoded === "/connections/new") return { page: "connect" };
   if (decoded === "/settings") return { page: "settings" };
@@ -32,6 +34,8 @@ export function hrefOf(route: Route): string {
   switch (route.page) {
     case "proposals":
       return "/proposals";
+    case "activity":
+      return "/activity";
     case "connections":
       return "/connections";
     case "connect":

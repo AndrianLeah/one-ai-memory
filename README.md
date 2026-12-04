@@ -16,7 +16,7 @@ By [Andrian Leah](https://github.com/AndrianLeah). The original project is [gith
 
 - **One memory for every assistant.** Claude (even several accounts), ChatGPT, Codex, Claude Code, Cursor, VS Code, Gemini and more read and write the same notes.
 - **Your notes, your repository.** Plain Markdown in a private GitHub repo. Edit it by hand or open it in Obsidian. Every change is a commit that names the assistant that made it.
-- **Rules you control.** Global rules and per-project rules. Assistants propose new ones; you approve them.
+- **Rules you control.** Global rules and per-project rules. Assistants propose new ones, changes and removals; you approve them.
 - **A web interface** to read, search, edit and govern the memory, on desktop or phone.
 - **Sensitive data blocked.** Passwords, keys, card numbers and the like.
 - **Free.** Made for personal use: a few thousand notes fit easily in Cloudflare's free plan.
@@ -115,15 +115,18 @@ In the interface, **Connections → Connect an assistant** shows the quickest wa
 - **ChatGPT**: on the web only. Read and write on Business, Enterprise and Edu; read only on Pro.
 - **Also** Claude Code, Codex, Cursor, VS Code and Copilot CLI, Gemini CLI, Antigravity, LM Studio, Grok Build, and any app with remote MCP and OAuth (Zed, Warp, Raycast, Devin…) at `https://<your-worker>/mcp`.
 
+Apps that show MCP prompts as commands (Claude among them) offer three to connections that can write: **Wrap up the session** saves the project's status, next steps, decisions and lessons; **Start a project** creates its note from the template; **Tidy the memory** merges duplicates and removes what is no longer true, asking before deleting. Apps that support MCP resources can attach any note to a conversation.
+
 ![Connect an assistant, with the instructions for one app open](docs/screenshots/connect.webp)
 
 ## The web interface
 
 Open the Worker's address in any browser, phone included, and sign in with GitHub. Your changes are commits under your GitHub name, and you can edit protected files too: the protection is for the assistants. Light and dark themes.
 
-- **Memory**: browse, read, edit, create and delete notes. Rules show as cards; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
-- **Proposals**: approve, reword or discard the rules the assistants propose in `proposals.md`.
-- **Connections**: each connected assistant, its permissions, last use and two weeks of activity. Revoke any of them.
+- **Memory**: opens on Today: what waits for you, each project's status and next steps, and the memory's health (how much of it every chat loads, and what to tidy). Browse, read, edit, create, rename, move, archive and delete notes; rules show as cards you can edit one by one, next steps can be ticked on the page, each note lists the notes that mention it, and lessons read as a list; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
+- **Proposals**: approve, reword or discard what the assistants propose in `proposals.md`: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant. **Import** turns the memories of another assistant (ChatGPT's list, for example) into proposals.
+- **Activity**: every change, by you and your assistants, with what it changed line by line; undo one, or restore a note as it was from its history.
+- **Connections**: each connected assistant, its permissions, last use and two weeks of activity. Choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or revoke it.
 - **Settings**: protected files, the sensitive-data check, theme and language, and the version (with one-click updates).
 
 <table>

@@ -49,8 +49,16 @@ const CONTEXT = `# About me
 
 They apply to every assistant and every conversation.
 
+### Answers
+
 - Answer in English. Why: it is my working language.
+
+### Memory
+
 - Do not store sensitive data in the memory.
+
+### Code
+
 - Before proposing code, read the project's rules.
 
 ## Active projects
@@ -103,6 +111,10 @@ const CONCISE = () => entry(DAY, "Claude work", "- Rule: Answer concisely: the a
 // Two proposals already decided this month, so the Proposals page shows some history.
 const READ_RULES = () => entry(20 * HOUR, "Claude Code", "- Rule: Before proposing code, read the project's rules\n- Where: `context.md`\n");
 const TABS = () => entry(19 * HOUR, "ChatGPT", "- Rule: Indent code with tabs\n- Where: `context.md`\n- Why: it is my editor's default\n");
+// A change and a removal of global rules, waiting too.
+const ENGLISH = () =>
+  entry(HOUR, "Claude Code", "- Rule: Answer in English; write code, comments and commits in English too\n- Replaces: Answer in English.\n- Where: `context.md`\n- Why: the repositories are in English\n");
+const SENSITIVE = () => entry(HOUR, "Claude personal", "- Remove: Do not store sensitive data in the memory.\n- Where: `context.md`\n- Why: the server already blocks it\n");
 
 
 interface DemoGrant {
@@ -137,8 +149,9 @@ function seed(): void {
   // Approved and discarded in the web interface: commits under the user's name, as the real routes make them.
   commit("context.md", CONTEXT, 6 * HOUR, "New rule: Before proposing code, read the project's rules.", "Andrea");
   commit("proposals.md", proposals(TABS(), CONCISE()), 6 * HOUR, "Proposal approved: Before proposing code, read the project's rules.", "Andrea");
-  commit("proposals.md", proposals(CONCISE()), 5 * HOUR, "Proposal discarded: Indent code with tabs", "Andrea");
+  commit("proposals.md", proposals(CONCISE()), 5 * HOUR, "Proposal discarded: Indent code with tabs\n\nReason: My editor uses spaces.", "Andrea");
   commit("proposals.md", proposals(TYPESCRIPT(), CONCISE()), 3 * HOUR, via("Propose a rule about TypeScript", "ChatGPT", "ChatGPT"), "ChatGPT");
+  commit("proposals.md", proposals(TYPESCRIPT(), ENGLISH(), SENSITIVE(), CONCISE()), HOUR, via("Propose changes to two global rules", "Claude Code", "claude-code"), "Claude Code");
   commit("projects/string-tuner.md", TUNER, 2 * HOUR, via("Update the status after the tests", "Claude work", "Claude"), "Claude work");
   github.now = at(0);
   announce();

@@ -143,23 +143,27 @@ Ogni informazione va in un solo posto: se c'è già, aggiornala invece di ripete
 const PROPOSALS: Record<Lang, string> = {
   it: `# Proposte di regole
 
-Gli assistenti non possono modificare \`context.md\`: quando una regola globale andrebbe aggiunta o cambiata, la propongono qui con memory_append. Le approvo o le scarto dalla pagina Proposte di One AI Memory.
+Gli assistenti non possono modificare \`context.md\`: quando una regola o una riga andrebbe aggiunta, cambiata o tolta, la propongono qui con memory_append, una proposta per modifica. Le approvo o le scarto dalla pagina Proposte di One AI Memory.
 
 Formato di ogni proposta:
 
-- Regola: …
+- Regola: il testo nuovo (per aggiungere o cambiare)
+- Sostituisce: la riga attuale, copiata tale e quale (per cambiarla); oppure Togli: la riga da togliere
 - Dove: \`context.md\` oppure il file di progetto
+- Sezione: il titolo sotto cui va (per esempio un gruppo delle regole globali)
 - Quando si applica: …
 - Perché: …
 `,
   en: `# Rule proposals
 
-Assistants cannot change \`context.md\`: when a global rule should be added or changed, they propose it here with memory_append. I approve or discard them from the Proposals page of One AI Memory.
+Assistants cannot change \`context.md\`: when a rule or a line should be added, changed or removed, they propose it here with memory_append, one proposal per change. I approve or discard them from the Proposals page of One AI Memory.
 
 Format of each proposal:
 
-- Rule: …
+- Rule: the new text (to add or change)
+- Replaces: the current line, copied exactly (to change it); or Remove: the line to take away
 - Where: \`context.md\` or the project's file
+- Section: the heading it goes under (for example a group of the global rules)
 - When: …
 - Why: …
 `,
@@ -190,8 +194,22 @@ Format of each lesson:
 `,
 };
 
+/**
+ * What a session needs to resume comes first (models read the start of a long note best):
+ * a one-line summary, which memory_context's index shows, then the status and next steps.
+ */
 const PROJECT_TEMPLATE: Record<Lang, string> = {
   it: `# Nome progetto
+
+Una riga: cos'è, per chi, e a che punto è.
+
+## Stato
+
+Dove siamo arrivati (aggiornato a fine sessione).
+
+## Prossimi passi
+
+- [ ] …
 
 ## Obiettivo
 
@@ -207,19 +225,21 @@ Valgono solo lavorando a questo progetto. Una regola per riga: cosa fare, quando
 
 - …
 
-## Stato
-
-Dove siamo arrivati (aggiornato a fine sessione).
-
 ## Decisioni
 
 - AAAA-MM-GG: cosa si è deciso e perché. Se una decisione ne sostituisce una precedente, scrivilo invece di cancellare quella vecchia.
-
-## Prossimi passi
-
-- [ ] …
 `,
   en: `# Project name
+
+One line: what it is, for whom, and where it stands.
+
+## Status
+
+Where things stand (updated at the end of each session).
+
+## Next steps
+
+- [ ] …
 
 ## Goal
 
@@ -235,17 +255,9 @@ They apply only when working on this project. One rule per line: what to do, whe
 
 - …
 
-## Status
-
-Where things stand (updated at the end of each session).
-
 ## Decisions
 
 - YYYY-MM-DD: what was decided and why. When a decision replaces an earlier one, say so instead of deleting the old one.
-
-## Next steps
-
-- [ ] …
 `,
 };
 

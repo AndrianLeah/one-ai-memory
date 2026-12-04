@@ -1,12 +1,12 @@
-/** Proposals: rules suggested by assistants, waiting for the owner's decision. */
+/** Proposals: lines suggested by assistants (to add, change or remove), waiting for the owner's decision. */
 
 import { Check, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { invalidate, type PendingProposal, type Proposals, request, useApi } from "../api.ts";
+import { Fragment, useEffect, useState } from "react";
+import { invalidate, type PendingProposal, type ProposalKind, type Proposals, request, type RuleGroup, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
-import { Button, ErrorNote, Kbd, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
-import { t, useT } from "../i18n/index.ts";
+import { Button, Dialog, ErrorNote, Kbd, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
+import { t, tn, useT } from "../i18n/index.ts";
 import { noteHref, onLinkClick } from "../router.ts";
 import { dayAndTime, shortDate, thisMonthName } from "../time.ts";
 
@@ -18,6 +18,7 @@ export function ProposalsPage() {
   const t = useT();
   const proposals = useApi<Proposals>("/api/proposals");
   const [tab, setTab] = useState<Tab>("pending");
+  const [importing, setImporting] = useState(false);
   const data = proposals.data;
   const thisMonth = new Date().toISOString().slice(0, 7);
   const approvedThisMonth = data?.decided.filter((d) => d.decision === "approved" && d.date.startsWith(thisMonth)).length ?? 0;
@@ -31,6 +32,10 @@ export function ProposalsPage() {
           <h1>{t("app.title.proposals")}</h1>
           <p className="page-lede">{t("app.proposals.lede")}</p>
         </div>
+        <span className="page-head-actions">
+          <Button kind="secondary" onClick={() => setImporting(true)}>
+            {t("app.import.open")}
+          </Button>
         <Segmented<Tab>
           label={t("app.proposals.status")}
           value={tab}
@@ -48,7 +53,9 @@ export function ProposalsPage() {
             { value: "discarded", label: t("app.proposals.tab.discarded") },
           ]}
         />
+        </span>
       </header>
+      <ImportDialog open={importing} onClose={() => setImporting(false)} onDone={() => setTab("pending")} />
 
       <div className="two-columns">
         <div className="stack">
@@ -70,12 +77,19 @@ export function ProposalsPage() {
                 ),
               })}
             </p>
-            {data && data.globalRules.length === 0 && <p className="muted small">{t("app.proposals.noRules")}</p>}
-            <ol className="rule-list">
-              {data?.globalRules.map((rule) => (
-                <li key={rule}>{rule}</li>
+            {data && !data.globalGroups.some((g) => g.items.length) && <p className="muted small">{t("app.proposals.noRules")}</p>}
+            {data?.globalGroups
+              .filter((group) => group.items.length)
+              .map((group) => (
+                <div key={group.path} className="rule-group">
+                  {group.path.includes(" › ") && <h3 className="eyebrow">{group.path.split(" › ").pop()}</h3>}
+                  <ol className="rule-list" start={group.items[0]?.n ?? 1}>
+                    {group.items.map((rule) => (
+                      <li key={`${rule.n}-${rule.text}`}>{rule.text}</li>
+                    ))}
+                  </ol>
+                </div>
               ))}
-            </ol>
           </section>
           <div className="stat-row">
             <div className="stat stat-accent">
@@ -93,9 +107,80 @@ export function ProposalsPage() {
   );
 }
 
+const SOURCES = ["ChatGPT", "Claude", "Gemini", "Copilot"];
+
+/** Memories pasted from another assistant become proposals for context.md, reviewed here one by one. */
+function ImportDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+  const t = useT();
+  const [source, setSource] = useState(SOURCES[0]!);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setText("");
+  }, [open]);
+
+  const send = async () => {
+    setBusy(true);
+    try {
+      const result = await request<{ added: number; duplicates: number; sensitive: number }>("POST", "/api/import", { source, text });
+      toast(
+        [tn("app.import.added", result.added), result.duplicates && tn("app.import.duplicates", result.duplicates), result.sensitive && tn("app.import.sensitive", result.sensitive)]
+          .filter(Boolean)
+          .join(" · "),
+        result.added ? "success" : undefined,
+      );
+      invalidate("/api/proposals", "/api/memory");
+      onDone();
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("app.import.title")}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>
+            {t("app.common.cancel")}
+          </Button>
+          <Button kind="primary" busy={busy} disabled={!text.trim()} onClick={send}>
+            {t("app.import.confirm")}
+          </Button>
+        </>
+      }
+    >
+      <div className="form-stack">
+        <label className="field">
+          <span>{t("app.import.from")}</span>
+          <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
+            {SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+            <option value={t("app.import.other")}>{t("app.import.other")}</option>
+          </select>
+        </label>
+        <label className="field">
+          <span>{t("app.import.memories")}</span>
+          <textarea className="input mono" rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <p className="muted small">{t("app.import.help")}</p>
+      </div>
+    </Dialog>
+  );
+}
+
 function PendingList({ pending, proposalsFile }: { pending: PendingProposal[]; proposalsFile: string }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(pending[0]?.id ?? null);
+  const [discarding, setDiscarding] = useState<PendingProposal | null>(null);
   useEffect(() => {
     if (!pending.some((p) => p.id === openId)) setOpenId(pending[0]?.id ?? null);
   }, [pending, openId]);
@@ -112,11 +197,12 @@ function PendingList({ pending, proposalsFile }: { pending: PendingProposal[]; p
     <>
       {pending.map((proposal) =>
         proposal.id === openId ? (
-          <ProposalCard key={proposal.id} proposal={proposal} proposalsFile={proposalsFile} />
+          <ProposalCard key={proposal.id} proposal={proposal} proposalsFile={proposalsFile} onDiscard={() => setDiscarding(proposal)} paused={discarding !== null} />
         ) : (
-          <ProposalRow key={proposal.id} proposal={proposal} proposalsFile={proposalsFile} onOpen={() => setOpenId(proposal.id)} />
+          <ProposalRow key={proposal.id} proposal={proposal} onOpen={() => setOpenId(proposal.id)} onDiscard={() => setDiscarding(proposal)} />
         ),
       )}
+      <DiscardDialog proposal={discarding} proposalsFile={proposalsFile} onClose={() => setDiscarding(null)} />
     </>
   );
 }
@@ -126,102 +212,258 @@ function refresh(proposalsFile: string, target?: string) {
   if (target) invalidate(`/api/file?path=${encodeURIComponent(target)}`);
 }
 
-async function discard(proposal: PendingProposal, proposalsFile: string): Promise<void> {
-  try {
-    await request("POST", "/api/proposals/discard", { id: proposal.id });
-    toast(t("app.proposals.discarded"));
-    refresh(proposalsFile);
-  } catch (e) {
-    toast((e as Error).message, "danger");
-    refresh(proposalsFile);
-  }
+/** Discarding asks why: the reason reaches every assistant, so they stop proposing it. */
+function DiscardDialog({ proposal, proposalsFile, onClose }: { proposal: PendingProposal | null; proposalsFile: string; onClose: () => void }) {
+  const t = useT();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (proposal) setReason("");
+  }, [proposal]);
+
+  const confirm = async () => {
+    if (!proposal) return;
+    setBusy(true);
+    try {
+      await request("POST", "/api/proposals/discard", { id: proposal.id, reason: reason.trim() || undefined });
+      toast(t("app.proposals.discarded"));
+      onClose();
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+      refresh(proposalsFile);
+    }
+  };
+
+  return (
+    <Dialog
+      open={proposal !== null}
+      onClose={onClose}
+      title={t("app.proposals.discardTitle")}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>
+            {t("app.common.cancel")}
+          </Button>
+          <Button kind="primary" busy={busy} onClick={confirm}>
+            {t("app.proposals.discard")}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="form-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void confirm();
+        }}
+      >
+        <label className="field">
+          <span>{t("app.proposals.discardReason")}</span>
+          <textarea
+            className="input"
+            rows={3}
+            maxLength={200}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void confirm();
+              }
+            }}
+            autoFocus
+          />
+        </label>
+        <p className="muted small">{t("app.proposals.discardHelp")}</p>
+      </form>
+    </Dialog>
+  );
 }
 
 const proposalDate = (date: string) => (/^\d{4}-\d{2}-\d{2}$/.test(date) ? shortDate(`${date}T12:00:00`) : date);
-const scopeOf = (p: PendingProposal) =>
-  p.target === CONTEXT ? t("app.proposals.proposesGlobal") : t("app.proposals.proposesFor", { target: p.target });
 
-function ProposalCard({ proposal, proposalsFile }: { proposal: PendingProposal; proposalsFile: string }) {
+function actionOf(kind: ProposalKind, target: string): string {
+  const global = target === CONTEXT;
+  if (kind === "change") return global ? t("app.proposals.proposesChangeGlobal") : t("app.proposals.proposesChangeFor", { target });
+  if (kind === "remove") return global ? t("app.proposals.proposesRemoveGlobal") : t("app.proposals.proposesRemoveFor", { target });
+  return global ? t("app.proposals.proposesGlobal") : t("app.proposals.proposesFor", { target });
+}
+
+/** One line of the preview: its rule number (or a bullet), and how the proposal touches it. */
+function PreviewLine({ n, text, mark }: { n: number | null; text: string; mark?: "removed" }) {
+  return (
+    <li className={mark === "removed" ? "preview-removed" : undefined}>
+      <span className="preview-n" aria-hidden>
+        {mark === "removed" ? "−" : (n ?? "•")}
+      </span>
+      <span>{text}</span>
+    </li>
+  );
+}
+
+function ProposalCard({
+  proposal,
+  proposalsFile,
+  onDiscard,
+  paused,
+}: {
+  proposal: PendingProposal;
+  proposalsFile: string;
+  onDiscard: () => void;
+  paused: boolean;
+}) {
   const t = useT();
+  const [kind, setKind] = useState<ProposalKind>(proposal.kind);
+  const [match, setMatch] = useState(proposal.match);
+  const [group, setGroup] = useState(proposal.group);
   const [editing, setEditing] = useState(false);
   const [line, setLine] = useState(proposal.line);
-  const [busy, setBusy] = useState<"approve" | "discard" | null>(null);
+  const [busy, setBusy] = useState(false);
   const guard = useSensitiveGuard();
 
+  const gone = kind !== "add" && !match;
+  const shown: RuleGroup | undefined = proposal.groups.find((g) => g.path === (kind === "add" ? group : match?.path));
+  const canApprove = !busy && !gone && (kind === "remove" || line.trim().length >= 3);
+
   const approve = async () => {
-    setBusy("approve");
+    if (!canApprove) return;
+    setBusy(true);
     try {
       const done = await guard.run((allowSensitive) =>
         request("POST", "/api/proposals/approve", {
           id: proposal.id,
-          rule: line.trim() === proposal.line ? undefined : line.trim(),
+          kind,
+          rule: line.trim() === proposal.line || kind === "remove" ? undefined : line.trim(),
           target: proposal.target,
+          group: kind === "add" ? (group ?? undefined) : undefined,
+          replaces: kind === "add" ? undefined : match?.text,
           allowSensitive,
         }),
       );
       if (done) {
-        toast(t("app.proposals.ruleAdded", { target: proposal.target }), "success");
+        const key = kind === "add" ? "app.proposals.ruleAdded" : kind === "change" ? "app.proposals.ruleChanged" : "app.proposals.ruleRemoved";
+        toast(t(key, { target: proposal.target }), "success");
         refresh(proposalsFile, proposal.target);
       }
     } catch (e) {
       toast((e as Error).message, "danger");
       refresh(proposalsFile);
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
-  };
-
-  const reject = async () => {
-    setBusy("discard");
-    await discard(proposal, proposalsFile);
-    setBusy(null);
   };
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
-      if (editing || busy || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return;
+      if (paused || editing || busy || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return;
       if (target.closest("input, textarea, select, [contenteditable]")) return;
       if (event.key === "a") void approve();
-      if (event.key === "s") void reject();
+      if (event.key === "s") {
+        event.preventDefault();
+        onDiscard();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
+
+  const added = (
+    <li className="preview-added">
+      <span aria-hidden>+</span>
+      {editing ? (
+        <textarea className="input" value={line} onChange={(e) => setLine(e.target.value)} rows={2} aria-label={t("app.proposals.ruleText")} autoFocus />
+      ) : (
+        <span>{line}</span>
+      )}
+    </li>
+  );
 
   return (
     <article className="card proposal-card">
       <header className="proposal-head">
         <AssistantBadge name={proposal.author} size={30} />
         <span>
-          <strong>{proposal.author}</strong> <span className="muted">{scopeOf(proposal)}</span>
+          <strong>{proposal.author}</strong> <span className="muted">{actionOf(kind, proposal.target)}</span>
         </span>
         <span className="muted small proposal-date">{proposalDate(proposal.date)}</span>
       </header>
-      <blockquote className="proposal-quote">“{proposal.rule}”</blockquote>
+      <blockquote className={`proposal-quote${kind === "remove" ? " proposal-quote-removed" : ""}`}>“{kind === "remove" && match ? match.text : proposal.rule}”</blockquote>
       {(proposal.when || proposal.why) && (
         <p className="tags">
-          {proposal.when && <span className="tag">{t("app.markdown.when", { value: proposal.when })}</span>}
+          {proposal.when && kind !== "remove" && <span className="tag">{t("app.markdown.when", { value: proposal.when })}</span>}
           {proposal.why && <span className="tag">{t("app.markdown.why", { value: proposal.why })}</span>}
         </p>
       )}
-      <div className="preview">
-        <p className="eyebrow">{t("app.proposals.preview", { target: proposal.target })}</p>
-        <ul className="preview-rules">
-          {proposal.rules.map((rule) => (
-            <li key={rule}>{rule}</li>
-          ))}
-          <li className="preview-added">
-            <span aria-hidden>+</span>
-            {editing ? (
-              <textarea className="input" value={line} onChange={(e) => setLine(e.target.value)} rows={2} aria-label={t("app.proposals.ruleText")} autoFocus />
-            ) : (
-              <span>{line}</span>
+
+      {kind === "add" && proposal.similar && (
+        <div className="proposal-hint">
+          <span>{t("app.proposals.similar", { n: proposal.similar.n, rule: proposal.similar.text })}</span>
+          <Button
+            kind="secondary"
+            onClick={() => {
+              setKind("change");
+              setMatch(proposal.similar);
+            }}
+          >
+            {t("app.proposals.changeInstead", { n: proposal.similar.n })}
+          </Button>
+        </div>
+      )}
+      {gone && (
+        <div className="proposal-hint">
+          <span>{t(kind === "change" ? "app.proposals.goneChange" : "app.proposals.goneRemove", { target: proposal.target })}</span>
+          {kind === "change" && (
+            <Button kind="secondary" onClick={() => setKind("add")}>
+              {t("app.proposals.addInstead")}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {!gone && (
+        <div className="preview">
+          <p className="eyebrow">
+            {t("app.proposals.preview", { target: proposal.target })}
+            {kind !== "add" && match && ` › ${match.path}`}
+          </p>
+          {kind === "add" && proposal.groups.length > 0 && (
+            <label className="preview-group">
+              <span>{t("app.proposals.goesIn")}</span>
+              <select className="input input-compact" value={group ?? ""} onChange={(e) => setGroup(e.target.value)}>
+                {proposal.groups.map((g) => (
+                  <option key={g.path} value={g.path}>
+                    {g.path}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <ul className="preview-rules">
+            {kind === "add" && (
+              <>
+                {shown?.items.map((item) => <PreviewLine key={`${item.n}-${item.text}`} n={item.n} text={item.text} />)}
+                {added}
+              </>
             )}
-          </li>
-        </ul>
-        {proposal.rules.length === 0 && <p className="muted small">{t("app.proposals.firstRule", { section: proposal.section })}</p>}
-      </div>
+            {kind !== "add" &&
+              shown?.items.map((item) =>
+                item.text === match?.text ? (
+                  <Fragment key="match">
+                    <PreviewLine n={item.n} text={item.text} mark="removed" />
+                    {kind === "change" && added}
+                  </Fragment>
+                ) : (
+                  <PreviewLine key={`${item.n}-${item.text}`} n={item.n} text={item.text} />
+                ),
+              )}
+          </ul>
+          {kind === "add" && !shown && <p className="muted small">{t("app.proposals.firstRule", { section: proposal.section })}</p>}
+        </div>
+      )}
+
       {proposal.body && (
         <details className="proposal-source">
           <summary>{t("app.proposals.original")}</summary>
@@ -231,13 +473,15 @@ function ProposalCard({ proposal, proposalsFile }: { proposal: PendingProposal; 
       <footer className="proposal-foot">
         <span className="muted small shortcut-hint">{withNodes(t("app.proposals.shortcuts"), { approve: <Kbd>A</Kbd>, discard: <Kbd>S</Kbd> })}</span>
         <div className="proposal-buttons">
-          <Button kind="ghost" onClick={reject} busy={busy === "discard"} disabled={busy !== null}>
+          <Button kind="ghost" onClick={onDiscard} disabled={busy}>
             {t("app.proposals.discard")}
           </Button>
-          <Button kind="secondary" onClick={() => setEditing(!editing)} disabled={busy !== null}>
-            {editing ? t("app.common.done") : t("app.common.edit")}
-          </Button>
-          <Button kind="primary" onClick={approve} busy={busy === "approve"} disabled={busy !== null || line.trim().length < 3}>
+          {kind !== "remove" && (
+            <Button kind="secondary" onClick={() => setEditing(!editing)} disabled={busy || gone}>
+              {editing ? t("app.common.done") : t("app.common.edit")}
+            </Button>
+          )}
+          <Button kind="primary" onClick={approve} busy={busy} disabled={!canApprove}>
             {t("app.proposals.approve")}
           </Button>
         </div>
@@ -247,28 +491,22 @@ function ProposalCard({ proposal, proposalsFile }: { proposal: PendingProposal; 
   );
 }
 
-function ProposalRow({ proposal, proposalsFile, onOpen }: { proposal: PendingProposal; proposalsFile: string; onOpen: () => void }) {
+function ProposalRow({ proposal, onOpen, onDiscard }: { proposal: PendingProposal; onOpen: () => void; onDiscard: () => void }) {
   const t = useT();
-  const [busy, setBusy] = useState(false);
+  const gone = proposal.kind !== "add" && !proposal.match;
   return (
     <article className="card proposal-row">
       <AssistantBadge name={proposal.author} size={30} />
       <div className="proposal-row-text">
-        <p className="proposal-row-quote">“{proposal.rule}”</p>
-        <p className="muted small">
-          {proposal.author} · {proposalDate(proposal.date)}
-          {proposal.when && ` · ${t("app.markdown.when", { value: proposal.when })}`}
+        <p className={`proposal-row-quote${proposal.kind === "remove" ? " proposal-quote-removed" : ""}`}>“{proposal.rule}”</p>
+        <p className={`small ${gone ? "warning-text" : "muted"}`}>
+          {proposal.author} · {proposal.kind === "add" ? proposalDate(proposal.date) : `${actionOf(proposal.kind, proposal.target)} · ${proposalDate(proposal.date)}`}
+          {gone
+            ? ` · ${t(proposal.kind === "change" ? "app.proposals.goneChange" : "app.proposals.goneRemove", { target: proposal.target })}`
+            : proposal.when && ` · ${t("app.markdown.when", { value: proposal.when })}`}
         </p>
       </div>
-      <Button
-        kind="ghost"
-        busy={busy}
-        onClick={async () => {
-          setBusy(true);
-          await discard(proposal, proposalsFile);
-          setBusy(false);
-        }}
-      >
+      <Button kind="ghost" onClick={onDiscard}>
         {t("app.proposals.discard")}
       </Button>
       <Button kind="secondary" onClick={onOpen}>
@@ -298,7 +536,10 @@ function DecidedList({ data, decision }: { data: Proposals; decision: "approved"
             </span>
             <span>
               <span className="decided-rule">{d.rule}</span>
-              <span className="muted small">{dayAndTime(d.date)}</span>
+              <span className="muted small">
+                {dayAndTime(d.date)}
+                {d.reason && ` · ${d.reason}`}
+              </span>
             </span>
           </li>
         ))}

@@ -69,6 +69,20 @@ describe("MCP server", () => {
     assert.doesNotMatch(text, /notes\.txt|\.github/);
   });
 
+  it("lists the proposals the user declined, with the reason", async () => {
+    github.externalEdit("proposte.md", "# Proposte di regole\n", "Proposta scartata: Usa le tab\n\nvia: me · web\nReason: preferisco gli spazi");
+    const { text } = await call(await connect(READ), "memory_context");
+    assert.match(text, /## Declined proposals\n.*\n- "Usa le tab" · preferisco gli spazi\n/);
+  });
+
+  it("puts an entry's title first in its heading, and says what each note is in the index", async () => {
+    const client = await connect(READ_WRITE);
+    await call(client, "memory_append", { path: "lezioni.md", text: "- Problema: npm non parte", reason: "Lezione su npm", title: "npm non parte in PowerShell" });
+    assert.match(github.text("lezioni.md")!, /^### npm non parte in PowerShell · \d{4}-\d{2}-\d{2} · Claude lavoro\n/m);
+    const { text } = await call(client, "memory_context");
+    assert.match(text, /- progetti\/string-tuner\.md — String Tuner: Accordatore per chitarra\. Perché: precisione\. \(/);
+  });
+
   it("searches ignoring accents", async () => {
     const { text } = await call(await connect(READ), "memory_search", { query: "perche chitarra" });
     assert.match(text, /^1\. progetti\/string-tuner\.md/);
@@ -363,5 +377,108 @@ describe("the memory's language without a wizard installation", () => {
     const { text } = await call(client, "memory_search", { query: "chitarra" });
     assert.match(text, /progetti\/string-tuner\.md/);
     assert.equal(github.count("GET /commits/main"), heads + 1);
+  });
+});
+
+describe("editing a passage, loading a project, prompts and notes as resources", () => {
+  it("edits one passage, and refuses one that is missing, repeated or protected", async () => {
+    const client = await connect(READ_WRITE);
+    const edit = (args: Record<string, unknown>) => call(client, "memory_edit", { path: "progetti/string-tuner.md", reason: "Precisa lo scopo", ...args });
+    assert.match((await edit({ old_text: "Accordatore per chitarra.", new_text: "Accordatore per chitarra e basso." })).text, /^Edited progetti\/string-tuner\.md/);
+    assert.equal(github.text("progetti/string-tuner.md"), "# String Tuner\n\nAccordatore per chitarra e basso. Perché: precisione.\n");
+    assert.match(github.commits[0]!.message, /^Precisa lo scopo\n\nvia: Claude lavoro · Claude/);
+
+    const missing = await edit({ old_text: "violino", new_text: "x" });
+    assert.ok(missing.isError);
+    assert.match(missing.text, /is not in/);
+    github.externalEdit("progetti/string-tuner.md", "# String Tuner\n\nUno. Uno.\n");
+    const twice = await edit({ old_text: "Uno.", new_text: "Due." });
+    assert.ok(twice.isError);
+    assert.match(twice.text, /appears 2 times/);
+    const guarded = await call(client, "memory_edit", { path: "context.md", old_text: "Andrian", new_text: "A.", reason: "Prova" });
+    assert.ok(guarded.isError);
+    assert.match(guarded.text, /is protected/);
+  });
+
+  it("loads one project with the lessons that mention it", async () => {
+    github.externalEdit(
+      "lezioni.md",
+      "# Lezioni\n\n### Microfono lento · 2026-12-01 · Claude\n\nString Tuner: il buffer minimo non basta.\n\n### Gradle · 2026-12-02 · ChatGPT\n\nSvuota la cache.\n",
+    );
+    const { text } = await call(await connect(READ), "memory_context", { project: "String Tuner" });
+    assert.match(text, /## progetti\/string-tuner\.md \(the project\)\n# String Tuner/);
+    assert.match(text, /## Lessons that mention String Tuner\n### Microfono lento/);
+    assert.doesNotMatch(text, /### Gradle/);
+    assert.match((await call(await connect(READ), "memory_context", { project: "Violino" })).text, /No project note matches it/);
+  });
+
+  it("gives write connections the writing guide and three prompts, and every connection the notes as resources", async () => {
+    const writer = await connect(READ_WRITE);
+    assert.match((await call(writer, "memory_context")).text, /7\. Write for the next reader/);
+    assert.deepEqual((await writer.listPrompts()).prompts.map((p) => p.name).sort(), ["start_project", "tidy_memory", "wrap_up_session"]);
+    const wrap = await writer.getPrompt({ name: "wrap_up_session", arguments: { project: "String Tuner" } });
+    assert.match((wrap.messages[0]!.content as { text: string }).text, /lezioni\.md[\s\S]*diario\/YYYY-MM\.md/);
+    const start = await writer.getPrompt({ name: "start_project", arguments: { name: "Plant Care" } });
+    assert.match((start.messages[0]!.content as { text: string }).text, /progetti\/plant-care\.md/);
+
+    const reader = await connect(READ);
+    assert.doesNotMatch((await call(reader, "memory_context")).text, /Write for the next reader/);
+    const { resources } = await reader.listResources();
+    assert.ok(resources.some((r) => r.uri === "memory://notes/progetti/string-tuner.md" && r.title === "String Tuner"));
+    const note = await reader.readResource({ uri: "memory://notes/progetti/string-tuner.md" });
+    assert.match((note.contents[0] as { text: string }).text, /^# String Tuner/);
+  });
+});
+
+describe("what the owner lets a connection do", () => {
+  const owned: AuthProps = { ...props, connectionId: "c1" };
+  const setAccess = (access: object) => kv.put("connection-access:v1:c1", JSON.stringify(access));
+  const toolNames = async (client: Client) => (await client.listTools()).tools.map((t) => t.name).sort();
+
+  it("lets a propose-only connection write proposals and nothing else", async () => {
+    await setAccess({ mode: "propose", folders: null });
+    const client = await connect(READ_WRITE, owned);
+    assert.deepEqual(await toolNames(client), ["memory_append", "memory_context", "memory_history", "memory_read", "memory_search"]);
+    assert.match((await call(client, "memory_context")).text, /· propose only[\s\S]*can only propose changes, to any note/);
+    const refused = await call(client, "memory_append", { path: "progetti/string-tuner.md", text: "Altro.", reason: "Aggiunge" });
+    assert.ok(refused.isError);
+    assert.match(refused.text, /can only propose changes/);
+    const proposed = await call(client, "memory_append", { path: "proposte.md", text: "- Regola: Usa pnpm", reason: "Propone una regola" });
+    assert.equal(proposed.isError, false, proposed.text);
+    assert.match(github.text("proposte.md")!, /Usa pnpm/);
+  });
+
+  it("keeps a read-only consent read-only whatever is stored, and turns a writer read-only", async () => {
+    await setAccess({ mode: "write", folders: null });
+    assert.ok(!(await toolNames(await connect(READ, owned))).includes("memory_write"));
+    await setAccess({ mode: "read", folders: null });
+    assert.deepEqual(await toolNames(await connect(READ_WRITE, owned)), ["memory_context", "memory_history", "memory_read", "memory_search"]);
+  });
+
+  it("shows a connection only its folders, plus context.md and the proposals", async () => {
+    github.externalEdit("progetti/lavoro/app.md", "# App\n\nLavoro.\n");
+    github.externalEdit("diario/2026-12.md", "# Diario\n\nGiornata.\n");
+    await setAccess({ mode: "write", folders: ["progetti/lavoro/"] });
+    const client = await connect(READ_WRITE, owned);
+
+    const context = (await call(client, "memory_context")).text;
+    assert.match(context, /- progetti\/lavoro\/app\.md/);
+    assert.doesNotMatch(context, /string-tuner|diario/);
+    assert.match(context, /sees only context\.md, proposte\.md and progetti\/lavoro\//);
+    assert.match((await call(client, "memory_search", { query: "chitarra" })).text, /No matches/);
+
+    const hidden = await call(client, "memory_read", { path: "progetti/string-tuner.md" });
+    assert.ok(hidden.isError);
+    assert.doesNotMatch(hidden.text, /Similar files:.*string-tuner/);
+    assert.ok((await call(client, "memory_history", { path: "diario/2026-12.md" })).isError);
+    const outside = await call(client, "memory_write", { path: "diario/nuovo.md", content: "# Nuovo\n", reason: "Prova" });
+    assert.ok(outside.isError);
+    assert.match(outside.text, /outside the notes this connection can use/);
+    assert.equal(github.text("diario/nuovo.md"), undefined);
+    assert.equal((await call(client, "memory_append", { path: "progetti/lavoro/app.md", text: "Altro.", reason: "Aggiunge" })).isError, false);
+
+    const { resources } = await client.listResources();
+    assert.deepEqual(resources.map((r) => r.name).sort(), ["context.md", "progetti/lavoro/app.md"]);
+    await assert.rejects(client.readResource({ uri: "memory://notes/progetti/string-tuner.md" }));
   });
 });
