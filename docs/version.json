@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.4.2",
+  "latest": "0.4.3",
   "releases": [
+    {
+      "version": "0.4.3",
+      "date": "2026-12-04",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.4.3",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.4.3/one-ai-memory-0.4.3.tar.gz",
+      "sha256": "b9a454192a515f920103a749c28c922c22f9984f31768e7aac8dd7ca93bd2563",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Links to the website now show a picture when shared in chats and on social networks, with the new tagline. The app itself doesn't change."
+        ],
+        "it": [
+          "I link al sito ora mostrano un'immagine quando li condividi in chat e sui social, con il nuovo slogan. L'app in sé non cambia."
+        ]
+      }
+    },
     {
       "version": "0.4.2",
       "date": "2026-12-04",
