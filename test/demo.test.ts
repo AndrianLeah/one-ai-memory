@@ -35,17 +35,19 @@ describe("local demo", () => {
       "projects/string-tuner.md",
       "proposals.md",
     ]);
-    assert.deepEqual([memory.proposalsFile, memory.proposals], ["proposals.md", 2]);
+    assert.deepEqual([memory.proposalsFile, memory.proposals], ["proposals.md", 4]);
 
     const proposals = await get("/api/proposals", cookie);
     assert.deepEqual(
-      proposals.pending.map((p: { author: string; section: string; line: string }) => [p.author, p.section, p.line]),
+      proposals.pending.map((p: { author: string; kind: string; line: string }) => [p.author, p.kind, p.line]),
       [
-        ["ChatGPT", "Global rules", "When you write code for my projects, use TypeScript instead of JavaScript. When: every time you write code. Why: the active projects are in TypeScript."],
-        ["Claude work", "Global rules", "Answer concisely: the answer first, then the details only if needed. When: always."],
+        ["ChatGPT", "add", "When you write code for my projects, use TypeScript instead of JavaScript. When: every time you write code. Why: the active projects are in TypeScript."],
+        ["Claude Code", "change", "Answer in English; write code, comments and commits in English too. Why: the repositories are in English."],
+        ["Claude personal", "remove", "Do not store sensitive data in the memory. Why: the server already blocks it."],
+        ["Claude work", "add", "Answer concisely: the answer first, then the details only if needed. When: always."],
       ],
     );
-    assert.equal(proposals.globalRules.length, 3);
+    assert.equal(proposals.globalGroups.flatMap((g: { items: unknown[] }) => g.items).length, 3);
     assert.deepEqual(
       proposals.decided.map((d: { decision: string; rule: string; label: string }) => [d.decision, d.rule, d.label]),
       [
@@ -55,7 +57,7 @@ describe("local demo", () => {
     );
 
     const { commits } = await get("/api/history?limit=100", cookie);
-    assert.equal(commits.length, 17);
+    assert.equal(commits.length, 18);
     assert.deepEqual(
       [...new Set(commits.map((c: { label: string; client: string }) => `${c.label} · ${c.client}`))].sort(),
       ["Andrea · ", "ChatGPT · ChatGPT", "Claude Code · claude-code", "Claude personal · Claude", "Claude work · Claude"],

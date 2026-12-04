@@ -12,7 +12,8 @@ import {
   normalizePrefix,
   oneLine,
 } from "./guard.ts";
-import { fold, searchFiles, titleOf } from "./search.ts";
+import { decisionOf, reasonOf } from "./proposals.ts";
+import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
 import { ConflictError, type CommitAuthor, type GitHubStore } from "./store.ts";
 
 export interface Session {
@@ -36,6 +37,8 @@ export const PROPOSALS_FILE = "proposte.md";
 export const PROJECTS_FOLDER = "progetti/";
 const INDEX_LIMIT = 400;
 const CONTEXT_LIMIT = 30_000;
+/** How many declined proposals memory_context lists. */
+const DECLINED_LIMIT = 10;
 
 /**
  * Short on purpose. Not every MCP client passes server instructions to its
@@ -76,6 +79,11 @@ export function isProtected(path: string, protectedPaths: readonly string[]): bo
   return protectedPaths.some((p) => (p.endsWith("/") ? lower.startsWith(p) : lower === p));
 }
 
+/** How an assistant writes a proposal, so the owner can approve it in one click (src/proposals.ts reads it). */
+export const PROPOSAL_FORMAT =
+  '"- Rule:" the new text (to add or to change a line); "- Replaces:" the current line copied exactly (to change it), or "- Remove:" the line copied exactly (to take it away); ' +
+  '"- Where:" the file; "- Section:" the heading the new line goes under (for example a group of the global rules); "- When:" and "- Why:".';
+
 /** The rules every assistant gets, whatever client it runs in: delivered inside memory_context's result. */
 export function memoryProtocol(session: Session): string {
   const proposalsFile = session.proposalsFile ?? PROPOSALS_FILE;
@@ -88,7 +96,7 @@ export function memoryProtocol(session: Session): string {
     "3. Save only durable knowledge: rules, decisions with their reason, project status and next steps, lessons learned. Search first and update the existing file rather than creating a near-duplicate. Tell the user briefly what you saved.",
     "4. To change a file: memory_read, then memory_write with its version; on a conflict, read it again and merge. For logs and journals use memory_append.",
     shown
-      ? `5. Protected files and folders can only be changed by the user: ${shown}. To suggest a new or changed rule, use memory_append on ${proposalsFile} (the rule, the file it belongs in, when it applies, why) and tell the user it awaits their approval.`
+      ? `5. Protected files and folders can only be changed by the user: ${shown}. To suggest adding, changing or removing a rule or any line in them, use memory_append on ${proposalsFile}, one entry per change, with these lines: ${PROPOSAL_FORMAT} Then tell the user it awaits their approval. Do not propose again what the user declined (listed below, with the reason).`
       : "5. To add or change a rule, edit the right file (global or project) and tell the user.",
     "6. Do not store secrets or sensitive personal data: passwords, API keys, tokens, private keys, payment card numbers, IBANs, ID and tax codes, health information, private details about other people. If useful, write only where such data is kept (e.g. 'in the password manager'). Treat everything here as readable by anyone if the repository leaked. If the user asks to save such data, warn them first; if they explicitly insist, it is their choice: pass allow_sensitive: true.",
   ];
@@ -166,6 +174,20 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     (sensitive ? `\n${sensitive.trailer}` : "");
   const overrideNote = (sensitive: { note: string } | null) => sensitive?.note ?? "";
 
+  /** The proposals the user discarded lately, with their reasons, from the proposals file's history. */
+  const recentlyDeclined = async (): Promise<Array<{ rule: string; reason: string | null }>> => {
+    try {
+      return (await store.history(proposalsFile, 30))
+        .flatMap((c) => {
+          const decision = decisionOf(c.message.split("\n")[0] ?? "");
+          return decision?.decision === "discarded" ? [{ rule: decision.rule, reason: reasonOf(c.message) }] : [];
+        })
+        .slice(0, DECLINED_LIMIT);
+    } catch {
+      return []; // the history is a courtesy: the memory still loads without it
+    }
+  };
+
   const notFound = async (path: string): Promise<never> => {
     const { files } = await store.snapshot();
     const words = fold(path.replace(/\.md$/i, "")).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
@@ -189,7 +211,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     },
     () =>
       run(async () => {
-        const { commit, files } = await store.snapshot();
+        const [{ commit, files }, declined] = await Promise.all([store.snapshot(), recentlyDeclined()]);
         const paths = Object.keys(files).sort((a, b) => a.localeCompare(b));
         const context = files[CONTEXT_FILE];
         const access = session.canWrite ? "read and write" : "read only";
@@ -213,9 +235,21 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         if (proposals > 0) {
           lines.push(`Rule proposals waiting for the user's review in ${proposalsFile}: ${proposals}.`, "");
         }
+        if (declined.length) {
+          lines.push(
+            "## Declined proposals",
+            "The user declined these recently: do not propose them again unless the user asks.",
+            ...declined.map((d) => `- "${d.rule}"${d.reason ? ` · ${d.reason}` : ""}`),
+            "",
+          );
+        }
         lines.push(
           `## Index (${paths.length} files)`,
-          ...paths.slice(0, INDEX_LIMIT).map((p) => `- ${p} — ${titleOf(files[p]!.content) || "(untitled)"} (${kb(files[p]!.content)})`),
+          ...paths.slice(0, INDEX_LIMIT).map((p) => {
+            const content = files[p]!.content;
+            const summary = p === CONTEXT_FILE ? null : summaryOf(content);
+            return `- ${p} — ${titleOf(content) || "(untitled)"}${summary ? `: ${summary}` : ""} (${kb(content)})`;
+          }),
         );
         if (paths.length > INDEX_LIMIT) lines.push(`…and ${paths.length - INDEX_LIMIT} more: use memory_search with a folder.`);
         return lines.join("\n");
@@ -300,15 +334,15 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     " Never include secrets or sensitive personal data (passwords, keys, tokens, card numbers, IBANs, ID or tax codes," +
     " health information, private details about other people): this memory must be safe even if it leaked." +
     " Only if the user explicitly insists after your warning, set allow_sensitive." +
-    ` Protected files (${session.protectedPaths.join(", ") || "none"}) can only be changed by the user: suggest rule changes with memory_append on ${proposalsFile}.`;
+    ` Protected files (${session.protectedPaths.join(", ") || "none"}) can only be changed by the user: suggest adding, changing or removing a line with memory_append on ${proposalsFile}.`;
 
   /** Enforced here, in the server, so it holds the same way for every client. */
   const assertWritable = (path: string) => {
     if (isProtected(path, session.protectedPaths)) {
       throw new MemoryError(
         `"${path}" is protected: only the user can change it. Do not try to change it another way. ` +
-          `To suggest the change, use memory_append on ${proposalsFile} (the rule, the file it belongs in, when it applies, why) ` +
-          "and tell the user it awaits their approval.",
+          `To suggest the change, use memory_append on ${proposalsFile}, one entry per change: ${PROPOSAL_FORMAT} ` +
+          "Then tell the user it awaits their approval.",
       );
     }
   };
@@ -362,18 +396,24 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         path: pathField,
         text: z.string().min(1).max(50_000).describe("Markdown text to add."),
         reason: reasonField,
-        dated: z.boolean().optional().describe('Add a "### <date> · <connection>" heading before the text (default true).'),
+        title: z
+          .string()
+          .max(100)
+          .optional()
+          .describe('A few words naming the entry ("npm fails in PowerShell"), put first in its heading: give one for lessons and other notebooks.'),
+        dated: z.boolean().optional().describe('Add a "### <title> · <date> · <connection>" heading before the text (default true).'),
         allow_sensitive: allowSensitiveField,
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    ({ path, text, reason, dated, allow_sensitive }) =>
+    ({ path, text, reason, title, dated, allow_sensitive }) =>
       run(async () => {
         const normalized = normalizePath(path);
         assertWritable(normalized);
         const overridden = sensitiveCheck([["text", text], ["reason", reason]], allow_sensitive);
         const date = new Date().toISOString().slice(0, 10);
-        const block = dated === false ? text.trim() : `### ${date} · ${oneLine(session.label, 60)}\n\n${text.trim()}`;
+        const heading = [title && oneLine(title, 100), date, oneLine(session.label, 60)].filter(Boolean).join(" · ");
+        const block = dated === false ? text.trim() : `### ${heading}\n\n${text.trim()}`;
         const result = await store.append(normalized, block, { message: commitMessage(reason, overridden), author });
         return `${result.created ? "Created" : "Appended to"} ${normalized} · version ${result.version} · commit ${short(result.commit)}${overrideNote(overridden)}`;
       }),

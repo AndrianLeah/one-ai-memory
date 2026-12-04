@@ -23,7 +23,27 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Proposals can now change or remove a rule, not only add one, in context.md or a project note: the card shows the line struck through and its replacement, and you choose the group a new rule goes in.
+- When a new rule looks like an existing one, the proposal says so and offers to change that one instead.
+- Discarding a proposal asks why (optional): every assistant reads the reason at the start of a chat and stops proposing the same thing.
+- Rules grouped under subheadings show as numbered cards again, and those subheadings appear in the outline.
+- Edit, add or delete a rule right from its card, and tick next steps on the page, without opening the whole note.
+- Rename a note or move it to another folder.
+- A project whose status and next steps come after other sections opens with a summary of them, and the library shows each project's status under its name.
+- Lessons and journals show as a list of entries, newest first, with a filter; assistants can give each entry a title.
+- New project notes start with a one-line summary, then Status and Next steps; assistants see each note's summary in the memory's index.
+
 ### Italiano
+
+- Le proposte ora possono cambiare o togliere una regola, non solo aggiungerla, in context.md o in una nota di progetto: la scheda mostra la riga barrata e quella nuova, e scegli tu il gruppo in cui va una regola nuova.
+- Quando una regola nuova somiglia a una che c'è già, la proposta lo dice e offre di cambiare quella.
+- Quando scarti una proposta puoi dire perché (facoltativo): ogni assistente legge il motivo all'inizio della chat e smette di riproporla.
+- Le regole raggruppate sotto sottotitoli tornano a essere schede numerate, e i sottotitoli compaiono nell'indice della nota.
+- Modifica, aggiungi o elimina una regola direttamente dalla sua scheda, e spunta i prossimi passi sulla pagina, senza aprire tutta la nota.
+- Rinomina una nota o spostala in un'altra cartella.
+- Un progetto con stato e prossimi passi dopo altre sezioni si apre con un riassunto, e la libreria mostra lo stato di ogni progetto sotto il nome.
+- Lezioni e diari si leggono come un elenco di voci, dalla più recente, con un filtro; gli assistenti possono dare un titolo a ogni voce.
+- Le nuove note di progetto iniziano con una riga di riassunto, poi Stato e Prossimi passi; gli assistenti vedono il riassunto di ogni nota nell'indice della memoria.
 
 ## 0.2.1 - 2026-12-03
 

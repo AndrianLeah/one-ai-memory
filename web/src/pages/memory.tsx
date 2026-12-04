@@ -18,9 +18,9 @@ import { AssistantBadge, BadgeStack } from "../assistants.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
-import { MarkdownView, titleFromMarkdown } from "../markdown.tsx";
+import { MarkdownView, type NoteEdit, NoteEditContext, titleFromMarkdown } from "../markdown.tsx";
 import { navigate, noteHref, onLinkClick } from "../router.ts";
-import { ago, dayAndTime, monthOf } from "../time.ts";
+import { ago, dayAndTime, monthOf, shortDate } from "../time.ts";
 
 // ---- the memory's own files, in Italian or English (as in src/templates.ts) ---------------
 
@@ -133,7 +133,7 @@ function show(file: MemoryEntry, proposals: number, proposalsFile: string): Show
   }
   if (inProjects(file.path) && !name.startsWith("_")) {
     const title = file.title ?? name;
-    return { title, sub: updated, icon: <span className="letter">{title.slice(0, 1).toUpperCase()}</span>, kind: t("app.memory.project"), group: "projects" };
+    return { title, sub: file.status ?? updated, icon: <span className="letter">{initials(title)}</span>, kind: t("app.memory.project"), group: "projects" };
   }
   const folder = file.path.includes("/") ? file.path.split("/")[0]! : "";
   return {
@@ -143,6 +143,12 @@ function show(file: MemoryEntry, proposals: number, proposalsFile: string): Show
     kind: folder ? capitalize(folder) : t("app.memory.note"),
     group: folder && !PROJECT_FOLDERS.has(folder) ? `folder:${folder}` : "other",
   };
+}
+
+/** Two letters tell projects apart where one ("O" for onpage-ui, One AI Memory…) did not. */
+function initials(title: string): string {
+  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return (words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? "?").slice(0, 2)).toUpperCase();
 }
 
 function groupFiles(files: MemoryEntry[], proposals: number, proposalsFile: string) {
@@ -190,6 +196,7 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
           key={path}
           path={path}
           entry={files?.find((f) => f.path === path)}
+          files={files ?? []}
           proposals={index.data?.proposals ?? 0}
           proposalsFile={index.data?.proposalsFile ?? ""}
         />
@@ -279,13 +286,27 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
 
 // ---- one note -------------------------------------------------------------------------------
 
-function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: MemoryEntry | undefined; proposals: number; proposalsFile: string }) {
+function Note({
+  path,
+  entry,
+  files,
+  proposals,
+  proposalsFile,
+}: {
+  path: string;
+  entry: MemoryEntry | undefined;
+  files: MemoryEntry[];
+  proposals: number;
+  proposalsFile: string;
+}) {
   const t = useT();
   const file = useApi<MemoryFile>(`/api/file?path=${encodeURIComponent(path)}`);
   const history = useApi<{ commits: Change[] }>(`/api/history?path=${encodeURIComponent(path)}&limit=30`);
   const session = useApi<Session>("/api/session");
   const [editing, setEditing] = useState(() => editOnOpen === path);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const lines = useLineEdits(editing ? undefined : file.data);
   const article = useRef<HTMLDivElement>(null);
   const outline = useOutline(article, file.data?.content);
 
@@ -331,6 +352,11 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
             <Button kind="ghost" onClick={() => setHistoryOpen(true)} disabled={!commits.length}>
               {t("app.note.history")}
             </Button>
+            {!editing && path !== CONTEXT && path !== proposalsFile && (
+              <Button kind="ghost" onClick={() => setMoving(true)} disabled={!file.data}>
+                {t("app.note.move")}
+              </Button>
+            )}
             {!editing && (
               <Button kind="secondary" onClick={() => setEditing(true)} disabled={!file.data}>
                 {t("app.common.edit")}
@@ -361,8 +387,15 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
                 .join(" · ")}
             </p>
             <div className="prose" ref={article} id="note-title">
-              <MarkdownView content={file.data.content} />
+              {isLessons(path) || inJournal(path) ? (
+                <Notebook content={file.data.content} />
+              ) : (
+                <NoteEditContext.Provider value={lines.value}>
+                  <MarkdownView key={file.data.version} content={file.data.content} />
+                </NoteEditContext.Provider>
+              )}
             </div>
+            {lines.dialog}
           </div>
         )}
       </article>
@@ -372,13 +405,15 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
           <section className="card side-card">
             <h2 className="eyebrow">{t("app.note.outline")}</h2>
             <ul className="outline">
-              {outline.items.map((item) => (
-                <li key={item.id}>
-                  <a href={`#${item.id}`} className={item.id === outline.active ? "active" : ""} onClick={(e) => outline.jump(e, item.id)}>
-                    {item.text}
-                  </a>
-                </li>
-              ))}
+              {outline.items
+                .filter((item) => !item.parent || item.parent === outline.section)
+                .map((item) => (
+                  <li key={item.id} className={item.parent ? "outline-sub" : undefined}>
+                    <a href={`#${item.id}`} className={item.id === outline.active ? "active" : ""} onClick={(e) => outline.jump(e, item.id)}>
+                      {item.text}
+                    </a>
+                  </li>
+                ))}
             </ul>
           </section>
         )}
@@ -424,6 +459,7 @@ function Note({ path, entry, proposals, proposalsFile }: { path: string; entry: 
       </aside>
 
       <HistoryDialog open={historyOpen} onClose={() => setHistoryOpen(false)} commits={commits} title={title} />
+      {file.data && <MoveDialog open={moving} onClose={() => setMoving(false)} file={file.data} files={files} />}
     </>
   );
 }
@@ -434,9 +470,19 @@ function formatBytes(bytes: number): string {
   return t("app.note.kilobytes", { size: kilobytes });
 }
 
-/** The note's sections (its ## headings), and which one is being read. */
+interface OutlineItem {
+  id: string;
+  text: string;
+  /** The ## a ### belongs to; null for a ##. */
+  parent: string | null;
+}
+
+/**
+ * The note's sections (## headings, and the ### inside them), and which one is being read.
+ * A ### before any ## is left out: a notebook made only of ### entries has no outline.
+ */
 function useOutline(article: RefObject<HTMLDivElement | null>, content: string | undefined) {
-  const [items, setItems] = useState<Array<{ id: string; text: string }>>([]);
+  const [items, setItems] = useState<OutlineItem[]>([]);
   const [active, setActive] = useState<string | null>(null);
 
   useEffect(() => {
@@ -445,8 +491,16 @@ function useOutline(article: RefObject<HTMLDivElement | null>, content: string |
       setItems([]);
       return;
     }
-    const headings = [...root.querySelectorAll<HTMLHeadingElement>("h2[id]")];
-    setItems(headings.map((h) => ({ id: h.id, text: h.textContent ?? "" })));
+    let parent: string | null = null;
+    const found: OutlineItem[] = [];
+    const headings: HTMLHeadingElement[] = [];
+    for (const h of root.querySelectorAll<HTMLHeadingElement>("h2[id], h3[id]")) {
+      if (h.tagName === "H2") parent = h.id;
+      else if (!parent) continue;
+      found.push({ id: h.id, text: h.textContent ?? "", parent: h.tagName === "H2" ? null : parent });
+      headings.push(h);
+    }
+    setItems(found);
     setActive(headings[0]?.id ?? null);
     const onScroll = () => {
       let current = headings[0]?.id ?? null;
@@ -462,7 +516,303 @@ function useOutline(article: RefObject<HTMLDivElement | null>, content: string |
     document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
     setActive(id);
   };
-  return { items, active, jump };
+  // The ## being read: its ### show under it.
+  const current = items.find((item) => item.id === active);
+  const section = current ? (current.parent ?? current.id) : null;
+  return { items, active, section, jump };
+}
+
+// ---- notebooks: lessons and journals as a list of entries, newest first --------------------
+
+interface Entry {
+  line: number;
+  title: string;
+  date: string | null;
+  author: string | null;
+  body: string;
+}
+
+/** "### npm fails · 2026-12-03 · Claude" (a title, then the date memory_append writes); older entries have no title. */
+function parseNotebook(content: string): { preamble: string; entries: Entry[] } {
+  const lines = content.split("\n");
+  const starts = lines.flatMap((line, i) => (/^###\s/.test(line) ? [i] : []));
+  const entries = starts.map((start, k) => {
+    const end = starts[k + 1] ?? lines.length;
+    const parts = lines[start]!.replace(/^###\s+/, "").split(" · ").map((p) => p.trim());
+    const at = parts.findIndex((p) => /^\d{4}-\d{2}-\d{2}$/.test(p));
+    const body = lines.slice(start + 1, end).join("\n").trim();
+    const named = at > 0 ? parts.slice(0, at).join(" · ") : at < 0 ? parts.join(" · ") : "";
+    const firstLine = body.split("\n").find((l) => l.trim()) ?? "";
+    const fallback = firstLine.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/^\**(?:problem|problema)\**\s*:\s*/i, "").replace(/[*_`]/g, "");
+    const title = named || (fallback.length > 90 ? `${fallback.slice(0, 89)}…` : fallback) || "…";
+    return { line: start, title, date: at >= 0 ? parts[at]! : null, author: at >= 0 ? parts.slice(at + 1).join(" · ") || null : null, body };
+  });
+  return { preamble: lines.slice(0, starts[0] ?? lines.length).join("\n"), entries: entries.reverse() };
+}
+
+const folded = (text: string) => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+
+function Notebook({ content }: { content: string }) {
+  const t = useT();
+  const { preamble, entries } = useMemo(() => parseNotebook(content), [content]);
+  const [filter, setFilter] = useState("");
+  const words = folded(filter).split(/\s+/).filter(Boolean);
+  const shown = words.length ? entries.filter((e) => words.every((w) => folded(`${e.title} ${e.body}`).includes(w))) : entries;
+  return (
+    <>
+      <MarkdownView content={preamble} />
+      {entries.length >= 5 && (
+        <input className="input notebook-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("app.notebook.filter")} aria-label={t("app.notebook.filter")} />
+      )}
+      <div className="notebook-entries">
+        {shown.map((entry, i) => (
+          <details key={entry.line} className="notebook-entry" open={words.length > 0 || i === 0}>
+            <summary>
+              <span className="notebook-title">{entry.title}</span>
+              {(entry.date || entry.author) && (
+                <span className="notebook-meta">{[entry.date && shortDate(`${entry.date}T12:00:00`), entry.author].filter(Boolean).join(" · ")}</span>
+              )}
+            </summary>
+            <div className="notebook-body">
+              <MarkdownView content={entry.body} />
+            </div>
+          </details>
+        ))}
+        {words.length > 0 && shown.length === 0 && <p className="muted">{t("app.notebook.none")}</p>}
+      </div>
+    </>
+  );
+}
+
+// ---- editing one line from the page: rules and next steps ----------------------------------
+
+/** A list item's text as written: its first line without the marker, and the lines that go on from it. */
+function itemText(content: string, line: number): string {
+  const lines = content.split("\n");
+  const parts = [(lines[line] ?? "").replace(/^\s*(?:[-*+]|\d+\.)\s+/, "")];
+  for (let i = line + 1; i < lines.length && lines[i]!.trim() && !/^\s*(?:#{1,6}\s|(?:[-*+]|\d+\.)\s)/.test(lines[i]!); i++) parts.push(lines[i]!.trim());
+  return parts.join(" ").trim();
+}
+
+const SCOPE = /\b(Quando(?: si applica)?|Perch[eé]|When|Why)\s*:\s*/giu;
+
+/** "Use pnpm. When: building. Why: the lockfile." → the rule, when it applies, why. */
+function splitRule(text: string): { rule: string; when: string; why: string } {
+  const parts = [...text.matchAll(SCOPE)];
+  if (!parts.length) return { rule: text, when: "", why: "" };
+  const found = { rule: text.slice(0, parts[0]!.index).trim(), when: "", why: "" };
+  parts.forEach((part, k) => {
+    const end = k + 1 < parts.length ? parts[k + 1]!.index! : text.length;
+    const value = text.slice(part.index! + part[0].length, end).trim().replace(/[.;,]$/, "");
+    if (/^(quando|when)/i.test(part[1]!)) found.when ||= value;
+    else found.why ||= value;
+  });
+  return found;
+}
+
+/** What the note's page can change line by line, while the whole file isn't open in the editor. */
+function useLineEdits(file: MemoryFile | undefined): { value: NoteEdit | null; dialog: ReactNode } {
+  const [editing, setEditing] = useState<string | null>(null);
+  const guard = useSensitiveGuard();
+  const path = file?.path;
+  useEffect(() => setEditing(null), [path]);
+  if (!file) return { value: null, dialog: guard.dialog };
+  const refresh = () => invalidate("/api/memory", `/api/file?path=${encodeURIComponent(file.path)}`, "/api/history");
+  return {
+    dialog: guard.dialog,
+    value: {
+      editing,
+      setEditing,
+      toggleTask: (line, done) => {
+        request("POST", "/api/line", { path: file.path, version: file.version, op: "tick", line, done }).then(refresh, (e: Error) => {
+          toast(e.message, "danger");
+          refresh();
+        });
+      },
+      ruleForm: ({ line, group }) => (
+        <RuleForm
+          file={file}
+          line={line}
+          group={group}
+          run={guard.run}
+          onDone={(saved) => {
+            setEditing(null);
+            if (saved) refresh();
+          }}
+        />
+      ),
+    },
+  };
+}
+
+function RuleForm({
+  file,
+  line,
+  group,
+  run,
+  onDone,
+}: {
+  file: MemoryFile;
+  line: number | null;
+  group: string | null;
+  run: ReturnType<typeof useSensitiveGuard>["run"];
+  onDone: (saved: boolean) => void;
+}) {
+  const t = useT();
+  const initial = useMemo(() => (line === null ? { rule: "", when: "", why: "" } : splitRule(itemText(file.content, line))), [file.content, line]);
+  const [rule, setRule] = useState(initial.rule);
+  const [when, setWhen] = useState(initial.when);
+  const [why, setWhy] = useState(initial.why);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const send = async (op: "add" | "change" | "remove", done: MessageKey) => {
+    setBusy(true);
+    try {
+      const sent = await run((allowSensitive) =>
+        request("POST", "/api/line", { path: file.path, version: file.version, op, line, group, rule: rule.trim(), when: when.trim(), why: why.trim(), allowSensitive }),
+      );
+      if (sent) {
+        toast(t(done), "success");
+        onDone(true);
+      }
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = () => {
+    if (rule.trim().length >= 3) void send(line === null ? "add" : "change", "app.rule.saved");
+  };
+
+  return (
+    <form
+      className="rule-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") onDone(false);
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") save();
+      }}
+    >
+      <textarea className="input" rows={2} value={rule} onChange={(e) => setRule(e.target.value)} aria-label={t("app.rule.text")} autoFocus />
+      <div className="rule-form-scope">
+        <label className="field">
+          <span>{t("app.rule.when")}</span>
+          <input className="input" value={when} onChange={(e) => setWhen(e.target.value)} placeholder={t("app.rule.optional")} />
+        </label>
+        <label className="field">
+          <span>{t("app.rule.why")}</span>
+          <input className="input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder={t("app.rule.optional")} />
+        </label>
+      </div>
+      <div className="rule-form-actions">
+        {line !== null && (
+          <Button kind="ghost" className="btn-danger-text" disabled={busy} onClick={() => (confirmDelete ? void send("remove", "app.rule.deleted") : setConfirmDelete(true))}>
+            {confirmDelete ? t("app.rule.deleteConfirm") : t("app.rule.delete")}
+          </Button>
+        )}
+        <span className="spacer" />
+        <Button kind="ghost" onClick={() => onDone(false)}>
+          {t("app.common.cancel")}
+        </Button>
+        <Button kind="primary" type="submit" busy={busy} disabled={rule.trim().length < 3}>
+          {t("app.editor.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Rename a note or move it to another folder: a new path, the same content and history on GitHub. */
+function MoveDialog({ open, onClose, file, files }: { open: boolean; onClose: () => void; file: MemoryFile; files: MemoryEntry[] }) {
+  const t = useT();
+  const folderOf = (path: string) => (path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "");
+  const [name, setName] = useState("");
+  const [folder, setFolder] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    setName(file.path.split("/").pop()!.replace(/\.md$/i, ""));
+    setFolder(folderOf(file.path));
+    setError(null);
+  }, [open, file.path]);
+
+  const folders = [...new Set(["", ...files.map((f) => folderOf(f.path))])].sort((a, b) => a.localeCompare(b));
+  const to = `${folder}${slugify(name)}.md`;
+  const exists = to !== file.path && files.some((f) => f.path === to);
+  const valid = slugify(name).length > 0 && !exists;
+
+  const move = async () => {
+    if (!valid) return;
+    if (to === file.path) return onClose();
+    setBusy(true);
+    setError(null);
+    try {
+      await request("POST", "/api/move", { from: file.path, to, version: file.version });
+      toast(t("app.move.done", { path: to }), "success");
+      invalidate("/api/memory", "/api/history");
+      onClose();
+      navigate(noteHref(to));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t("app.move.title")}
+      footer={
+        <>
+          <Button kind="ghost" onClick={onClose}>
+            {t("app.common.cancel")}
+          </Button>
+          <Button kind="primary" busy={busy} disabled={!valid} onClick={move}>
+            {t("app.move.confirm")}
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="form-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void move();
+        }}
+      >
+        <label className="field">
+          <span>{t("app.move.name")}</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+        </label>
+        <label className="field">
+          <span>{t("app.move.folder")}</span>
+          <select className="input" value={folder} onChange={(e) => setFolder(e.target.value)}>
+            {folders.map((f) => (
+              <option key={f} value={f}>
+                {f || t("app.move.top")}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="muted small">
+          {exists ? t("app.move.exists") : withNodes(t("app.move.willBe"), { path: <span className="mono">{to}</span> })}
+        </p>
+        {error && (
+          <p className="form-error" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
+    </Dialog>
+  );
 }
 
 // ---- editing --------------------------------------------------------------------------------

@@ -27,6 +27,42 @@ export function titleOf(content: string): string {
   return (heading ?? lines[0] ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
 }
 
+const plainLine = (line: string) =>
+  line
+    .replace(/^\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, "")
+    .replace(/^\d{4}-\d{2}-\d{2}\s*[:·-]\s*/, "")
+    .replace(/[*_`]/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .trim();
+
+/** The one line under a note's title that says what it is, when it has one. */
+export function summaryOf(content: string, max = 140): string | null {
+  const lines = content.split(/\r?\n/);
+  const title = lines.findIndex((l) => /^#\s/.test(l));
+  if (title < 0) return null;
+  for (const line of lines.slice(title + 1)) {
+    if (!line.trim()) continue;
+    if (/^(?:#{1,6}\s|[-*+>|]|\d+\.\s|```)/.test(line.trim())) return null;
+    const text = plainLine(line);
+    return text ? (text.length > max ? `${text.slice(0, max - 1)}…` : text) : null;
+  }
+  return null;
+}
+
+/** The first line of a note's Status section ("## Status", "## Stato"), for the library. */
+export function statusOf(content: string, max = 90): string | null {
+  const lines = content.split(/\r?\n/);
+  const start = lines.findIndex((l) => /^##\s+(?:status|stato)\b/i.test(l));
+  if (start < 0) return null;
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,2}\s/.test(line)) return null;
+    if (!line.trim() || /^#{3,6}\s/.test(line) || /^>/.test(line.trim())) continue;
+    const text = plainLine(line);
+    if (text) return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  }
+  return null;
+}
+
 function count(haystack: string, needle: string, cap: number): number {
   let n = 0;
   for (let i = haystack.indexOf(needle); i !== -1 && n < cap; i = haystack.indexOf(needle, i + needle.length)) n++;

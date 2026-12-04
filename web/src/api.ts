@@ -76,6 +76,8 @@ export type SetupStatus =
 export interface MemoryEntry {
   path: string;
   title: string | null;
+  /** The first line of its Status section, for a project. */
+  status: string | null;
   bytes: number;
   entries: number;
   updated: string | null;
@@ -114,30 +116,51 @@ export interface SearchHit {
   snippet: string;
 }
 
+export type ProposalKind = "add" | "change" | "remove";
+
+/** A section of a note that holds lines: a group of rules ("Global rules › Answers") or any list. */
+export interface RuleGroup {
+  path: string;
+  rules: boolean;
+  /** n: the rule's number across the groups; null outside the rules. */
+  items: Array<{ n: number | null; text: string }>;
+}
+
 export interface PendingProposal {
   id: string;
   date: string;
   author: string;
+  kind: ProposalKind;
+  /** The new line (add, change), or the line to take away (remove). */
   rule: string;
+  replaces: string | null;
   target: string;
+  /** add: where the line goes (the proposal's section, else the last group of the rules). */
+  group: string | null;
   when: string | null;
   why: string | null;
   body: string;
+  /** The rules section's title, for a file that has none yet. */
   section: string;
   line: string;
-  rules: string[];
+  groups: RuleGroup[];
+  /** change, remove: the line found in the file; null when it is gone. */
+  match: { path: string; n: number | null; text: string } | null;
+  /** add: an existing rule it looks like. */
+  similar: { n: number; text: string; path: string } | null;
 }
 
 export interface DecidedProposal extends Change {
   decision: "approved" | "discarded";
   rule: string;
+  reason: string | null;
 }
 
 export interface Proposals {
   proposalsFile: string;
   pending: PendingProposal[];
   decided: DecidedProposal[];
-  globalRules: string[];
+  globalGroups: RuleGroup[];
 }
 
 export interface Connection {

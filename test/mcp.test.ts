@@ -69,6 +69,20 @@ describe("MCP server", () => {
     assert.doesNotMatch(text, /notes\.txt|\.github/);
   });
 
+  it("lists the proposals the user declined, with the reason", async () => {
+    github.externalEdit("proposte.md", "# Proposte di regole\n", "Proposta scartata: Usa le tab\n\nvia: me · web\nReason: preferisco gli spazi");
+    const { text } = await call(await connect(READ), "memory_context");
+    assert.match(text, /## Declined proposals\n.*\n- "Usa le tab" · preferisco gli spazi\n/);
+  });
+
+  it("puts an entry's title first in its heading, and says what each note is in the index", async () => {
+    const client = await connect(READ_WRITE);
+    await call(client, "memory_append", { path: "lezioni.md", text: "- Problema: npm non parte", reason: "Lezione su npm", title: "npm non parte in PowerShell" });
+    assert.match(github.text("lezioni.md")!, /^### npm non parte in PowerShell · \d{4}-\d{2}-\d{2} · Claude lavoro\n/m);
+    const { text } = await call(client, "memory_context");
+    assert.match(text, /- progetti\/string-tuner\.md — String Tuner: Accordatore per chitarra\. Perché: precisione\. \(/);
+  });
+
   it("searches ignoring accents", async () => {
     const { text } = await call(await connect(READ), "memory_search", { query: "perche chitarra" });
     assert.match(text, /^1\. progetti\/string-tuner\.md/);

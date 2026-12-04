@@ -23,16 +23,26 @@ import { htmlHeaders, messagePage } from "./html.ts";
 import { HttpError, pickLang, t } from "./i18n.ts";
 import {
   decisionOf,
+  defaultGroup,
+  findItem,
   formatRule,
-  insertRule,
+  groupsOf,
+  insertLine,
   type Proposal,
+  type ProposalKind,
   parseProposals,
+  REASON_TRAILER,
+  reasonOf,
+  removeItem,
   removeProposal,
-  rulesOf,
+  replaceItem,
   rulesSectionTitle,
+  sectionByName,
+  sectionsOf,
+  similarRule,
 } from "./proposals.ts";
 import { forgetName, MAX_NAME, readName, saveName } from "./names.ts";
-import { searchFiles, titleOf } from "./search.ts";
+import { searchFiles, statusOf, titleOf } from "./search.ts";
 import { loadSettings, saveSettings } from "./settings.ts";
 import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, type OAuthClient, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
 import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubStore, type StoreOptions } from "./store.ts";
@@ -285,7 +295,6 @@ function describeCommit(commit: CommitInfo) {
     sensitive: rest.some((line) => line.startsWith(SENSITIVE_TRAILER)),
   };
 }
-
 /** Last 14 days of activity, oldest first. */
 function activity(days: Record<string, number> | undefined, now = Date.now()): number[] {
   return Array.from({ length: ACTIVITY_DAYS }, (_, i) => {
@@ -346,14 +355,14 @@ async function api(
     throw new HttpError(422, "sensitive", { sensitive: kind });
   };
 
-  const removeEntry = async (file: string, proposalId: string, subject: (p: Proposal) => string): Promise<Proposal> => {
+  const removeEntry = async (file: string, proposalId: string, subject: (p: Proposal) => string, trailer?: string): Promise<Proposal> => {
     const store = await getStore();
     for (let attempt = 1; ; attempt++) {
       const current = await store.read(file);
       const found = current ? await removeProposal(current.content, proposalId) : null;
       if (!current || !found) throw new HttpError(409, "proposalChanged");
       try {
-        await store.put(file, found.content, { version: current.version, message: message(subject(found.proposal)), author });
+        await store.put(file, found.content, { version: current.version, message: message(subject(found.proposal), trailer), author });
         return found.proposal;
       } catch (error) {
         // An assistant appended a proposal in between: read again and retry.
@@ -470,6 +479,7 @@ async function api(
             return {
               path,
               title: titleOf(content) || null,
+              status: statusOf(content),
               bytes: new TextEncoder().encode(content).byteLength,
               entries: content.match(/^### /gm)?.length ?? 0,
               updated: changes[path]?.date ?? null,
@@ -515,6 +525,80 @@ async function api(
       return json({ path, commit: result.commit });
     }
 
+    /**
+     * One line of a note, from the note's own page: a rule added to a group, changed or
+     * deleted from its card, a next step ticked. The version keeps the line numbers true.
+     */
+    case "POST /api/line": {
+      const body = await readJson(request);
+      const path = webPath(body.path);
+      const memLang = await memoryLang();
+      const existing = await store.read(path);
+      if (!existing) throw new HttpError(404, "noteMissing");
+      if (existing.version !== text(body.version)) throw new ConflictError("changed");
+      const lines = existing.content.split("\n");
+      const at = Number(body.line);
+      const item = sectionsOf(existing.content)
+        .flatMap((s) => s.items)
+        .find((i) => i.start === at);
+      let next: string;
+      let subject: string;
+      let trailer: string | undefined;
+      switch (body.op) {
+        case "tick": {
+          const task = /^(\s*(?:[-*+]|\d+\.)\s+\[)([ xX])(\]\s*)(.*)$/.exec(lines[at] ?? "");
+          if (!task) throw new HttpError(409, "ruleGone");
+          lines[at] = `${task[1]}${body.done === true ? "x" : " "}${task[3]}${task[4]}`;
+          next = lines.join("\n");
+          subject = `${t(memLang, body.done === true ? "taskDone" : "taskReopened")}: ${oneLine(task[4]!, 80)}`;
+          break;
+        }
+        case "add":
+        case "change": {
+          const line = oneLine(formatRule({ rule: text(body.rule), when: text(body.when) || null, why: text(body.why) || null }, memLang), 600);
+          if (text(body.rule).trim().length < 3) throw new HttpError(400, "ruleEmpty");
+          trailer = await sensitiveTrailer([line], body.allowSensitive);
+          if (body.op === "change") {
+            if (!item) throw new HttpError(409, "ruleGone");
+            next = replaceItem(existing.content, item, line);
+            subject = `${t(memLang, "ruleChanged")}: ${oneLine(line, 80)}`;
+          } else {
+            next = insertLine(existing.content, path, line, text(body.group) || null, memLang);
+            subject = `${t(memLang, "newRule")}: ${oneLine(line, 80)}`;
+          }
+          break;
+        }
+        case "remove": {
+          if (!item) throw new HttpError(409, "ruleGone");
+          next = removeItem(existing.content, item);
+          subject = `${t(memLang, "ruleRemoved")}: ${oneLine(item.text, 80)}`;
+          break;
+        }
+        default:
+          throw new HttpError(400, "invalidRequest");
+      }
+      const result = await store.put(path, next, { version: existing.version, message: message(subject, trailer), author });
+      return json({ path, version: result.version, commit: result.commit });
+    }
+
+    /** Rename or move a note: the new file, then the old one deleted (two commits; the history stays on GitHub). */
+    case "POST /api/move": {
+      const body = await readJson(request);
+      const from = webPath(body.from);
+      const to = webPath(body.to);
+      const memLang = await memoryLang();
+      if (from === to) return json({ path: to });
+      if (from === CONTEXT_FILE || from === (await proposalsFile())) throw new HttpError(400, "cannotMove");
+      const existing = await store.read(from);
+      if (!existing) throw new HttpError(404, "noteMissing");
+      if (existing.version !== text(body.version)) throw new ConflictError("changed");
+      if (await store.read(to)) throw new HttpError(409, "noteExists", { conflict: true });
+      const subject = `${t(memLang, "move")} ${from} → ${to}`;
+      const created = await store.put(to, existing.content, { message: message(subject), author });
+      await store.remove(from, { version: existing.version, message: message(subject), author });
+      return json({ path: to, version: created.version });
+    }
+
     case "GET /api/history": {
       const raw = query.get("path");
       const path = raw ? webPath(raw) : undefined;
@@ -542,26 +626,34 @@ async function api(
       const memLang = await memoryLang();
       const file = files[pFile];
       const pending = file ? await parseProposals(file.content) : [];
-      const decided = (await store.history(pFile, 100)).map(describeCommit).flatMap((c) => {
+      const decided = (await store.history(pFile, 100)).flatMap((commit) => {
+        const c = describeCommit(commit);
         const decision = decisionOf(c.subject);
-        return decision ? [{ ...c, ...decision }] : [];
+        return decision ? [{ ...c, ...decision, reason: reasonOf(commit.message) }] : [];
       });
       const context = files[CONTEXT_FILE];
       return json({
         proposalsFile: pFile,
         pending: pending.map((proposal) => {
           const target = proposalTarget(proposal.target);
-          const targetFile = files[target];
+          const content = files[target]?.content ?? "";
+          const sections = sectionsOf(content);
+          // A change or removal shows the line it touches; an addition, the group it goes in.
+          const match = proposal.replaces ? findItem(content, proposal.replaces) : null;
+          const named = proposal.group ? sectionByName(sections, proposal.group) : null;
           return {
             ...proposal,
             target,
             section: rulesSectionTitle(target, memLang),
             line: formatRule(proposal, memLang),
-            rules: targetFile ? rulesOf(targetFile.content, target) : [],
+            groups: groupsOf(content),
+            group: named?.path ?? defaultGroup(content),
+            match: match && { path: match.path, n: match.n, text: match.text },
+            similar: proposal.kind === "add" ? similarRule(content, proposal.rule) : null,
           };
         }),
         decided,
-        globalRules: context ? rulesOf(context.content, CONTEXT_FILE) : [],
+        globalGroups: context ? groupsOf(context.content).filter((g) => g.rules) : [],
       });
     }
 
@@ -575,25 +667,45 @@ async function api(
       if (!found) throw new HttpError(409, "proposalChanged");
       const target = text(body.target) ? webPath(body.target) : proposalTarget(found.proposal.target);
       if (target === pFile) throw new HttpError(400, "ruleInProposals");
+      // The owner may turn an addition into a change ("change rule 4 instead"), or a change into an addition.
+      const kind: ProposalKind = body.kind === "add" || body.kind === "change" || body.kind === "remove" ? body.kind : found.proposal.kind;
       const line = oneLine(text(body.rule) || formatRule(found.proposal, memLang), 600);
-      if (line.length < 3) throw new HttpError(400, "ruleEmpty");
-      const trailer = await sensitiveTrailer([line], body.allowSensitive);
-      const summary = oneLine(line, 80);
+      if (kind !== "remove" && line.length < 3) throw new HttpError(400, "ruleEmpty");
+      const trailer = kind === "remove" ? undefined : await sensitiveTrailer([line], body.allowSensitive);
       const current = await store.read(target);
-      await store.put(target, insertRule(current?.content ?? "", target, line, memLang), {
-        version: current?.version,
-        message: message(`${t(memLang, "newRule")}: ${summary}`, trailer),
-        author,
-      });
-      await removeEntry(pFile, proposalId, () => `${t(memLang, "proposalApproved")}: ${summary}`);
-      return json({ target, line });
+      const content = current?.content ?? "";
+      let next: string;
+      let subject: string;
+      if (kind === "add") {
+        next = insertLine(content, target, line, text(body.group) || found.proposal.group, memLang);
+        subject = `${t(memLang, "newRule")}: ${oneLine(line, 80)}`;
+      } else {
+        // The line the owner saw in the preview, exactly; else the one the proposal names.
+        const wanted = text(body.replaces);
+        const item = wanted
+          ? sectionsOf(content).flatMap((s) => s.items).find((i) => i.text === wanted)
+          : findItem(content, found.proposal.replaces ?? "");
+        if (!item) throw new HttpError(409, "ruleGone");
+        next = kind === "change" ? replaceItem(content, item, line) : removeItem(content, item);
+        subject = `${t(memLang, kind === "change" ? "ruleChanged" : "ruleRemoved")}: ${oneLine(kind === "change" ? line : item.text, 80)}`;
+      }
+      await store.put(target, next, { version: current?.version, message: message(subject, trailer), author });
+      await removeEntry(pFile, proposalId, () => `${t(memLang, "proposalApproved")}: ${oneLine(kind === "remove" ? found.proposal.rule : line, 80)}`);
+      return json({ target, line, kind });
     }
 
     case "POST /api/proposals/discard": {
       const body = await readJson(request);
       const pFile = await proposalsFile();
       const memLang = await memoryLang();
-      const proposal = await removeEntry(pFile, text(body.id), (p) => `${t(memLang, "proposalDiscarded")}: ${oneLine(p.rule || "—", 80)}`);
+      const reason = oneLine(text(body.reason), 200);
+      if (reason) await sensitiveTrailer([reason], false);
+      const proposal = await removeEntry(
+        pFile,
+        text(body.id),
+        (p) => `${t(memLang, "proposalDiscarded")}: ${oneLine(p.rule || "—", 80)}`,
+        reason ? `${REASON_TRAILER}${reason}` : undefined,
+      );
       return json({ discarded: proposal.id });
     }
 
