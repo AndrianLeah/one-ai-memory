@@ -101,8 +101,18 @@ describe("passages", () => {
     const long = `# Long\n\n## Part\n\n${Array.from({ length: 30 }, (_, i) => `Paragraph ${i} ${"word ".repeat(30)}`).join("\n\n")}\n`;
     const parts = passagesOf("long.md", long);
     assert.ok(parts.length > 1);
-    assert.ok(parts.every((p) => p.text.length <= 2000 + "Long › Part\n".length));
+    assert.ok(parts.every((p) => p.text.length <= 800 + "Long › Part\n".length));
     assert.equal(parts[0]!.line, 2);
+  });
+
+  it("gives the rules of a long section passages of their own, keeping each rule whole", () => {
+    const rule = (n: number) => `- Rule ${n}: ${"say what to do and why ".repeat(15).trim()}.\n  When: always.`;
+    const context = `# About me\n\n## Global rules\n\n${[1, 2, 3, 4, 5].map(rule).join("\n")}\n`;
+    const passages = passagesOf("context.md", context);
+    assert.ok(passages.length >= 3, `${passages.length} passages`);
+    for (const p of passages) assert.match(p.text, /^About me › Global rules\n- Rule \d/);
+    // A rule's continuation line stays with it.
+    assert.ok(passages.every((p) => (p.text.match(/- Rule \d/g) ?? []).length === (p.text.match(/When: always\./g) ?? []).length));
   });
 });
 
@@ -148,6 +158,25 @@ describe("the index", () => {
     fake.calls.length = 0;
     await refreshIndex(semantic, edited, 64);
     assert.equal(fake.calls.length, 0);
+  });
+
+  it("rebuilds an index whose notes were cut by an older version of the code", async () => {
+    const { kv, fake, semantic } = setup();
+    const notes = snapshot("c1", NOTES);
+    await refreshIndex(semantic, notes, 64);
+    const total = fake.calls.flat().length;
+    // As an earlier version left it: same commit, complete, but cut the old way.
+    const old = (await loadIndex(kv))!;
+    old.header.passagesVersion = 1;
+    kv.binary.set("semantic-index:v1", encodeIndex(old));
+    const state = JSON.parse(kv.data.get("semantic-index:v1:state")!);
+    kv.data.set("semantic-index:v1:state", JSON.stringify({ ...state, passagesVersion: 1 }));
+    assert.equal(await isBehind(kv, notes), true);
+    assert.equal(await loadIndex(kv), null);
+    fake.calls.length = 0;
+    const rebuilt = await refreshIndex(semantic, notes, 64);
+    assert.deepEqual([rebuilt.complete, fake.calls.flat().length], [true, total]);
+    assert.equal(await isBehind(kv, notes), false);
   });
 
   it("round-trips through its binary format, and refuses anything else", async () => {
@@ -211,20 +240,30 @@ describe("search by meaning", () => {
     assert.deepEqual(hidden.hits, []);
   });
 
-  it("ranks by similarity plus a small keyword boost", () => {
-    const contents = new Map([["a.md", "# A\n\nalpha"], ["b.md", "# B\n\nbeta"]]);
+  it("ranks by similarity plus a small keyword boost, keeps only notes close to the best, and quotes the passage that matched", () => {
+    const contents = new Map([
+      ["a.md", "# A\n\n### First entry\n\nalpha one\n\n### Second entry\n\nalpha two"],
+      ["b.md", "# B\n\nbeta"],
+      ["c.md", "# C\n\ngamma"],
+      ["d.md", "# D\n\ndelta"],
+    ]);
     const hits = combine(
-      [{ path: "a.md", score: 10, snippet: "alpha" }],
       [
-        { path: "b.md", line: 0, heading: "", score: 0.7 },
-        { path: "a.md", line: 0, heading: "", score: 0.5 },
+        { path: "a.md", score: 10, snippet: "alpha one (the keyword window)" },
+        { path: "d.md", score: 2, snippet: "delta" },
+      ],
+      [
+        { path: "b.md", line: 2, heading: "", score: 0.7 },
+        { path: "a.md", line: 6, heading: "Second entry", score: 0.62 },
+        { path: "c.md", line: 2, heading: "", score: 0.55 }, // more than 0.1 below the best
+        { path: "d.md", line: 2, heading: "", score: 0.3 }, // a weak keyword hit, far below
       ],
       contents,
       5,
     );
-    assert.deepEqual(hits.map((h) => [h.path, h.score, h.byMeaning]), [
-      ["b.md", 0.7, true],
-      ["a.md", 0.55, false],
+    assert.deepEqual(hits.map((h) => [h.path, h.score, h.byMeaning, h.snippet]), [
+      ["b.md", 0.7, true, "beta"],
+      ["a.md", 0.67, false, "Second entry · alpha two"],
     ]);
   });
 });

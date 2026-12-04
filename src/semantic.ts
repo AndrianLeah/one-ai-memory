@@ -35,6 +35,8 @@ const STATE_KEY = "semantic-index:v1:state";
 const FAILED_KEY = "semantic-index:v1:failed";
 const FAILED_TTL = 3600;
 const FORMAT = 1;
+/** Raise it whenever passagesOf cuts notes differently: every index built before is then rebuilt. */
+const PASSAGES_VERSION = 2;
 /** Texts per Workers AI call. */
 const AI_BATCH = 32;
 /** Passages embedded after a change, and per step while the index fills from Settings. */
@@ -42,12 +44,22 @@ export const STEP_BACKGROUND = 32;
 export const STEP_FILL = 64;
 /** How many nearest passages (by sign bits) get an exact score. */
 const RERANK = 30;
-const MAX_CHARS = 2000;
+/**
+ * Passages group paragraphs and list items up to this size: one rule among five in a
+ * section was lost in a single passage, while a lesson's few bullets still fit together.
+ */
+const MAX_CHARS = 800;
 const MIN_CHARS = 12;
 /** Ranking: similarity plus this much of the keyword score (normalised to the best hit). */
 const KEYWORD_BOOST = 0.05;
 /** Below this similarity a note found only by meaning is left out. */
 const FLOOR = 0.45;
+/**
+ * Notes scoring more than this below the best one are left out: with bge-m3 on a real
+ * memory the right note led and long unrelated notes trailed it by 0.1 or more, while
+ * still scoring 0.4 to 0.5 (a long note has many passages to match by chance).
+ */
+const WINDOW = 0.1;
 
 // ---- dependencies ------------------------------------------------------------------------------
 
@@ -137,14 +149,15 @@ export function passagesOf(path: string, content: string): PassageText[] {
 
   const out: PassageText[] = [];
   for (const section of sections) {
-    // Paragraphs, with the line each starts on.
+    // Paragraphs and top-level list items (a rule, a step), with the line each starts on.
     const paragraphs: Array<{ line: number; text: string }> = [];
     let para: { line: number; parts: string[] } | null = null;
     for (const { line, text } of section.body) {
-      if (!text.trim()) {
+      const item = /^(?:[-*+]|\d+\.)\s/.test(text);
+      if (!text.trim() || (item && para)) {
         if (para) paragraphs.push({ line: para.line, text: para.parts.join(" ") });
         para = null;
-        continue;
+        if (!text.trim()) continue;
       }
       if (!para) para = { line, parts: [] };
       para.parts.push(text.trim());
@@ -209,6 +222,8 @@ export function quantize(vector: ArrayLike<number>): Quantized {
 
 interface IndexHeader {
   format: number;
+  /** How the notes were cut into passages (PASSAGES_VERSION). */
+  passagesVersion: number;
   model: string;
   dims: number;
   /** The memory's commit when the index was last brought up to date. */
@@ -232,6 +247,7 @@ export interface IndexState {
   commit: string;
   complete: boolean;
   passages: number;
+  passagesVersion: number;
 }
 
 export function encodeIndex(index: SemanticIndex): ArrayBuffer {
@@ -256,7 +272,7 @@ export function decodeIndex(buffer: ArrayBuffer): SemanticIndex | null {
     if (view.getUint32(0, true) !== 0x534d414f || view.getUint32(4, true) !== FORMAT) return null;
     const length = view.getUint32(8, true);
     const header = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 12, length))) as IndexHeader;
-    if (header.model !== MODEL || header.dims !== DIMS || !Array.isArray(header.passages)) return null;
+    if (header.model !== MODEL || header.dims !== DIMS || header.passagesVersion !== PASSAGES_VERSION || !Array.isArray(header.passages)) return null;
     const n = header.passages.length;
     const headerEnd = (12 + length + 3) & ~3;
     if (buffer.byteLength !== headerEnd + n * 4 + n * WORDS * 4 + n * DIMS) return null;
@@ -283,7 +299,8 @@ export async function loadIndex(kv: SemanticKV): Promise<SemanticIndex | null> {
 export async function loadState(kv: SemanticKV): Promise<IndexState | null> {
   try {
     const state = (await kv.get(STATE_KEY, "json")) as IndexState | null;
-    return state && typeof state.commit === "string" ? state : null;
+    // An index cut another way is behind, whatever its commit.
+    return state && typeof state.commit === "string" && state.passagesVersion === PASSAGES_VERSION ? state : null;
   } catch {
     return null;
   }
@@ -315,7 +332,7 @@ export async function refreshIndex(semantic: Semantic, snapshot: Snapshot, step:
   const { kv, embed } = semantic;
   const old = await loadIndex(kv);
   if (old && old.header.commit === snapshot.commit && old.header.complete) {
-    return { commit: snapshot.commit, complete: true, passages: old.header.passages.length };
+    return { commit: snapshot.commit, complete: true, passages: old.header.passages.length, passagesVersion: PASSAGES_VERSION };
   }
   if (await failedSince(kv)) throw new Error("Workers AI failed less than an hour ago.");
 
@@ -374,6 +391,7 @@ export async function refreshIndex(semantic: Semantic, snapshot: Snapshot, step:
   const index: SemanticIndex = {
     header: {
       format: FORMAT,
+      passagesVersion: PASSAGES_VERSION,
       model: MODEL,
       dims: DIMS,
       commit: snapshot.commit,
@@ -399,7 +417,7 @@ export async function refreshIndex(semantic: Semantic, snapshot: Snapshot, step:
     }
   });
   await kv.put(KEY, encodeIndex(index));
-  const state: IndexState = { commit: snapshot.commit, complete: index.header.complete, passages: n };
+  const state: IndexState = { commit: snapshot.commit, complete: index.header.complete, passages: n, passagesVersion: PASSAGES_VERSION };
   await kv.put(STATE_KEY, JSON.stringify(state));
   return state;
 }
@@ -573,7 +591,11 @@ export function excerpt(content: string, line: number, max = 300): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** Keyword and meaning results as one ranking: similarity, plus a little for the keyword score. */
+/**
+ * Keyword and meaning results as one ranking: similarity, plus a little for the keyword
+ * score; only the notes close to the best one. The snippet is the passage that matched
+ * (in a long notebook, the right entry), else the keyword window.
+ */
 export function combine(
   keyword: SearchHit[],
   meaning: MeaningHit[],
@@ -590,16 +612,17 @@ export function combine(
       entry.line = hit.line;
     } else byPath.set(hit.path, { kw: 0, snippet: null, cos: hit.score, line: hit.line });
   }
-  return [...byPath.entries()]
+  const ranked = [...byPath.entries()]
     .filter(([, e]) => e.kw > 0 || (e.cos ?? 0) >= FLOOR)
     .map(([path, e]) => ({
       path,
       score: Math.round(((e.cos ?? 0) + KEYWORD_BOOST * e.kw) * 1000) / 1000,
-      snippet: e.snippet || excerpt(contents.get(path) ?? "", e.line),
+      snippet: e.cos !== null && e.cos >= FLOOR ? excerpt(contents.get(path) ?? "", e.line) : e.snippet || excerpt(contents.get(path) ?? "", e.line),
       byMeaning: e.kw === 0,
     }))
-    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path))
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
+  const best = ranked[0]?.score ?? 0;
+  return ranked.filter((hit) => hit.score >= best - WINDOW).slice(0, limit);
 }
 
 /**
