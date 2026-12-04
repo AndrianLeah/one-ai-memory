@@ -271,6 +271,75 @@ const reasonField = z
   .max(200)
   .describe("One short line explaining the change; it becomes the commit message.");
 
+/**
+ * The tools' input schemas, built once per isolate and reused by every request (one set per
+ * projects folder, which some descriptions name). Building them on each request took about
+ * a fifth of a request's CPU in a fresh isolate, where code still runs in V8's interpreter.
+ */
+const schemaCache = new Map<string, ReturnType<typeof buildSchemas>>();
+
+function schemasFor(projects: string) {
+  let schemas = schemaCache.get(projects);
+  if (!schemas) schemaCache.set(projects, (schemas = buildSchemas(projects)));
+  return schemas;
+}
+
+// Built when the Worker starts, for both languages' project folders, rather than during
+// the first request of each fresh isolate.
+schemasFor(PROJECTS_FOLDER);
+schemasFor("projects/");
+
+function buildSchemas(projects: string) {
+  const pathField = pathFieldFor(projects);
+  return {
+    context: z.object({
+      project: z
+        .string()
+        .max(200)
+        .optional()
+        .describe(`A project to load as well: its file or its title, e.g. "${projects}string-tuner.md" or "String Tuner".`),
+    }),
+    search: z.object({
+      query: z.string().min(2).max(300).describe("Words to look for."),
+      folder: z.string().max(200).optional().describe(`Only search inside this folder, e.g. "${projects.replace(/\/$/, "")}".`),
+      limit: z.number().int().min(1).max(25).optional().describe("Maximum results (default 10)."),
+    }),
+    read: z.object({ path: pathField }),
+    history: z.object({
+      path: pathField.optional(),
+      limit: z.number().int().min(1).max(30).optional().describe("How many changes (default 10)."),
+    }),
+    write: z.object({
+      path: pathField,
+      content: z.string().max(200_000).describe("The complete new Markdown content of the file."),
+      reason: reasonField,
+      version: versionField.optional().describe("Required when the file already exists: the version from memory_read."),
+      allow_sensitive: allowSensitiveField,
+    }),
+    edit: z.object({
+      path: pathField,
+      old_text: z.string().min(1).max(50_000).describe("The exact text to replace, as memory_read returned it. It must appear once in the file."),
+      new_text: z.string().max(50_000).describe("The text to put in its place; empty deletes it."),
+      reason: reasonField,
+      version: versionField.optional().describe("Optional: the version from memory_read, to refuse the edit if the file changed since."),
+      allow_sensitive: allowSensitiveField,
+    }),
+    append: z.object({
+      path: pathField,
+      text: z.string().min(1).max(50_000).describe("Markdown text to add."),
+      reason: reasonField,
+      title: z
+        .string()
+        .max(100)
+        .optional()
+        .describe('A few words naming the entry ("npm fails in PowerShell"), put first in its heading: give one for lessons and other notebooks.'),
+      dated: z.boolean().optional().describe('Add a "### <title> · <date> · <connection>" heading before the text (default true).'),
+      allow_sensitive: allowSensitiveField,
+    }),
+    remove: z.object({ path: pathField, version: versionField, reason: reasonField }),
+  };
+}
+
 function textResult(text: string): CallToolResult {
   return { content: [{ type: "text", text }] };
 }
@@ -294,7 +363,7 @@ const short = (sha: string) => sha.slice(0, 7);
 export function registerMemoryTools(server: McpServer, store: GitHubStore, session: Session): void {
   const proposalsFile = session.proposalsFile ?? PROPOSALS_FILE;
   const projects = session.projectsFolder ?? PROJECTS_FOLDER;
-  const pathField = pathFieldFor(projects);
+  const schemas = schemasFor(projects);
   const author: CommitAuthor = {
     name: oneLine(session.label, 60) || "AI assistant",
     email: `${session.githubId}+${session.login}@users.noreply.github.com`,
@@ -341,13 +410,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       title: "Load the shared memory",
       description:
         "Call this first, at the start of any conversation where the user's background, rules, preferences or projects could matter, and before saving anything. Returns the rules for using this shared memory (the same for every AI assistant), the user's global rules and profile (context.md), and the index of every memory file. To resume work on a project, name it: its note and the lessons that mention it come along.",
-      inputSchema: {
-        project: z
-          .string()
-          .max(200)
-          .optional()
-          .describe(`A project to load as well: its file or its title, e.g. "${projects}string-tuner.md" or "String Tuner".`),
-      },
+      inputSchema: schemas.context,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ project }) => run(() => memoryContextText(store, session, project)),
@@ -359,11 +422,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       title: "Search the shared memory",
       description:
         "Search across all memory files by keyword (ignores case and accents) and, when it is on, by meaning: it then also finds notes written with other words or in another language. Returns the best-matching files with a snippet. Use it before answering questions about the user's past work, and before creating a new file.",
-      inputSchema: {
-        query: z.string().min(2).max(300).describe("Words to look for."),
-        folder: z.string().max(200).optional().describe(`Only search inside this folder, e.g. "${projects.replace(/\/$/, "")}".`),
-        limit: z.number().int().min(1).max(25).optional().describe("Maximum results (default 10)."),
-      },
+      inputSchema: schemas.search,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ query, folder, limit }) =>
@@ -391,7 +450,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     {
       title: "Read a memory file",
       description: "Returns a memory file's full content and its version (needed to change or delete it).",
-      inputSchema: { path: pathField },
+      inputSchema: schemas.read,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ path }) =>
@@ -408,10 +467,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     {
       title: "Recent changes",
       description: "Lists recent changes to the whole memory or to one file: when, why, and which assistant made them.",
-      inputSchema: {
-        path: pathField.optional(),
-        limit: z.number().int().min(1).max(30).optional().describe("How many changes (default 10)."),
-      },
+      inputSchema: schemas.history,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
     ({ path, limit }) =>
@@ -518,13 +574,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         description:
           "Creates a new file, or replaces an existing one with new full content. To replace a file you must pass the version you got from memory_read, so you never overwrite a change made by another assistant. Prefer updating an existing file over creating a near-duplicate." +
           PROTECTED_NOTE,
-        inputSchema: {
-          path: pathField,
-          content: z.string().max(200_000).describe("The complete new Markdown content of the file."),
-          reason: reasonField,
-          version: versionField.optional().describe("Required when the file already exists: the version from memory_read."),
-          allow_sensitive: allowSensitiveField,
-        },
+        inputSchema: schemas.write,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
       },
       ({ path, content, reason, version, allow_sensitive }) =>
@@ -556,14 +606,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         description:
           "Replaces one passage of a file and keeps the rest as it is: copy old_text exactly from memory_read, with enough around it to appear only once; an empty new_text deletes the passage. Prefer it to memory_write for any change smaller than the whole file." +
           PROTECTED_NOTE,
-        inputSchema: {
-          path: pathField,
-          old_text: z.string().min(1).max(50_000).describe("The exact text to replace, as memory_read returned it. It must appear once in the file."),
-          new_text: z.string().max(50_000).describe("The text to put in its place; empty deletes it."),
-          reason: reasonField,
-          version: versionField.optional().describe("Optional: the version from memory_read, to refuse the edit if the file changed since."),
-          allow_sensitive: allowSensitiveField,
-        },
+        inputSchema: schemas.edit,
         annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
       },
       ({ path, old_text, new_text, reason, version, allow_sensitive }) =>
@@ -600,18 +643,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       description:
         "Adds text at the end of a file, creating it if needed, without having to read it first. Best for logs: lessons learned, journal, session notes, rule proposals. By default the entry gets a heading with today's date and this connection's name." +
         PROTECTED_NOTE,
-      inputSchema: {
-        path: pathField,
-        text: z.string().min(1).max(50_000).describe("Markdown text to add."),
-        reason: reasonField,
-        title: z
-          .string()
-          .max(100)
-          .optional()
-          .describe('A few words naming the entry ("npm fails in PowerShell"), put first in its heading: give one for lessons and other notebooks.'),
-        dated: z.boolean().optional().describe('Add a "### <title> · <date> · <connection>" heading before the text (default true).'),
-        allow_sensitive: allowSensitiveField,
-      },
+      inputSchema: schemas.append,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
     ({ path, text, reason, title, dated, allow_sensitive }) =>
@@ -636,7 +668,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
       description:
         "Deletes a file (it stays recoverable in the repository's git history). Pass the version from memory_read. Use it for obsolete or duplicate files, after moving their content elsewhere." +
         PROTECTED_NOTE,
-      inputSchema: { path: pathField, version: versionField, reason: reasonField },
+      inputSchema: schemas.remove,
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
     },
     ({ path, version, reason }) =>
@@ -661,6 +693,13 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
  * Ready-made requests an app can offer as commands (Claude shows them as slash commands):
  * the routines that keep the memory useful, the same for every assistant.
  */
+/** The prompts' arguments, built once per isolate like the tools' schemas. */
+const WRAP_UP_ARGS = { project: z.string().max(200).optional().describe("The project worked on, if not obvious from the conversation.") };
+const START_PROJECT_ARGS = {
+  name: z.string().min(1).max(100).describe("The project's name."),
+  summary: z.string().max(200).optional().describe("One line: what it is and for whom."),
+};
+
 function registerPrompts(server: McpServer, session: Session): void {
   const projects = session.projectsFolder ?? PROJECTS_FOLDER;
   const lessons = session.lessonsFile ?? "lezioni.md";
@@ -674,7 +713,7 @@ function registerPrompts(server: McpServer, session: Session): void {
     {
       title: "Wrap up the session",
       description: "Saves what this conversation changed: the project's status, next steps and decisions, lessons learned, a journal entry.",
-      argsSchema: { project: z.string().max(200).optional().describe("The project worked on, if not obvious from the conversation.") },
+      argsSchema: WRAP_UP_ARGS,
     },
     ({ project }) =>
       ask(
@@ -694,10 +733,7 @@ function registerPrompts(server: McpServer, session: Session): void {
     {
       title: "Start a project",
       description: "Creates a project note from the template, filled in with what is known so far.",
-      argsSchema: {
-        name: z.string().min(1).max(100).describe("The project's name."),
-        summary: z.string().max(200).optional().describe("One line: what it is and for whom."),
-      },
+      argsSchema: START_PROJECT_ARGS,
     },
     ({ name, summary }) => {
       const title = oneLine(name, 100);

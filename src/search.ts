@@ -98,15 +98,35 @@ function count(haystack: string, needle: string, cap: number): number {
   return n;
 }
 
-function snippetFor(content: string, terms: string[], maxLength: number): string {
+const bitCount = (mask: number) => {
+  let n = 0;
+  for (let m = mask; m; m &= m - 1) n++;
+  return n;
+};
+
+/**
+ * The three-line window that holds the most distinct query terms. `body` is the note
+ * already folded (folding keeps the line breaks, so its lines are the note's): each
+ * line's terms are found once, as bits, instead of folding and joining every window.
+ */
+function snippetFor(content: string, body: string, terms: string[], maxLength: number): string {
   const lines = content.split(/\r?\n/);
-  const folded = lines.map(fold);
+  let folded = body.split(/\r?\n/);
+  if (folded.length !== lines.length) folded = lines.map(fold);
+  const masks = new Uint16Array(lines.length + 2); // padded: masks[i + 1] is line i
+  for (let i = 0; i < folded.length; i++) {
+    const line = folded[i]!;
+    if (!line) continue;
+    let mask = 0;
+    for (let t = 0; t < terms.length; t++) if (line.includes(terms[t]!)) mask |= 1 << t;
+    masks[i + 1] = mask;
+  }
   let best = -1;
   let bestHits = 0;
-  // Pick the three-line window that contains the most distinct query terms.
   for (let i = 0; i < lines.length; i++) {
-    const window = folded.slice(Math.max(0, i - 1), i + 2).join(" ");
-    const hits = terms.filter((t) => window.includes(t)).length;
+    const window = masks[i]! | masks[i + 1]! | masks[i + 2]!;
+    if (!window) continue;
+    const hits = bitCount(window);
     if (hits > bestHits) {
       bestHits = hits;
       best = i;
@@ -125,7 +145,7 @@ export function searchFiles(
   const terms = queryTerms(query);
   if (terms.length === 0) throw new MemoryError("The query needs at least one word of two or more letters.");
   const phrase = fold(query).replace(/\s+/g, " ").trim();
-  const hits: SearchHit[] = [];
+  const hits: Array<{ path: string; score: number; content: string; body: string }> = [];
 
   for (const [path, content] of files) {
     if (options.prefix && !path.startsWith(options.prefix)) continue;
@@ -145,9 +165,10 @@ export function searchFiles(
     score *= matched / terms.length;
     if (matched === terms.length) score *= 2;
     if (terms.length > 1 && body.includes(phrase)) score += 10;
-    hits.push({ path, score: Math.round(score * 10) / 10, snippet: snippetFor(content, terms, 300) });
+    hits.push({ path, score: Math.round(score * 10) / 10, content, body });
   }
 
+  // Snippets only for the notes returned: on a fresh isolate they were most of a search's CPU.
   hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
-  return hits.slice(0, options.limit ?? 10);
+  return hits.slice(0, options.limit ?? 10).map((h) => ({ path: h.path, score: h.score, snippet: snippetFor(h.content, h.body, terms, 300) }));
 }
