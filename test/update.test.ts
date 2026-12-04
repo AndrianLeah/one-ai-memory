@@ -361,6 +361,30 @@ describe("versions", () => {
     assert.deepEqual(state.data.releases.map((r: { version: string }) => r.version), [LATER, NEXT]);
   });
 
+  it("reads the list again once a new version runs, and never shows a latest older than it", async () => {
+    await installed();
+    publish({ entry: releaseEntry(VERSION, "c".repeat(64)) });
+    assert.equal((await web("GET", "/api/version")).data.latest, VERSION);
+    assert.equal(versionFetches(), 1);
+    const rt = { mode: "wizard" as const, installation: await readInstallation(kv) };
+
+    // Updated to NEXT before GitHub Pages lists it: the list is read again, and NEXT is the latest known.
+    const early = await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    assert.deepEqual([early.current, early.latest, early.behind, versionFetches()], [NEXT, NEXT, false, 2]);
+    forgetUpdateCheck(); // a new isolate: the list in KV was read by NEXT, so it holds
+    await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    assert.equal(versionFetches(), 2);
+
+    // A list cached before checks named their version is read again.
+    const stored = JSON.parse(kv.data.get("update-check:v1")!);
+    delete stored.version;
+    kv.data.set("update-check:v1", JSON.stringify(stored));
+    forgetUpdateCheck();
+    publish({ entry: releaseEntry(NEXT, "a".repeat(64)) }, { entry: releaseEntry(VERSION, "c".repeat(64)) });
+    const listed = await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    assert.deepEqual([listed.latest, listed.behind, versionFetches()], [NEXT, false, 3]);
+  });
+
   it("says when the check failed, for an hour, and keeps what it knew", async () => {
     await installed();
     github.web.set(VERSION_URL, { status: 503, body: "unavailable" });

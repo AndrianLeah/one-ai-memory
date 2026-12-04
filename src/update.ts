@@ -407,11 +407,11 @@ const isTimeout = (error: unknown) => error instanceof Error && (error.name === 
 
 /** The release `target` as version.json announces it, and the releases between the running version and it. */
 async function release(kv: AppKV, fetchImpl: GithubFetch, current: string, target: string): Promise<{ found: Release; steps: Release[] }> {
-  let check = await checkForUpdates(kv, fetchImpl);
+  let check = await checkForUpdates(kv, fetchImpl, { current });
   let found = check.manifest?.releases.find((r) => r.version === target);
   if (!found) {
     // Announced after this isolate's last look: ask once more (still at most once a minute).
-    check = await checkForUpdates(kv, fetchImpl, { force: true });
+    check = await checkForUpdates(kv, fetchImpl, { force: true, current });
     found = check.manifest?.releases.find((r) => r.version === target);
   }
   if (!found) {

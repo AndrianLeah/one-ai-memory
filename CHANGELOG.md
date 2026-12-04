@@ -24,10 +24,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 ### English
 
 - The search in the top bar no longer breaks onto two lines in windows narrower than about 1360 pixels: there it shows only its icon and Ctrl K.
+- Right after an update, Settings no longer shows a "Latest version" older than the one installed: the server reads the version list again as soon as it runs a new version.
 
 ### Italiano
 
 - La ricerca nella barra in alto non va più a capo nelle finestre più strette di circa 1360 pixel: lì mostra solo l'icona e Ctrl K.
+- Subito dopo un aggiornamento, le Impostazioni non mostrano più un'"Ultima versione" più vecchia di quella installata: il server rilegge l'elenco delle versioni appena esegue una versione nuova.
 
 ## 0.3.1 - 2026-12-04
 
