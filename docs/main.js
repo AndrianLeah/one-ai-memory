@@ -17,14 +17,14 @@
   var IT = {
     "meta.title": "One AI Memory · Una sola memoria per tutti i tuoi assistenti AI",
     "meta.description":
-      "Una sola memoria per Claude, ChatGPT, Codex, Cursor, Gemini e gli altri assistenti AI: note Markdown nel tuo repository GitHub privato, su un server tuo. Gratis, open source, si installa in tre minuti.",
+      "Una sola memoria per Claude, ChatGPT, Codex, Cursor, Gemini e gli altri assistenti AI: note che restano tue, nel tuo GitHub privato, su un server tuo. Gratis, open source, si installa in tre minuti.",
     "skip": "Vai al contenuto",
     "lang.label": "Lingua",
     "theme.label": "Tema scuro",
 
     "hero.promise": "Una sola memoria per tutti i tuoi assistenti AI.",
     "hero.lede":
-      "Claude, ChatGPT, Codex, Cursor e gli altri leggono e scrivono le stesse note: quello che uno mette in memoria, gli altri lo ritrovano. Le note sono tue, in un repository GitHub privato.",
+      "Claude, ChatGPT, Codex, Cursor e gli altri leggono e scrivono le stesse note: quello che uno mette in memoria, gli altri lo ritrovano, anche se lo chiedi con altre parole. Le note sono tue, al sicuro nel tuo account GitHub.",
     "cta.button": "Installa in 3 minuti",
     "cta.newTab": "(si apre Cloudflare in una nuova scheda)",
     "cta.note":
@@ -57,13 +57,13 @@
     "cta.star": "Metti una stella su GitHub",
 
     "live.alt":
-      "Illustrazione: Claude, ChatGPT, Codex, Cursor e Claude Code scrivono tutti nello stesso repository privato, e ogni modifica compare lì come un commit.",
+      "Illustrazione: Claude, ChatGPT, Codex, Cursor e Claude Code scrivono tutti nella stessa memoria privata, e ogni modifica viene salvata lì con chi l'ha fatta.",
     "live.saving": " · scrive…",
     "live.repo": "tuo-nome/memoria-ai",
     "live.private": "privato",
     "live.recent": "Modifiche recenti",
     "live.newest": "dalla più recente",
-    "live.foot": "Ogni modifica è un commit che puoi leggere su GitHub.",
+    "live.foot": "Ogni modifica viene salvata con chi l'ha fatta, e la puoi leggere su GitHub.",
     "writer.claudeWork": "Claude lavoro",
 
     "see.eyebrow": "In pratica",
@@ -91,7 +91,7 @@
     "see.g.composer": "Scrivi a ChatGPT…",
     "see.steps": "I passi dell'esempio",
     "see.s1": "Lo dici a Claude una volta",
-    "see.s2": "Finisce nella tua memoria, come commit",
+    "see.s2": "Viene salvato nella tua memoria",
     "see.s3": "ChatGPT lo ritrova più tardi",
 
     "how.eyebrow": "Installazione",
@@ -120,7 +120,7 @@
 
     "ai.eyebrow": "Compatibilità",
     "ai.title": "Con quali assistenti funziona",
-    "ai.lede": "Con questi, e con ogni altra app che si collega a server MCP remoti con OAuth. Tutti ricevono le stesse regole, nello stesso modo.",
+    "ai.lede": "Con questi, e con ogni altra app che si collega ai server MCP sul web. Tutti ricevono le stesse regole, nello stesso modo.",
     "ai.claude": "web, desktop e telefono",
     "ai.other": "Zed, Warp, Raycast, Devin…",
     "ai.note":
@@ -131,10 +131,10 @@
     "trust.lede": "La memoria è tua in ogni senso: dove sta, chi la legge, cosa ci finisce dentro.",
     "trust.repo.title": "Nel tuo GitHub, privata",
     "trust.repo.text":
-      "Le note sono file Markdown in un repository privato del tuo account: le leggi, le modifichi, le apri in Obsidian. Un repository pubblico viene rifiutato.",
-    "trust.commit.title": "Ogni modifica è un commit",
+      "Le note sono semplici file di testo in un repository privato del tuo GitHub: le leggi, le modifichi, le apri in Obsidian. Un repository pubblico viene rifiutato.",
+    "trust.commit.title": "Ogni modifica resta",
     "trust.commit.text":
-      "Ogni commit dice da dove arriva, per esempio «via: Claude lavoro · Claude». Non si perde niente: la cronologia conserva ogni versione.",
+      "Ognuna dice da dove arriva, per esempio «via: Claude lavoro · Claude». Non si perde niente: la cronologia conserva ogni versione, e puoi annullare qualsiasi modifica.",
     "trust.server.title": "Il server è sul tuo Cloudflare",
     "trust.server.text":
       "Gira sul tuo account, non su quello di qualcun altro. Il progetto non ha un server suo da cui passano le tue note, e non c'è nessun abbonamento.",
@@ -151,13 +151,19 @@
     "faq.eyebrow": "Domande",
     "faq.title": "Domande frequenti",
     "faq.readme":
-      'Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> su GitHub spiega il resto, compresa l\'installazione manuale.',
+      'Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> su GitHub spiega il resto. Per come funziona dentro, compresa l\'installazione manuale, vedi i <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md">dettagli tecnici</a>.',
+    "faq.why.q": "In cosa è diverso dalla memoria di ChatGPT o di Claude?",
+    "faq.why.a":
+      "La memoria di ogni app resta dentro quell'app: quello che ricorda ChatGPT, Claude non lo sa, e un assistente nel tuo editor di codice parte da zero. Qui tutti gli assistenti condividono la stessa memoria, ed è tua: puoi leggere e correggere ogni nota, approvi tu le regole e decidi cosa può cambiare ogni assistente.",
     "faq.cost.q": "Quanto costa?",
     "faq.cost.a":
       "Niente. One AI Memory è gratuito e open source, e per l'uso personale bastano i piani gratuiti di GitHub e di Cloudflare.",
     "faq.data.q": "Dove finiscono i miei dati?",
     "faq.data.a":
-      "Le note stanno nel tuo repository GitHub privato. Sul tuo account Cloudflare ci sono una copia in cache e i collegamenti, con i token cifrati. Non c'è nessun altro server in mezzo: le note arrivano solo agli assistenti che colleghi tu, quando le leggono.",
+      "Le note stanno nel tuo repository GitHub privato. Il tuo account Cloudflare tiene una copia per andare più veloce, i collegamenti (con le chiavi conservate al sicuro) e, con la ricerca per significato attiva, quello che l'AI di Cloudflare ricava dalle tue note, in quello stesso account. Non c'è nessun altro server in mezzo: le note arrivano solo agli assistenti che colleghi tu, quando le leggono.",
+    "faq.meaning.q": "Trova una nota anche se la chiedo con altre parole?",
+    "faq.meaning.a":
+      "Sì. Oltre a cercare le parole che usi, cerca per significato: chiedi con altre parole, o in un'altra lingua, e la nota giusta viene fuori lo stesso. Usa l'AI di Cloudflare nel tuo account, è gratis per l'uso personale, e la puoi spegnere nelle Impostazioni.",
     "faq.accounts.q": "Ho due account Claude: si può?",
     "faq.accounts.a":
       "Sì. Colleghi ogni account una volta, con un nome diverso, per esempio «Claude lavoro» e «Claude personale». Usano la stessa memoria, e ogni modifica dice da quale account arriva.",
@@ -169,10 +175,10 @@
       "No. Premi il pulsante, scrivi il tuo nome utente GitHub e segui l'installazione guidata. Per collegare gli assistenti che vivono nel terminale, come Codex o Claude Code, incolli un comando che trovi già pronto.",
     "faq.uninstall.q": "Come lo disinstallo?",
     "faq.uninstall.a":
-      "Su GitHub, in Settings → Applications → Installed GitHub Apps, disinstalla l'app della memoria: da quel momento nessun assistente può più leggerla o scriverla. Poi elimina il Worker dalla dashboard di Cloudflare e, se vuoi, l'app stessa da Settings → Developer settings → GitHub Apps. Il repository con le tue note resta tuo: tienilo o eliminalo, come la copia del progetto che Cloudflare ha creato nel tuo GitHub.",
+      "Su GitHub, in Settings → Applications → Installed GitHub Apps, disinstalla l'app della memoria: da quel momento nessun assistente può più leggerla o scriverla. Poi elimina il tuo server (il Worker che si chiama one-ai-memory) dalla dashboard di Cloudflare e, se vuoi, l'app stessa da Settings → Developer settings → GitHub Apps. Il repository con le tue note resta tuo: tienilo o eliminalo, come la copia del progetto che Cloudflare ha creato nel tuo GitHub.",
     "faq.terminal.q": "Preferisco installarlo dal terminale",
     "faq.terminal.a":
-      'Clona il repository e, con Node 22.18 o più recente, esegui <code>npm install</code> e poi <code>npm run setup</code>. Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> spiega anche l\'installazione manuale.',
+      'Clona il repository e, con Node 22.18 o più recente, esegui <code>npm install</code> e poi <code>npm run setup</code>. I <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md#manual-installation">dettagli tecnici</a> spiegano anche l\'installazione manuale.',
 
     "end.title": "Bastano tre minuti",
     "end.motto": "Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.",

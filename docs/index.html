@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="meta.title">One AI Memory · One memory for all your AI assistants</title>
-  <meta name="description" content="One memory for Claude, ChatGPT, Codex, Cursor, Gemini and your other AI assistants: Markdown notes in your private GitHub repository, on a server of your own. Free, open source, installs in three minutes." data-i18n-attr="content:meta.description">
+  <meta name="description" content="One memory for Claude, ChatGPT, Codex, Cursor, Gemini and your other AI assistants: notes that stay yours, in your private GitHub, on a server of your own. Free, open source, installs in three minutes." data-i18n-attr="content:meta.description">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f1ede4" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)">
@@ -80,7 +80,7 @@
           <img class="hero-icon rise" src="one-ai-memory.svg" width="96" height="96" alt="" fetchpriority="high">
           <h1 id="title" class="rise rise-1">One AI Memory</h1>
           <p class="hero-promise rise rise-2" data-i18n="hero.promise">One memory for all your AI assistants.</p>
-          <p class="hero-lede rise rise-3" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor and the others read and write the same notes: what one of them stores, the others can find again. The notes are yours, in a private GitHub repository.</p>
+          <p class="hero-lede rise rise-3" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor and the others read and write the same notes: what one of them stores, the others can find again, even when you ask in other words. The notes are yours, kept privately in your GitHub account.</p>
 
           <div class="cta rise rise-4">
             <a class="btn-install" href="install.html">
@@ -103,7 +103,7 @@
 
         <!-- The live memory: five assistants, one private repository, a commit at a time (A2). -->
         <div class="live rise rise-5" data-live>
-          <p class="sr-only" data-i18n="live.alt">Illustration: Claude, ChatGPT, Codex, Cursor and Claude Code all write to the same private repository, and every change shows up there as a commit.</p>
+          <p class="sr-only" data-i18n="live.alt">Illustration: Claude, ChatGPT, Codex, Cursor and Claude Code all write to the same private memory, and every change is saved there with who made it.</p>
           <ul class="lanes" aria-hidden="true">
             <li class="lane" data-writer="claudeWork">
               <span class="badge b-claude">Cl</span>
@@ -165,7 +165,7 @@
               </div>
               <p class="repo-foot">
                 <svg class="icon" aria-hidden="true"><use href="#i-commit"/></svg>
-                <span data-i18n="live.foot">Every change is a commit you can read on GitHub.</span>
+                <span data-i18n="live.foot">Every change is saved with who made it, and you can read it on GitHub.</span>
               </p>
             </div>
           </div>
@@ -282,7 +282,7 @@
             <li>
               <button class="story-step" type="button" data-step="1" disabled>
                 <span class="bar" aria-hidden="true"><span class="bar-fill"></span></span>
-                <span class="story-row"><span class="story-n" aria-hidden="true">2</span><span data-i18n="see.s2">It lands in your memory, as a commit</span></span>
+                <span class="story-row"><span class="story-n" aria-hidden="true">2</span><span data-i18n="see.s2">It is saved in your memory</span></span>
               </button>
             </li>
             <li>
@@ -376,7 +376,7 @@
         <div class="section-head">
           <p class="eyebrow" data-i18n="ai.eyebrow">Compatibility</p>
           <h2 id="ai-title" data-i18n="ai.title">Which assistants it works with</h2>
-          <p class="section-lede" data-i18n="ai.lede">These, and any other app that connects to remote MCP servers with OAuth. They all get the same rules, in the same way.</p>
+          <p class="section-lede" data-i18n="ai.lede">These, and any other app that can connect to MCP servers on the web. They all get the same rules, in the same way.</p>
         </div>
         <ul class="ai-list" role="list" data-reveal>
           <li class="ai"><span class="badge b-claude" aria-hidden="true">Cl</span><span class="ai-name">Claude</span><span class="ai-sub" data-i18n="ai.claude">web, desktop and phone</span></li>
@@ -405,12 +405,12 @@
           <li class="trust-card">
             <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-lock"/></svg></span>
             <h3 data-i18n="trust.repo.title">Private, in your GitHub</h3>
-            <p data-i18n="trust.repo.text">The notes are Markdown files in a private repository in your account: read them, edit them, open them in Obsidian. A public repository is refused.</p>
+            <p data-i18n="trust.repo.text">The notes are plain text files in a private repository on your GitHub: read them, edit them, open them in Obsidian. A public repository is refused.</p>
           </li>
           <li class="trust-card">
             <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-commit"/></svg></span>
-            <h3 data-i18n="trust.commit.title">Every change is a commit</h3>
-            <p data-i18n="trust.commit.text">Each one says where it came from, for example “via: Claude work · Claude”. Nothing gets lost: the history keeps every version.</p>
+            <h3 data-i18n="trust.commit.title">Every change is kept</h3>
+            <p data-i18n="trust.commit.text">Each one says where it came from, for example “via: Claude work · Claude”. Nothing gets lost: the history keeps every version, and you can undo any change.</p>
           </li>
           <li class="trust-card">
             <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-cloud"/></svg></span>
@@ -442,16 +442,24 @@
         <div class="faq-head">
           <p class="eyebrow" data-i18n="faq.eyebrow">Questions</p>
           <h2 id="faq-title" data-i18n="faq.title">Common questions</h2>
-          <p class="faq-readme" data-i18n-html="faq.readme">The <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> on GitHub explains the rest, manual installation included.</p>
+          <p class="faq-readme" data-i18n-html="faq.readme">The <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> on GitHub explains the rest. For how it works inside, manual installation included, see the <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md">technical details</a>.</p>
         </div>
         <div class="faq">
           <details open>
+            <summary><span data-i18n="faq.why.q">How is it different from ChatGPT's or Claude's own memory?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p data-i18n="faq.why.a">Each app's memory stays inside that app: what ChatGPT remembers, Claude doesn't know, and an assistant in your code editor starts from zero. Here every assistant shares the same memory, and it's yours: you can read and correct every note, you approve the rules, and you decide what each assistant may change.</p>
+          </details>
+          <details>
             <summary><span data-i18n="faq.cost.q">How much does it cost?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.cost.a">Nothing. One AI Memory is free and open source, and for personal use the free plans of GitHub and Cloudflare are enough.</p>
           </details>
           <details>
             <summary><span data-i18n="faq.data.q">Where does my data go?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-            <p data-i18n="faq.data.a">Your notes live in your private GitHub repository. Your Cloudflare account holds a cached copy and the connections, with the tokens encrypted. There's no other server in between: the notes only reach the assistants you connect, when they read them.</p>
+            <p data-i18n="faq.data.a">Your notes live in your private GitHub repository. Your Cloudflare account keeps a copy for speed, the connections (with their keys stored safely) and, with search by meaning on, what Cloudflare's AI works out from your notes, in that same account. There's no other server in between: the notes only reach the assistants you connect, when they read them.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.meaning.q">Does it find a note if I ask in other words?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p data-i18n="faq.meaning.a">Yes. Besides looking for the words you use, it searches by meaning: ask in other words, or in another language, and the right note still comes up. It uses Cloudflare's AI in your own account, it's free for personal use, and you can turn it off in Settings.</p>
           </details>
           <details>
             <summary><span data-i18n="faq.accounts.q">I have two Claude accounts: does that work?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
@@ -467,11 +475,11 @@
           </details>
           <details>
             <summary><span data-i18n="faq.uninstall.q">How do I uninstall it?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-            <p data-i18n="faq.uninstall.a">On GitHub, under Settings → Applications → Installed GitHub Apps, uninstall the memory's app: from then on no assistant can read or write it. Then delete the Worker from the Cloudflare dashboard and, if you like, the app itself under Settings → Developer settings → GitHub Apps. The repository with your notes stays yours: keep it or delete it, like the copy of the project Cloudflare created in your GitHub.</p>
+            <p data-i18n="faq.uninstall.a">On GitHub, under Settings → Applications → Installed GitHub Apps, uninstall the memory's app: from then on no assistant can read or write it. Then delete your server (the Worker called one-ai-memory) in the Cloudflare dashboard and, if you like, the app itself under Settings → Developer settings → GitHub Apps. The repository with your notes stays yours: keep it or delete it, like the copy of the project Cloudflare created in your GitHub.</p>
           </details>
           <details>
             <summary><span data-i18n="faq.terminal.q">I'd rather install it from the terminal</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
-            <p data-i18n-html="faq.terminal.a">Clone the repository and, with Node 22.18 or newer, run <code>npm install</code> and then <code>npm run setup</code>. The <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> also explains the manual installation.</p>
+            <p data-i18n-html="faq.terminal.a">Clone the repository and, with Node 22.18 or newer, run <code>npm install</code> and then <code>npm run setup</code>. The <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md#manual-installation">technical details</a> also explain the manual installation.</p>
           </details>
         </div>
       </div>
