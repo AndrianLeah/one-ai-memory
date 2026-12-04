@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.4.3 - 2026-12-04
+
+### English
+
 - Links to the website now show a picture when shared in chats and on social networks, with the new tagline. The app itself doesn't change.
 
 ### Italiano
