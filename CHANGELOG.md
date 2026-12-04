@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.4.0 - 2026-12-04
+
+### English
+
 - Search by meaning: assistants (memory_search) and Ctrl K also find notes written with other words or in another language. It runs on Workers AI in your own Cloudflare account, within its daily free allowance, and is on by default; turn it off in Settings, which then deletes its index.
 - Settings shows how far search by meaning has got: the first time, it prepares the index while the page is open, and afterwards it follows every change by itself.
 - Search by keyword ignores words that say nothing, like "the", "of", "che" or "di", so they no longer decide the results.
