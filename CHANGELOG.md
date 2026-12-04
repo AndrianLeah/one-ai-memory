@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.3.0 - 2026-12-04
+
+### English
+
 - Proposals can now change or remove a rule, not only add one, in context.md or a project note: the card shows the line struck through and its replacement, and you choose the group a new rule goes in.
 - When a new rule looks like an existing one, the proposal says so and offers to change that one instead.
 - Discarding a proposal asks why (optional): every assistant reads the reason at the start of a chat and stops proposing the same thing.
