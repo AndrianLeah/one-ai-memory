@@ -151,8 +151,8 @@ function seed(): void {
   commit("proposals.md", proposals(TABS(), CONCISE()), 6 * HOUR, "Proposal approved: Before proposing code, read the project's rules.", "Andrea");
   commit("proposals.md", proposals(CONCISE()), 5 * HOUR, "Proposal discarded: Indent code with tabs\n\nReason: My editor uses spaces.", "Andrea");
   commit("proposals.md", proposals(TYPESCRIPT(), CONCISE()), 3 * HOUR, via("Propose a rule about TypeScript", "ChatGPT", "ChatGPT"), "ChatGPT");
-  commit("proposals.md", proposals(TYPESCRIPT(), ENGLISH(), SENSITIVE(), CONCISE()), HOUR, via("Propose changes to two global rules", "Claude Code", "claude-code"), "Claude Code");
-  commit("projects/string-tuner.md", TUNER, 2 * HOUR, via("Update the status after the tests", "Claude work", "Claude"), "Claude work");
+  commit("proposals.md", proposals(ENGLISH(), SENSITIVE(), TYPESCRIPT(), CONCISE()), HOUR, via("Propose changes to two global rules", "Claude Code", "claude-code"), "Claude Code");
+  commit("projects/string-tuner.md", TUNER, HOUR / 2, via("Update the status after the tests", "Claude work", "Claude"), "Claude work");
   github.now = at(0);
   announce();
   grants = [

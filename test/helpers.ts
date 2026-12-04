@@ -108,19 +108,33 @@ export interface FakeCommit {
   files: Map<string, Uint8Array>;
 }
 
-/** A unified diff of two texts, whole-file, like GitHub's for small files. */
+/** A unified diff of two texts, in hunks with three lines of context, like GitHub's. */
 function patchOf(before: string, after: string): string {
   const a = before ? before.split("\n") : [];
   const b = after ? after.split("\n") : [];
   const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i]![j] = a[i] === b[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
-  const out: string[] = [`@@ -1,${a.length} +1,${b.length} @@`];
+  // Every line with its 0-based position in the old and the new text.
+  const ops: Array<{ line: string; old: number; new: number }> = [];
   let i = 0;
   let j = 0;
   while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] === b[j]) out.push(` ${a[i++]}`), j++;
-    else if (j < b.length && (i === a.length || lcs[i]![j + 1]! >= lcs[i + 1]![j]!)) out.push(`+${b[j++]}`);
-    else out.push(`-${a[i++]}`);
+    if (i < a.length && j < b.length && a[i] === b[j]) ops.push({ line: ` ${a[i]}`, old: i++, new: j++ });
+    else if (i < a.length && (j === b.length || lcs[i + 1]![j]! >= lcs[i]![j + 1]!)) ops.push({ line: `-${a[i]}`, old: i++, new: j });
+    else ops.push({ line: `+${b[j]}`, old: i, new: j++ });
+  }
+  const CONTEXT = 3;
+  const changed = ops.flatMap((op, k) => (op.line[0] === " " ? [] : [k]));
+  const out: string[] = [];
+  for (let c = 0; c < changed.length; ) {
+    const start = Math.max(0, changed[c]! - CONTEXT);
+    let end = changed[c]! + CONTEXT;
+    while (c + 1 < changed.length && changed[c + 1]! - CONTEXT <= end + 1) end = changed[++c]! + CONTEXT;
+    c++;
+    const hunk = ops.slice(start, Math.min(ops.length, end + 1));
+    const olds = hunk.filter((op) => op.line[0] !== "+").length;
+    const news = hunk.filter((op) => op.line[0] !== "-").length;
+    out.push(`@@ -${olds ? hunk[0]!.old + 1 : hunk[0]!.old},${olds} +${news ? hunk[0]!.new + 1 : hunk[0]!.new},${news} @@`, ...hunk.map((op) => op.line));
   }
   return out.join("\n");
 }

@@ -41,9 +41,9 @@ describe("local demo", () => {
     assert.deepEqual(
       proposals.pending.map((p: { author: string; kind: string; line: string }) => [p.author, p.kind, p.line]),
       [
-        ["ChatGPT", "add", "When you write code for my projects, use TypeScript instead of JavaScript. When: every time you write code. Why: the active projects are in TypeScript."],
         ["Claude Code", "change", "Answer in English; write code, comments and commits in English too. Why: the repositories are in English."],
         ["Claude personal", "remove", "Do not store sensitive data in the memory. Why: the server already blocks it."],
+        ["ChatGPT", "add", "When you write code for my projects, use TypeScript instead of JavaScript. When: every time you write code. Why: the active projects are in TypeScript."],
         ["Claude work", "add", "Answer concisely: the answer first, then the details only if needed. When: always."],
       ],
     );

@@ -10,7 +10,7 @@ By [Andrian Leah](https://github.com/AndrianLeah). The original project is [gith
 
 **[Website](https://andrianleah.github.io/one-ai-memory/)** · [Install](#install) · [Updates](#updates) · [Connect your assistants](#connect-your-assistants) · [The web interface](#the-web-interface)
 
-![The Memory page in the light theme: the note library beside an open project note](docs/screenshots/memory.webp)
+![The Memory page in the light theme: the note library, a project note opening on its status and next steps, and who wrote it](docs/screenshots/memory.webp)
 
 ## What it does
 
@@ -132,22 +132,32 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/proposals.webp" width="100%" alt="The Proposals page with rule proposals waiting for review">
-      <br><sub><b>Proposals</b>: rules waiting for your review</sub>
+      <img src="docs/screenshots/today.webp" width="100%" alt="Today: proposals waiting for you, each project's status and open next steps, the latest changes and the memory's health">
+      <br><sub><b>Today</b>: what waits for you, where each project stands</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.webp" width="100%" alt="The Settings page with protected files, the sensitive-data check, theme and language">
-      <br><sub><b>Settings</b>: protected files, sensitive-data check, theme</sub>
+      <img src="docs/screenshots/proposals.webp" width="100%" alt="The Proposals page: an assistant proposes to change a global rule, the current line struck through above the new one">
+      <br><sub><b>Proposals</b>: a change to a rule, waiting for your review</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/connections.webp" width="100%" alt="The Connections page listing the connected assistants with their permissions and recent activity">
-      <br><sub><b>Connections</b>: who is connected, and how much they use it</sub>
+      <img src="docs/screenshots/activity.webp" width="100%" alt="The Activity page with one change open: the line it changed in a project note, and the button to undo it">
+      <br><sub><b>Activity</b>: what each change did, and undo</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/access.webp" width="100%" alt="The Connections page with a connection's access open: propose changes only, and see only the projects folder">
+      <br><sub><b>Access</b>: what a connection may do, and which notes it sees</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/screenshots/settings.webp" width="100%" alt="The Settings page with protected files, the sensitive-data check, theme, language and where the memory lives">
+      <br><sub><b>Settings</b>: protected files, sensitive-data check, theme</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/memory-dark.webp" width="100%" alt="The Memory page in the dark theme, with a project note open">
-      <br><sub><b>Dark theme</b>: the Memory page</sub>
+      <br><sub><b>Dark theme</b>: a project note</sub>
     </td>
   </tr>
 </table>
@@ -157,7 +167,7 @@ Open the Worker's address in any browser, phone included, and sign in with GitHu
 - **`context.md`** holds who you are and the global rules. Every assistant loads it first, with `memory_context`.
 - **Project files** (`projects/<name>.md`) each have a "Project rules" section, read by whoever works on that project. Each rule can say when it applies and why, so it isn't applied where it doesn't belong.
 - **Protected files** can't be changed by assistants. At first only `context.md` is protected; you choose the rest in Settings.
-- **Seven tools**: `memory_context`, `memory_search`, `memory_read`, `memory_history`, `memory_write`, `memory_append`, `memory_delete`. The write tools appear only for connections allowed to write.
+- **Eight tools**: `memory_context`, `memory_search`, `memory_read`, `memory_history`, `memory_write`, `memory_edit`, `memory_append`, `memory_delete`. The write tools appear only for connections allowed to write; a connection that proposes changes gets `memory_append`, for the proposals file only.
 - **No lost work.** Replacing a file needs the version the assistant read, so one assistant can't overwrite another's changes.
 - **The same for every client.** The rules of use come back in `memory_context`'s result, which every client passes to its model, and the server enforces the limits (protected files, versions, sensitive data, paths) whatever the model does.
 
