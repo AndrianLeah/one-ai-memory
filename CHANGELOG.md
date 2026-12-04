@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.4.1 - 2026-12-04
+
+### English
+
 - The README and the website explain in plain words what One AI Memory is for, why it helps and who it's for; the technical details moved to TECHNICAL.md. The app itself doesn't change.
 
 ### Italiano
