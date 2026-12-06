@@ -661,26 +661,44 @@ kbd {
   color: var(--success);
 }
 
-.tool-reading {
-  display: none;
+/* "Reading…" and "Read" share one place, as wide as the longer, so nothing moves when they swap. */
+.tool {
+  display: inline-grid;
+}
+
+.tool-reading,
+.tool-done {
+  grid-area: 1 / 1;
+}
+
+.tool-reading,
+.tool.is-reading .tool-done {
+  visibility: hidden;
 }
 
 .tool.is-reading .tool-reading {
-  display: inline-flex;
-}
-
-.tool.is-reading .tool-done {
-  display: none;
+  visibility: visible;
 }
 
 .tool-reading .icon {
   animation: spin var(--motion-slow) linear infinite;
 }
 
-/* Three dots while the assistant writes. */
+/* Three dots while the assistant writes, in the place its answer will take: the answer is there
+   all along, unseen, so the window keeps its height. */
+.reply-slot {
+  display: grid;
+}
+
+.reply-slot > * {
+  grid-area: 1 / 1;
+}
+
 .typing {
-  display: none;
-  align-self: flex-start;
+  display: inline-flex;
+  align-self: start;
+  justify-self: start;
+  visibility: hidden;
   gap: var(--space-1);
   margin-left: calc(var(--size-control-small) + var(--space-3));
   padding: var(--space-3) 0;
@@ -1108,10 +1126,12 @@ kbd {
   min-width: 0;
 }
 
+/* Each assistant keeps the middle of its third: the one writing grows on both sides, the others
+   and every wire stay where they are. */
 .writers {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 var(--space-6);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 var(--space-2);
 }
 
 .writer {
@@ -1124,12 +1144,13 @@ kbd {
   transition: border-color var(--motion-base) var(--ease);
 }
 
-/* "saving…" opens beside the name of whoever is writing, with a dot that pulses. */
+/* "saving…" opens beside the name of whoever is writing, with a dot that pulses. Its real width
+   opens and closes (interpolate-size), so one chip shrinks exactly as the next one grows. */
 .pill-status {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  max-width: 0;
+  width: 0;
   margin-left: calc(-1 * var(--space-2));
   overflow: hidden;
   opacity: 0;
@@ -1137,7 +1158,7 @@ kbd {
   font: var(--type-note);
   white-space: nowrap;
   transition:
-    max-width var(--motion-base) var(--ease),
+    width var(--motion-base) var(--ease),
     margin var(--motion-base) var(--ease),
     opacity var(--motion-base) var(--ease);
 }
@@ -1190,7 +1211,7 @@ kbd {
 .scene[data-step="0"] [data-who="claude"] .pill-status,
 .scene[data-step="1"] [data-who="chatgpt"] .pill-status,
 .scene[data-step="2"] [data-who="codex"] .pill-status {
-  max-width: 96px;
+  width: auto;
   margin-left: 0;
   opacity: 1;
 }
@@ -1205,11 +1226,11 @@ kbd {
   box-shadow: var(--shadow-sheet);
 }
 
-/* ChatGPT's rule: in on its turn, quiet after it, gone when the loop starts again. */
+/* ChatGPT's rule: in on its turn, quiet after it, unseen when the loop starts again. It keeps its
+   room all along, and the recent changes keep the height of their tallest turn (main.js), so the
+   sheet never changes size. */
 .sheet-hero .rule-turn {
-  transition:
-    grid-template-rows var(--motion-base) var(--ease),
-    opacity var(--motion-base) var(--ease);
+  transition: opacity var(--motion-base) var(--ease);
 }
 
 .sheet-hero .rule-turn .rule {
@@ -1219,21 +1240,14 @@ kbd {
 }
 
 .scene[data-step="0"] .rule-turn {
-  grid-template-rows: 0fr;
   opacity: 0;
 }
 
 .sheet-hero .rule-turn .rule-meta {
-  max-height: 18px;
-  transition:
-    max-height var(--motion-base) var(--ease),
-    margin var(--motion-base) var(--ease),
-    opacity var(--motion-base) var(--ease);
+  transition: opacity var(--motion-base) var(--ease);
 }
 
 .scene:not([data-step="1"]) .rule-turn .rule-meta {
-  max-height: 0;
-  margin-top: 0;
   opacity: 0;
 }
 
@@ -1329,22 +1343,27 @@ kbd {
   color: var(--accent-text);
 }
 
-/* A word at a time ("It already knows"): main.js wraps the words while it types them, and the
-   caret follows the last one. */
+/* A word at a time ("It already knows"): main.js wraps the words while it types them. The words
+   to come keep their place, so the lines never move; the caret rides on the last word shown. */
 .word {
-  display: none;
+  visibility: hidden;
 }
 
 .word.is-shown {
-  display: inline;
+  visibility: visible;
 }
 
-.type-caret {
-  display: inline-block;
+.word.is-last {
+  position: relative;
+}
+
+.word.is-last::after {
+  content: "";
+  position: absolute;
+  top: 0.1em;
+  right: -3px;
   width: 2px;
   height: 1.1em;
-  margin-left: 2px;
-  vertical-align: text-bottom;
   background: var(--text-primary);
 }
 
@@ -1369,13 +1388,23 @@ kbd {
   font: var(--type-note);
 }
 
+/* "Pause" and "Resume" share one place, so the button keeps its width. */
+.btn.see-pause {
+  display: inline-grid;
+  place-items: center;
+}
+
+.see-pause > span {
+  grid-area: 1 / 1;
+}
+
 .see-resume-label,
 .see-pause[data-paused] .see-pause-label {
-  display: none;
+  visibility: hidden;
 }
 
 .see-pause[data-paused] .see-resume-label {
-  display: inline;
+  visibility: visible;
 }
 
 /* Nothing loops without JavaScript or with reduced motion: no Pause. */
@@ -1512,10 +1541,6 @@ html.js .story .cue-lit:not(.is-on) {
 
 html.js .story .passage:not(.is-on) {
   opacity: 1;
-}
-
-html.js .story .rule-slot.cue:not(.is-on) {
-  grid-template-rows: 0fr;
 }
 
 /* Between two rounds the panels fade out, go back to the start and fade in. */
@@ -1679,13 +1704,23 @@ html.js .story.is-fading .stage > * {
   margin: var(--space-3) 0 var(--space-4) calc(var(--size-control-small) + var(--space-3));
 }
 
+/* "Undo this change" and "Click again to undo it" share one place, so the button keeps its width. */
+.btn[data-undo] {
+  display: inline-grid;
+  place-items: center;
+}
+
+[data-undo] > span {
+  grid-area: 1 / 1;
+}
+
 .undo-confirm,
 [data-undo][data-confirm] .undo-label {
-  display: none;
+  visibility: hidden;
 }
 
 [data-undo][data-confirm] .undo-confirm {
-  display: inline;
+  visibility: visible;
 }
 
 /* E. A proposal waiting for your OK, and what each button leaves behind. */
@@ -2483,6 +2518,8 @@ kbd {
   }
 
   .writers {
+    display: flex;
+    justify-content: space-between;
     padding: 0;
   }
 
@@ -2673,15 +2710,13 @@ kbd {
       transform var(--motion-base) var(--ease-enter);
   }
 
-  html.js [data-diff][data-play] .typing.is-shown {
-    display: inline-flex;
+  html.js [data-diff][data-play] .typing {
+    visibility: visible;
   }
 
   /* C. The story's parts appear, the windows light up, the dot travels. */
   html.js .story .cue {
-    transition:
-      opacity var(--motion-base) var(--ease-enter),
-      grid-template-rows var(--motion-base) var(--ease);
+    transition: opacity var(--motion-base) var(--ease-enter);
   }
 
   html.js .story .passage-dot {

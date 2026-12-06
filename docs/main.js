@@ -153,6 +153,7 @@
     "feed.status": "Aggiorna lo stato del progetto",
     "feed.ci": "Annota perché il test CI fallisce",
     "feed.deploy": "Aggiunge la checklist del deploy",
+    "feed.release": "Salva la checklist del rilascio",
 
     // E. you stay in charge
     "decide.eyebrow": "Decidi tu",
@@ -306,10 +307,12 @@
     "writer.claudeWork": "Claude work",
     "writer.chatgpt": "ChatGPT",
     "writer.codex": "Codex",
+    "writer.claudeCode": "Claude Code",
     "feed.pnpm": "Adds the rule on pnpm",
     "feed.status": "Updates the project status",
     "feed.ci": "Notes why the CI test fails",
     "feed.deploy": "Adds the deploy checklist",
+    "feed.release": "Saves the release checklist",
     "feed.now": "just now",
     "feed.minutes": "{n} minutes ago",
     "inks.undoneNote": "Change undone. This is only a try-out: nothing was changed, and it comes back in a moment."
@@ -558,6 +561,23 @@
     };
   }
 
+  // Runs fn now, once the fonts are in, after a change of language and whenever el's width
+  // changes: for parts that reserve the room their largest state needs.
+  function onWidth(el, fn) {
+    var width = el.getBoundingClientRect().width;
+    if ("ResizeObserver" in window) {
+      new ResizeObserver(function () {
+        var next = el.getBoundingClientRect().width;
+        if (Math.abs(next - width) < 0.5) return;
+        width = next;
+        fn();
+      }).observe(el);
+    }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fn);
+    onLang.push(fn);
+    fn();
+  }
+
   // A countdown that can stop and go on from where it was.
   function makeTimer(fn) {
     var id = 0;
@@ -598,9 +618,10 @@
   /* ---- A. the opening: one sheet, many inks ------------------------------------------------- */
 
   // Three turns of 4 s: Claude updates the status, ChatGPT adds the rule, Codex the checklist.
-  // Each row: [subject, writer, ink, minutes ago]. Step 1 is the page's static picture.
+  // Each row: [subject, writer, ink, minutes ago]; three rows in every turn. Step 1 is the page's
+  // static picture.
   var TURNS = [
-    [["status", "claudeWork", "claude", 0], ["ci", "codex", "codex", 14]],
+    [["status", "claudeWork", "claude", 0], ["ci", "codex", "codex", 14], ["release", "claudeCode", "code", 26]],
     [["pnpm", "chatgpt", "chatgpt", 0], ["status", "claudeWork", "claude", 4], ["ci", "codex", "codex", 18]],
     [["deploy", "codex", "codex", 0], ["pnpm", "chatgpt", "chatgpt", 4], ["status", "claudeWork", "claude", 8]]
   ];
@@ -658,6 +679,18 @@
         list.appendChild(makeRow(row));
       });
       paint();
+    }
+
+    // The list keeps the height of its tallest turn, so the sheet, and the page, never move.
+    function reserve() {
+      list.style.minHeight = "";
+      var tallest = 0;
+      each(TURNS, function (rows) {
+        build(rows);
+        tallest = Math.max(tallest, list.offsetHeight);
+      });
+      build(TURNS[step]);
+      list.style.minHeight = tallest + "px";
     }
 
     function show(next) {
@@ -719,8 +752,7 @@
       loop.hold(false);
     });
 
-    onLang.push(paint);
-    build(TURNS[1]);
+    onWidth(scene, reserve);
 
     return {
       loop: loop,
@@ -765,16 +797,13 @@
         word.textContent = part;
         el.appendChild(word);
       });
-      var caret = document.createElement("span");
-      caret.className = "type-caret";
-      caret.setAttribute("aria-hidden", "true");
-      el.appendChild(caret);
       var words = el.querySelectorAll(".word");
       var i = 0;
       (function tick() {
-        if (!el.contains(caret)) return done();
+        if (!el.contains(words[0])) return done();
+        if (i > 0) words[i - 1].classList.remove("is-last");
         if (i < words.length) {
-          words[i++].classList.add("is-shown");
+          words[i++].classList.add("is-shown", "is-last");
           later(tick, 40);
           return;
         }
@@ -952,8 +981,16 @@
     var status = panel.querySelector("[data-inks-status]");
     var body = item.querySelector(".today-body");
     var row = item.querySelector(".today-row");
+    var inner = item.querySelector(".today-body-inner");
     var confirmTimer = 0;
     var backTimer = 0;
+
+    // The panel keeps the height it has with Claude's change open, so opening and closing it
+    // (and undoing it) never moves the page.
+    onWidth(panel, function () {
+      panel.style.minHeight = "";
+      panel.style.minHeight = panel.offsetHeight - body.offsetHeight + inner.scrollHeight + "px";
+    });
 
     function setOpen(open) {
       body.inert = !open;
@@ -1009,6 +1046,16 @@
     var approve = panel.querySelector('[data-decide="approved"]');
     var timer = 0;
     var pressed = null;
+
+    // The panel keeps the height of the open proposal, so what a button leaves behind (shorter)
+    // never moves the page.
+    onWidth(panel, function () {
+      var cardBox = panel.querySelector(".proposal-card");
+      var resultBox = panel.querySelector(".proposal-result");
+      panel.style.minHeight = "";
+      panel.style.minHeight =
+        panel.offsetHeight - cardBox.offsetHeight - resultBox.offsetHeight + Math.max(card.scrollHeight, result.scrollHeight) + "px";
+    });
 
     function set(state) {
       panel.setAttribute("data-state", state);
