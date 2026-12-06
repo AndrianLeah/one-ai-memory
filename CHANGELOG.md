@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.5.2 - 2026-12-06
+
+### English
+
 - The website's animations play in place: the page around them no longer moves up and down. The app itself doesn't change.
 
 ### Italiano
