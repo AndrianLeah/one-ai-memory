@@ -384,7 +384,7 @@ function ProposalCard({
   return (
     <article className="card proposal-card">
       <header className="proposal-head">
-        <AssistantBadge name={proposal.author} size={30} />
+        <AssistantBadge name={proposal.author} size={32} />
         <span>
           <strong>{proposal.author}</strong> <span className="muted">{actionOf(kind, proposal.target)}</span>
         </span>
@@ -496,7 +496,7 @@ function ProposalRow({ proposal, onOpen, onDiscard }: { proposal: PendingProposa
   const gone = proposal.kind !== "add" && !proposal.match;
   return (
     <article className="card proposal-row">
-      <AssistantBadge name={proposal.author} size={30} />
+      <AssistantBadge name={proposal.author} size={32} />
       <div className="proposal-row-text">
         <p className={`proposal-row-quote${proposal.kind === "remove" ? " proposal-quote-removed" : ""}`}>“{proposal.rule}”</p>
         <p className={`small ${gone ? "warning-text" : "muted"}`}>

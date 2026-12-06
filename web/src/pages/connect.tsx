@@ -113,7 +113,7 @@ export function ClientPicker({ mcpUrl }: { mcpUrl: string }) {
                       aria-current={c.id === selected ? "true" : undefined}
                       onClick={(event) => choose(event, c.id)}
                     >
-                      <ClientAvatar client={c} size={34} />
+                      <ClientAvatar client={c} size={32} />
                       <span className="client-row-text">
                         <span className="client-row-name">{c.name(t)}</span>
                         <span className="client-row-sub">{clientSubtitle(c, t)}</span>
@@ -129,7 +129,7 @@ export function ClientPicker({ mcpUrl }: { mcpUrl: string }) {
         <div className="client-main">
           <section ref={detailRef} className="card client-detail" aria-labelledby={titleId}>
             <header className="client-head">
-              <ClientAvatar client={client} size={52} />
+              <ClientAvatar client={client} size={32} />
               <div>
                 <h2 id={titleId} className="client-name">
                   {client.name(t)}
@@ -156,13 +156,14 @@ export function ClientPicker({ mcpUrl }: { mcpUrl: string }) {
 }
 
 function ClientAvatar({ client, size }: { client: Client; size: number }) {
-  const scale = client.initials.length > 2 ? 0.3 : client.initials === "+" ? 0.46 : 0.37;
+  // Initials in the label size (13), "</>" in the smallest (12), the "+" of another app in the body size.
+  const fontSize = client.initials === "+" ? 16 : client.initials.length > 2 ? 12 : 13;
   const style = {
     "--avatar-bg": client.color,
     "--avatar-ink": client.ink,
     width: size,
     height: size,
-    fontSize: Math.round(size * scale),
+    fontSize,
   } as CSSProperties;
   return (
     <span className={`client-avatar${client.color === "var(--surface-sunken)" ? " plain" : ""}`} style={style} aria-hidden>
@@ -184,7 +185,7 @@ function GuideBlock({ block }: { block: Block }) {
           </div>
           <OutLink href={block.href} className="btn btn-primary client-action-btn">
             {block.label}
-            <ArrowUpRight size={17} aria-hidden />
+            <ArrowUpRight size={16} aria-hidden />
           </OutLink>
         </div>
       );

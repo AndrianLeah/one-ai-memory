@@ -54,7 +54,7 @@ export function ChangeRow({
   return (
     <li className={`change${open ? " open" : ""}`}>
       <button type="button" className="change-head" aria-expanded={open} onClick={onToggle}>
-        <AssistantBadge name={who} client={change.client} size={28} />
+        <AssistantBadge name={who} client={change.client} size={32} />
         <span className="change-text">
           {who} · {change.subject}
           {change.sensitive && <span className="tag tag-warning">{t("app.history.sensitive")}</span>}

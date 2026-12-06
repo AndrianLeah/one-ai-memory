@@ -1,6 +1,6 @@
 /** Connections: every assistant that can use the memory, its permissions, its recent use. */
 
-import { ArrowRight, Pencil } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { type CSSProperties, type FormEvent, useEffect, useId, useState } from "react";
 import { type Change, type Connection, type Connections, invalidate, type MemoryIndex, request, useApi } from "../api.ts";
 import { AssistantBadge, assistantOf } from "../assistants.tsx";
@@ -45,12 +45,12 @@ export function ConnectionsPage() {
             <div className="connect-card-foot">
               <span className="badge-stack" aria-hidden>
                 {SAMPLE_APPS.map((name) => (
-                  <AssistantBadge key={name} name={name} size={30} />
+                  <AssistantBadge key={name} name={name} size={32} />
                 ))}
                 <span className="badge badge-more">+{MORE_APPS}</span>
               </span>
               <a className="btn btn-primary" href={connectHref} onClick={onLinkClick}>
-                {t("app.connections.chooseApp")} <ArrowRight size={17} aria-hidden />
+                {t("app.connections.chooseApp")} <ArrowRight size={16} aria-hidden />
               </a>
             </div>
           </section>
@@ -65,7 +65,7 @@ export function ConnectionsPage() {
             const who = c.client === "web" ? t("app.you") : c.label;
             return (
               <li key={c.sha}>
-                <AssistantBadge name={who} client={c.client} size={30} />
+                <AssistantBadge name={who} client={c.client} size={32} />
                 <span className="recent-text">
                   <strong>{who}</strong> · {c.subject}
                 </span>
@@ -139,7 +139,7 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   return (
     <section className="card connection-card">
       <header className="connection-head">
-        <AssistantBadge name={connection.label} client={connection.clientName} size={44} />
+        <AssistantBadge name={connection.label} client={connection.clientName} size={32} />
         <span className="connection-name">
           <strong>{connection.label}</strong>
           <span className="muted small">
@@ -168,7 +168,6 @@ function ConnectionCard({ connection }: { connection: Connection }) {
             {t("app.connections.access")}
           </Button>
           <Button kind="ghost" onClick={openRename}>
-            <Pencil size={15} aria-hidden />
             {t("app.connections.rename")}
           </Button>
           <Button kind="ghost" onClick={() => setRevoking(true)}>

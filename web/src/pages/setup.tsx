@@ -139,7 +139,7 @@ function Rail({ status }: { status: Wizard }) {
 function Mark({ n, done }: { n: number; done: boolean }) {
   return (
     <span className="setup-mark" aria-hidden>
-      {done ? <Check size={15} strokeWidth={3} /> : n}
+      {done ? <Check size={12} strokeWidth={3} /> : n}
     </span>
   );
 }
@@ -428,24 +428,26 @@ function GithubStep({ status, reload, wrongAccount }: StepProps & { wrongAccount
           </Button>
         </Alert>
       ) : (
-        <section className="setup-callout">
-          <div className="setup-callout-text">
-            <h3>{t("setup.github.boxTitle")}</h3>
-            <p>{t("setup.github.boxText")}</p>
-            <p className="setup-callout-hint">{t("setup.github.nameHint")}</p>
-          </div>
-          {/* A real form, filled on the click (see submit): its action is GitHub's page. */}
-          <form ref={formRef} method="post" onSubmit={submit}>
-            <input ref={manifestRef} type="hidden" name="manifest" />
-            <button type="submit" className="btn btn-ink setup-cta" disabled={!!create.busy} aria-busy={create.busy ? true : undefined}>
-              {t("setup.github.create")}
-              <ArrowUpRight size={16} aria-hidden />
-            </button>
-            <span className="sr-only" role="status">
-              {create.busy ? t("setup.github.preparing") : ""}
-            </span>
-          </form>
-        </section>
+        <>
+          <section className="setup-callout">
+            <div className="setup-callout-text">
+              <h3>{t("setup.github.boxTitle")}</h3>
+              <p>{t("setup.github.boxText")}</p>
+            </div>
+            {/* A real form, filled on the click (see submit): its action is GitHub's page. */}
+            <form ref={formRef} method="post" onSubmit={submit}>
+              <input ref={manifestRef} type="hidden" name="manifest" />
+              <button type="submit" className="btn btn-primary setup-cta" disabled={!!create.busy} aria-busy={create.busy ? true : undefined}>
+                {t("setup.github.create")}
+                <ArrowUpRight size={16} aria-hidden />
+              </button>
+              <span className="sr-only" role="status">
+                {create.busy ? t("setup.github.preparing") : ""}
+              </span>
+            </form>
+          </section>
+          <p className="setup-callout-hint">{t("setup.github.nameHint")}</p>
+        </>
       )}
 
       {create.error && <ErrorNote error={create.error} onRetry={retry} />}

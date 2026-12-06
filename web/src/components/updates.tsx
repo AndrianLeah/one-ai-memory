@@ -4,7 +4,7 @@
  * after adding their copy of the project to the GitHub App. Logic lives in version.ts.
  */
 
-import { ArrowRight, ArrowUpRight, Check, CircleCheck, RefreshCw, ShieldAlert, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CircleCheck, RefreshCw, ShieldAlert, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import {
   checkVersion,
@@ -442,14 +442,12 @@ function UpdateDialog({ open, onClose, status, target }: { open: boolean; onClos
           </p>
           <ul className="update-facts">
             <li>
-              <RefreshCw size={17} aria-hidden />
               <span>
                 <strong>{t("app.update.confirm.changesLabel")}</strong>{" "}
                 {t("app.update.confirm.changes", { current: status.current, target: target.version })}
               </span>
             </li>
             <li>
-              <Check size={17} aria-hidden />
               <span>
                 <strong>{t("app.update.confirm.keptLabel")}</strong> {t("app.update.confirm.kept")}
               </span>
@@ -707,11 +705,11 @@ export function SecurityBanner({ status }: { status: VersionStatus | undefined }
   if (dismissed === latest || route.page === "settings") return null;
   return (
     <aside className="update-banner" aria-label={t("app.banner.security.label")}>
-      <ShieldAlert size={19} className="update-banner-icon" aria-hidden />
+      <ShieldAlert size={16} className="update-banner-icon" aria-hidden />
       <p className="update-banner-text">
         <strong>{t("app.banner.security.title")}</strong> {t("app.banner.security.text", { version: latest })}
       </p>
-      <a href={hrefOf({ page: "settings" })} onClick={onLinkClick} className="btn btn-secondary update-banner-action">
+      <a href={hrefOf({ page: "settings" })} onClick={onLinkClick} className="btn btn-primary update-banner-action">
         {t("app.banner.security.action")}
       </a>
       <IconButton label={t("app.banner.security.dismiss")} onClick={() => dismissSecurityBanner(latest)}>

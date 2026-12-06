@@ -1,7 +1,8 @@
 /*
- * The installation wizard (pages/setup.tsx), after design/mockup/*-06-installazione-*.png.
- * Flat surfaces, colors from tokens.css only; shared pieces (.card, .btn, .eyebrow,
- * .segmented, .input, .tag, .error-note) come from app.css.
+ * The installation wizard (pages/setup.tsx), after the Taccuino mockup (frames "06 Installazione").
+ * One sheet: the steps in the library's column, the step beside them. Colors, type and spacing
+ * only from tokens.css; shared pieces (.card, .btn, .eyebrow, .segmented, .input, .tag,
+ * .error-note) come from app.css.
  */
 
 .setup {
@@ -16,82 +17,72 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 24px 44px 20px;
+  gap: var(--space-4);
+  min-height: var(--size-bar);
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line-hairline);
 }
 
 .setup-top-end {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: var(--space-6);
   min-width: 0;
 }
 
 .setup-duration {
-  color: var(--text-tertiary);
-  font-size: 14px;
+  color: var(--text-secondary);
+  font: var(--type-note);
   white-space: nowrap;
 }
 
-.setup-lang .segmented-small button {
-  font-size: 13px;
-}
-
-/* ---- the row: rail and card ------------------------------------------------------------- */
+/* ---- the row: rail and step ------------------------------------------------------------- */
 
 .setup-main {
   display: grid;
-  grid-template-columns: 300px minmax(0, 720px);
+  grid-template-columns: var(--column-library) minmax(0, 776px);
   justify-content: center;
   align-items: start;
-  gap: 30px;
-  padding: 22px 44px 64px;
+  gap: var(--space-16);
+  padding: var(--space-10) var(--gutter) var(--space-16);
 }
 
 .setup-rail {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-top: 10px;
 }
 
 .setup-rail-title {
-  font-family: var(--font-serif);
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.15;
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
 }
 
 .setup-rail-lede {
-  margin-top: 10px;
+  margin-top: var(--space-3);
   color: var(--text-secondary);
-  font-size: 15px;
-  line-height: 1.45;
+  font: var(--type-ui);
 }
 
 .setup-steps {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  margin-top: 24px;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
   list-style: none;
 }
 
 .setup-step {
   display: flex;
   align-items: center;
-  gap: 14px;
-  min-height: 64px;
-  padding: 10px 14px;
-  border: 1px solid transparent;
-  border-radius: 14px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-m);
 }
 
+/* The step in hand: on the sunken paper, like the open note in the library. */
 .setup-step.is-current {
-  border-color: var(--line-hairline);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-raised);
+  background: var(--surface-sunken);
 }
 
 .setup-step-text {
@@ -102,48 +93,37 @@
 
 .setup-step-name {
   color: var(--text-primary);
-  font-size: 15.5px;
-  font-weight: 600;
-  line-height: 1.35;
+  font: var(--type-ui);
 }
 
-.setup-step.is-todo .setup-step-name {
-  color: var(--text-secondary);
+.setup-step.is-current .setup-step-name {
   font-weight: 500;
 }
 
 .setup-step-sub {
   color: var(--text-secondary);
-  font-size: 13px;
-  line-height: 1.4;
+  font: var(--type-note);
   overflow-wrap: anywhere;
 }
 
-.setup-step.is-todo .setup-step-sub {
-  color: var(--text-tertiary);
-}
-
 .setup-rail-note {
-  margin-top: 24px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--surface-sunken);
+  margin-top: var(--space-6);
+  padding-left: var(--space-6);
+  border-left: 2px solid var(--line-strong);
   color: var(--text-secondary);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font: var(--type-ui);
 }
 
-/* Step numbers, in the rail and in step 2's two tasks. */
+/* Step numbers, in the rail and in step 2's two tasks: a small round mark. */
 .setup-mark {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-round);
+  font: var(--type-note);
+  font-weight: 500;
 }
 
 .is-done > .setup-mark {
@@ -157,136 +137,110 @@
 }
 
 .is-todo > .setup-mark {
-  border: 1.5px solid var(--line-strong);
+  border: 1px solid var(--line-strong);
   color: var(--text-secondary);
 }
 
-/* ---- the card ---------------------------------------------------------------------------- */
+/* ---- the step ------------------------------------------------------------------------------ */
 
 .setup-card {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--space-6);
   min-width: 0;
-  padding: 36px 40px 32px;
-  border-radius: 24px;
-  background: var(--surface-paper);
 }
 
 .setup-head {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
 }
 
 .setup-head .eyebrow {
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  color: var(--accent-text);
 }
 
 .setup-title {
-  margin-top: 8px;
-  font-family: var(--font-serif);
-  font-size: 36px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.12;
+  font: var(--type-page);
+  letter-spacing: var(--tracking-page);
   text-wrap: balance;
 }
 
 .setup-lede {
-  margin-top: 12px;
   color: var(--text-secondary);
-  font-size: 16px;
-  line-height: 1.5;
+  font: var(--type-body);
 }
 
-.setup-callout h3,
 .setup-info h3,
 .setup-alert h3,
 .setup-task h3,
 .setup-choice h3 {
   color: var(--text-primary);
-  font-size: 15.5px;
-  font-weight: 600;
-  line-height: 1.35;
+  font: var(--type-ui-strong);
 }
 
-.setup-info h3,
-.setup-alert h3 {
-  font-size: 15px;
-}
-
-.setup-cta {
-  height: 44px;
-  padding: 0 22px;
-  font-size: 15px;
-}
-
-/* The one thing to do now: a soft accent box with its button. */
+/* The one thing to do now: ruled in the accent ink, its button beside it. */
 .setup-callout {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 24px;
-  padding: 20px 22px;
-  border-radius: 18px;
-  background: var(--accent-soft);
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-1) 0 var(--space-1) var(--space-6);
+  border-left: 2px solid var(--accent);
 }
 
 .setup-callout-text {
+  display: flex;
   flex: 1 1 260px;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-.setup-callout p {
-  margin-top: 4px;
-  color: var(--accent-text);
-  font-size: 14px;
-  line-height: 1.45;
+.setup-callout h3 {
+  color: var(--text-primary);
+  font: var(--type-panel);
 }
 
-.setup-callout .setup-callout-hint {
-  margin-top: 8px;
-  font-size: 13px;
+.setup-callout p {
+  color: var(--text-secondary);
+  font: var(--type-ui);
 }
 
 .setup-callout form {
   flex: none;
 }
 
-.setup-callout .btn-ink {
-  color: var(--surface-paper);
+.setup-callout-hint {
+  margin-top: calc(var(--space-3) * -1);
+  color: var(--text-secondary);
+  font: var(--type-note);
 }
 
-/* What happens and why: a quiet sunken box. */
+/* What happens and why: a note ruled in the strong line. */
 .setup-info {
-  padding: 16px 18px;
-  border-radius: 16px;
-  background: var(--surface-sunken);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-left: var(--space-6);
+  border-left: 2px solid var(--line-strong);
 }
 
 .setup-info p {
-  margin-top: 4px;
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.5;
+  font: var(--type-ui);
 }
 
-/* Something to fix before going on. */
+/* Something to fix before going on: ruled in the warning or danger ink. */
 .setup-alert {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
-  padding: 18px 22px;
-  border-radius: 16px;
+  gap: var(--space-2);
+  padding-left: var(--space-6);
+  border-left: 2px solid var(--warning);
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.setup-alert-warning {
-  background: var(--warning-soft);
+  font: var(--type-ui);
 }
 
 .setup-alert-warning h3 {
@@ -294,7 +248,7 @@
 }
 
 .setup-alert-danger {
-  background: var(--danger-soft);
+  border-left-color: var(--danger);
 }
 
 .setup-alert-danger h3 {
@@ -302,49 +256,49 @@
 }
 
 .setup-alert .btn {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .setup-alert code {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background: var(--surface-raised);
   color: var(--text-primary);
-  font-size: 13px;
+  font: var(--type-code);
   overflow-wrap: anywhere;
 }
 
 .setup-howto {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-left: 20px;
+  gap: var(--space-1);
+  padding-left: var(--space-6);
+}
+
+.setup-howto li::marker {
+  color: var(--accent-text);
 }
 
 .setup-repos {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1) var(--space-2);
   list-style: none;
 }
 
 .setup-link {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 600;
+  gap: var(--space-1);
+  color: var(--accent-text);
 }
 
 .setup-notice {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 8px 8px 16px;
-  border-radius: 14px;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-m);
   background: var(--warning-soft);
   color: var(--warning);
-  font-size: 14px;
-  font-weight: 500;
+  font: var(--type-ui-strong);
 }
 
 .setup-notice p {
@@ -353,8 +307,8 @@
 }
 
 .setup-notice .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: var(--size-control-small);
+  height: var(--size-control-small);
   border: 0;
   background: transparent;
   color: inherit;
@@ -371,8 +325,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 14px 20px;
-  margin-top: 6px;
+  gap: var(--space-3) var(--space-6);
 }
 
 .setup-foot-end {
@@ -383,46 +336,44 @@
   display: flex;
   flex: 1 1 320px;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .setup-footnote {
   display: flex;
   align-items: baseline;
-  gap: 12px;
+  gap: var(--space-2);
   color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.45;
+  font: var(--type-note);
 }
 
 .setup-dot {
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
   background: var(--accent);
 }
 
 .setup-footnote.is-muted {
   color: var(--text-tertiary);
-  font-size: 13.5px;
 }
 
 .setup-footnote.is-muted .setup-dot {
-  background: var(--line-strong);
+  display: none;
 }
 
 .setup-hint {
   flex: 1 1 260px;
-  color: var(--text-tertiary);
-  font-size: 13.5px;
+  color: var(--text-secondary);
+  font: var(--type-note);
 }
 
 .setup-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   margin-left: auto;
 }
 
@@ -431,24 +382,17 @@
 .setup-tasks {
   display: flex;
   flex-direction: column;
-  gap: 12px;
   list-style: none;
+  border-top: 1px solid var(--line-hairline);
 }
 
 .setup-task {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 16px;
-  padding: 16px 20px 16px 18px;
-  border: 1px solid var(--line-hairline);
-  border-radius: 16px;
-  background: var(--surface-raised);
-}
-
-.setup-task.is-current {
-  border-color: transparent;
-  background: var(--accent-soft);
+  gap: var(--space-3) var(--space-3);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--line-hairline);
 }
 
 .setup-task-text {
@@ -457,14 +401,8 @@
 }
 
 .setup-task p {
-  margin-top: 2px;
-  color: var(--text-tertiary);
-  font-size: 13.5px;
-  line-height: 1.45;
-}
-
-.setup-task.is-current p {
-  color: var(--accent-text);
+  color: var(--text-secondary);
+  font: var(--type-note);
 }
 
 .setup-task-action {
@@ -472,70 +410,70 @@
   margin-left: auto;
 }
 
-.setup-task-action .btn {
-  height: 44px;
+/* "Fatto": a dot and the word in the success ink. */
+.setup-task-action .tag {
+  gap: var(--space-2);
+  padding: 0;
+  background: none;
+  font: var(--type-note);
+}
+
+.setup-task-action .tag::before {
+  content: "";
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
+  background: currentColor;
 }
 
 .setup-choice {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px 22px;
-  border: 1px solid var(--line-hairline);
-  border-radius: 16px;
-  background: var(--surface-raised);
+  gap: var(--space-3);
 }
 
 .setup-choice > p {
-  margin-top: -6px;
   color: var(--text-secondary);
-  font-size: 14px;
+  font: var(--type-ui);
 }
 
 .setup-choice .setup-choice-note {
-  margin-top: 0;
   color: var(--text-tertiary);
-  font-size: 14px;
+  font: var(--type-note);
 }
 
 .setup-options {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
+/* A repository to choose: a bordered line; the chosen one ruled in the accent. */
 .setup-option {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  padding: 8px 14px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-3) var(--space-3);
   border: 1px solid var(--line-hairline);
-  border-radius: 12px;
-  background: var(--surface-paper);
-  font-size: 14.5px;
+  border-radius: var(--radius-m);
+  background: var(--surface-raised);
+  font: var(--type-code);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
 .setup-option.is-on {
   border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .setup-radio {
-  appearance: none;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: var(--size-icon);
+  height: var(--size-icon);
   margin: 0;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface-raised);
+  accent-color: var(--accent);
   cursor: pointer;
-}
-
-.setup-radio:checked {
-  border: 6px solid var(--accent);
 }
 
 /* ---- step 3: introduce yourself ------------------------------------------------------------- */
@@ -543,23 +481,26 @@
 .setup-form {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-4);
 }
 
+/* The decision at the bottom, after a hairline. */
 .setup-form > .setup-foot {
-  margin-top: 12px;
+  margin-top: var(--space-2);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line-hairline);
 }
 
 .setup-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 14px;
+  gap: var(--space-4);
 }
 
 .setup-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -569,14 +510,8 @@
 
 .setup-label {
   color: var(--text-secondary);
-  font-size: 14px;
+  font: var(--type-note);
   font-weight: 500;
-}
-
-.setup-input {
-  height: 46px;
-  padding: 0 15px;
-  font-size: 15px;
 }
 
 .setup-select {
@@ -586,15 +521,15 @@
 
 .setup-select select {
   appearance: none;
-  padding-right: 42px;
+  padding-right: var(--space-10);
   cursor: pointer;
 }
 
 .setup-select svg {
   position: absolute;
-  right: 15px;
+  right: var(--space-3);
   top: 50%;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -602,7 +537,7 @@
 .setup-rules {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -610,104 +545,66 @@
 }
 
 .setup-rules legend {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   padding: 0;
 }
 
+/* The rules: a checkbox and the sentence, a line each. */
 .setup-rule-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   list-style: none;
 }
 
 .setup-rule {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 46px;
-  padding: 6px 14px;
-  border: 1px solid var(--line-hairline);
-  border-radius: 12px;
-  background: var(--surface-raised);
-  color: var(--text-secondary);
-  font-size: 14.5px;
-  font-weight: 500;
-  line-height: 1.4;
-  cursor: pointer;
-}
-
-.setup-rule.is-on {
+  gap: var(--space-2);
   color: var(--text-primary);
-  font-weight: 600;
+  font: var(--type-ui);
+  cursor: pointer;
 }
 
 .setup-rule-own {
-  padding-right: 7px;
   cursor: default;
 }
 
-.setup-rule-own:focus-within {
-  border-color: var(--accent);
-}
-
 .setup-check {
-  appearance: none;
-  position: relative;
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: var(--size-icon);
+  height: var(--size-icon);
   margin: 0;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 6px;
-  background: var(--surface-raised);
+  accent-color: var(--accent);
   cursor: pointer;
-}
-
-.setup-check:checked {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.setup-check:checked::after {
-  content: "";
-  position: absolute;
-  left: 5px;
-  top: 1.5px;
-  width: 5px;
-  height: 10px;
-  border: solid var(--on-accent);
-  border-width: 0 2px 2px 0;
-  transform: rotate(45deg);
 }
 
 .setup-rule-input {
   flex: 1;
   min-width: 0;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  height: var(--size-control-small);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface-raised);
   color: var(--text-primary);
-  font-size: 14.5px;
-  font-weight: 600;
+  font: var(--type-ui);
 }
 
 .setup-rule-input:focus,
 .setup-rule-input:focus-visible {
+  border-color: var(--accent);
   outline: none;
 }
 
 .setup-rule-input::placeholder {
   color: var(--text-tertiary);
-  font-weight: 500;
 }
 
 .setup-rule-own .icon-btn {
-  width: 32px;
-  height: 32px;
+  width: var(--size-control-small);
+  height: var(--size-control-small);
   border: 0;
-  border-radius: 9px;
   background: transparent;
 }
 
@@ -715,25 +612,26 @@
   background: var(--surface-hover);
 }
 
+/* "+ Aggiungi una regola tua": a link in the accent ink. */
 .setup-rule-add {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 46px;
-  padding: 0 14px;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 14.5px;
-  font-weight: 600;
+  align-self: flex-start;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: var(--type-ui);
   text-align: left;
 }
 
+.setup-rule-add svg {
+  color: var(--text-secondary);
+}
+
 .setup-rule-add:hover {
-  border-color: var(--text-tertiary);
-  color: var(--text-primary);
+  text-decoration: underline;
 }
 
 /* ---- step 4 ------------------------------------------------------------------------------------ */
@@ -742,55 +640,46 @@
   min-width: 0;
 }
 
-/* ---- smaller screens: the rail goes above the card ---------------------------------------------- */
+/* The step, and under it on the last step the invitation to star the project (components/credits.tsx). */
+.setup-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+/* ---- smaller screens: the rail goes above the step ---------------------------------------------- */
 
 @media (max-width: 1100px) {
   .setup-main {
-    grid-template-columns: minmax(0, 720px);
-    gap: 24px;
-  }
-
-  .setup-rail {
-    padding-top: 0;
+    grid-template-columns: minmax(0, 776px);
+    gap: var(--space-8);
   }
 
   .setup-steps {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-    margin-top: 18px;
-  }
-
-  .setup-rail-note {
-    margin-top: 14px;
   }
 }
 
 @media (max-width: 640px) {
   .setup-top {
-    padding: 14px 16px;
+    padding: 0 var(--space-4);
   }
 
-  .setup-duration {
+  .setup-duration,
+  .setup-brand span {
     display: none;
   }
 
   .setup-main {
-    padding: 4px 16px 40px;
-  }
-
-  .setup-rail-title {
-    font-size: 26px;
+    padding: var(--space-6) var(--space-4) var(--space-10);
   }
 
   .setup-steps {
     grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-
-  .setup-step {
-    min-height: 0;
-    padding: 8px 12px;
+    gap: 0;
+    margin-top: var(--space-4);
   }
 
   .setup-step:not(.is-current) .setup-step-sub,
@@ -798,34 +687,14 @@
     display: none;
   }
 
-  .setup-card {
-    gap: 20px;
-    padding: 26px 20px;
-    border-radius: 20px;
-  }
-
   .setup-title {
-    font-size: 30px;
-  }
-
-  .setup-lede {
-    font-size: 15px;
-  }
-
-  .setup-callout,
-  .setup-info,
-  .setup-alert,
-  .setup-choice {
-    padding: 18px;
+    font: var(--type-section);
+    letter-spacing: var(--tracking-section);
   }
 
   .setup-callout form,
   .setup-callout .setup-cta {
     width: 100%;
-  }
-
-  .setup-task {
-    padding: 16px;
   }
 
   .setup-task-text {
@@ -850,18 +719,4 @@
     width: 100%;
     justify-content: flex-end;
   }
-}
-
-@media (max-width: 400px) {
-  .setup-brand span {
-    display: none;
-  }
-}
-
-/* The card, and under it on the last step the invitation to star the project (components/credits.tsx). */
-.setup-column {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
 }
