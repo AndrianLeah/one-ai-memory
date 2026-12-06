@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.5.3 - 2026-12-06
+
+### English
+
 - The listing in the official MCP Registry shows the current version. The app itself doesn't change.
 
 ### Italiano
