@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.5.1",
+  "latest": "0.5.2",
   "releases": [
+    {
+      "version": "0.5.2",
+      "date": "2026-12-06",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.5.2",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.5.2/one-ai-memory-0.5.2.tar.gz",
+      "sha256": "118c5d158e4f2cc187caa88c225cf3ed734398b2b682237af7e6b50701f949c2",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "The website's animations play in place: the page around them no longer moves up and down. The app itself doesn't change."
+        ],
+        "it": [
+          "Le animazioni del sito restano al loro posto: la pagina intorno non si sposta più su e giù. L'app in sé non cambia."
+        ]
+      }
+    },
     {
       "version": "0.5.1",
       "date": "2026-12-06",
