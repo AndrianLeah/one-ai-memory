@@ -15,7 +15,7 @@ import {
   type Today,
   useApi,
 } from "../api.ts";
-import { AssistantBadge, BadgeStack } from "../assistants.tsx";
+import { AssistantBadge, BadgeStack, inkStyle } from "../assistants.tsx";
 import { ChangeRow } from "../components/changes.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
 import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withNodes } from "../components/ui.tsx";
@@ -467,7 +467,7 @@ function Note({
             <h2 className="eyebrow">{t("app.note.writers")}</h2>
             <ul className="writers">
               {commits.slice(0, 3).map((c) => (
-                <li key={c.sha}>
+                <li key={c.sha} style={inkStyle(c.client === "web" ? you : c.label, c.client)}>
                   <AssistantBadge name={c.client === "web" ? you : c.label} client={c.client} size={32} />
                   <span>
                     <span className="writer-subject">{c.subject}</span>
@@ -737,7 +737,7 @@ function TodayView({ files }: { files: MemoryEntry[] }) {
           ) : (
             <ul className="writers">
               {recent.slice(0, 4).map((c) => (
-                <li key={c.sha}>
+                <li key={c.sha} style={inkStyle(c.label, c.client)}>
                   <AssistantBadge name={c.label} client={c.client} size={32} />
                   <span>
                     <span className="writer-subject">{c.subject}</span>

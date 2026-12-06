@@ -51,13 +51,18 @@ export function AssistantBadge(props: { name?: string | null; client?: string | 
     "--badge-ink": assistant.ink,
     width: size,
     height: size,
-    fontSize: assistant.initials.length > 2 ? size * 0.3 : size * 0.38,
+    fontSize: Math.max(12, Math.min(13, Math.round(size * 0.42))),
   } as CSSProperties;
   return (
     <span className="badge" style={style} title={props.title ?? props.name ?? undefined} aria-hidden={props.title ? undefined : true}>
       {assistant.initials}
     </span>
   );
+}
+
+/** The assistant's ink as `--ink`, for a rule beside what it wrote. */
+export function inkStyle(name?: string | null, client?: string | null): CSSProperties {
+  return { "--ink": assistantOf(name, client).color } as CSSProperties;
 }
 
 /** Overlapping badges, for "3 assistenti". */

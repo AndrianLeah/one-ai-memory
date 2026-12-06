@@ -1,9 +1,67 @@
 /*
- * Design tokens, exported from the "Tema" variables of design/one-ai-memory-ui.figcraft
- * (modes Chiaro and Scuro). Change them there first, then here.
+ * Design tokens, exported from design/one-ai-memory-ui.figcraft: colours from the "Tema"
+ * variables (modes Chiaro and Scuro), sizes and durations from "Misure", type from the text
+ * styles. Change them there first, then here. No value outside these scales in the styles.
  */
 
 :root {
+  /* Type families. */
+  --font-ui: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader Variable", ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  /* Text styles: font shorthand (weight, size/line height, family); letter spacing apart. */
+  --type-display: 400 72px/76px var(--font-serif); /* website only */
+  --type-page: 400 44px/52px var(--font-serif); /* Serif/44 Titolo pagina, -2% */
+  --type-section: 400 26px/32px var(--font-serif); /* Serif/26 Titolo sezione, -1% */
+  --type-panel: 500 20px/28px var(--font-serif); /* Serif/20 Titolo pannello */
+  --type-summary: italic 400 20px/28px var(--font-serif); /* Serif/20 Sommario */
+  --type-body: 400 16px/26px var(--font-ui); /* Sans/16 Corpo */
+  --type-ui: 400 14px/20px var(--font-ui); /* Sans/14 Interfaccia */
+  --type-ui-strong: 500 14px/20px var(--font-ui); /* Sans/14 Interfaccia forte */
+  --type-note: 400 13px/18px var(--font-ui); /* Sans/13 Nota */
+  --type-label: 500 13px/18px var(--font-ui); /* Sans/13 Etichetta */
+  --type-code: 400 13px/20px var(--font-mono); /* Mono/13 Codice */
+  --type-key: 400 12px/16px var(--font-mono); /* Mono/12 Tasto */
+  --tracking-page: -0.02em;
+  --tracking-section: -0.01em;
+  --tracking-display: -0.03em;
+
+  /* Spacing: the 4-px scale (96 and 128 only between website sections). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+  --space-32: 128px;
+
+  /* Radii: small, medium, round. */
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-round: 999px;
+
+  /* Sizes. */
+  --size-icon: 16px;
+  --size-control-small: 32px;
+  --size-control: 36px;
+  --size-bar: 64px;
+  --column-library: 280px;
+  --column-margin: 296px;
+  --column-text: 680px;
+  --column-site: 1120px;
+
+  /* Motion. */
+  --motion-fast: 150ms; /* hover, press, colour */
+  --motion-base: 300ms; /* appearing, expanding, short scrolls */
+  --motion-slow: 600ms; /* travels between panels, lines that draw themselves */
+  --motion-stagger: 80ms; /* between the items of a group */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
   color-scheme: light;
   --bg-canvas: #f1ede4;
   --surface-panel: #faf8f3;
@@ -34,6 +92,7 @@
   --brand-periwinkle: #6875e8;
   --brand-ivory: #efe9dc;
   --brand-ink: #0b0b0c;
+  --veil: rgb(11 11 12 / 0.4);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -64,6 +123,7 @@
     --warning-soft: #3a2e17;
     --danger: #f28f84;
     --danger-soft: #3b1f1d;
+    --veil: rgb(11 11 12 / 0.6);
   }
 }
 
@@ -94,4 +154,5 @@
   --warning-soft: #3a2e17;
   --danger: #f28f84;
   --danger-soft: #3b1f1d;
+  --veil: rgb(11 11 12 / 0.6);
 }
