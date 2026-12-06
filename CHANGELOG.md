@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.5.0 - 2026-12-06
+
+### English
+
 - A new look for the whole interface, like a field notebook: notes on paper, thin lines instead of boxes, titles in a serif type and each assistant in its own ink colour. Everything works as before, on the computer and on the phone, in the light and the dark theme, guided setup and connection guides included.
 - The website has the new look too, with two new sections: every change signed by the assistant that made it, and the rules that matter waiting for your OK.
 
