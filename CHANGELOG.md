@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- The README's pictures show the new look. The app itself doesn't change.
+
 ### Italiano
+
+- Le immagini del README mostrano il nuovo aspetto. L'app in sé non cambia.
 
 ## 0.5.0 - 2026-12-06
 
