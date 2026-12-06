@@ -23,7 +23,13 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- A new look for the whole interface, like a field notebook: notes on paper, thin lines instead of boxes, titles in a serif type and each assistant in its own ink colour. Everything works as before, on the computer and on the phone, in the light and the dark theme, guided setup and connection guides included.
+- The website has the new look too, with two new sections: every change signed by the assistant that made it, and the rules that matter waiting for your OK.
+
 ### Italiano
+
+- Un aspetto nuovo per tutta l'interfaccia, come un taccuino: le note su carta, linee sottili al posto dei riquadri, titoli con le grazie e ogni assistente con il suo colore d'inchiostro. Tutto funziona come prima, sul computer e sul telefono, con il tema chiaro e quello scuro, installazione guidata e guide per collegare gli assistenti comprese.
+- Anche il sito ha il nuovo aspetto, con due sezioni nuove: ogni modifica firmata dall'assistente che l'ha fatta, e le regole che contano che aspettano il tuo OK.
 
 ## 0.4.4 - 2026-12-04
 
