@@ -7,8 +7,8 @@
   <title data-i18n="ig.meta.title">Install · One AI Memory</title>
   <meta name="description" content="Before you go to Cloudflare: the three things to do in its form, and what happens next." data-i18n-attr="content:ig.meta.description">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f1ede4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fcfaf5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141418" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://andrianleah.github.io/one-ai-memory/install.html">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
@@ -30,43 +30,29 @@
   <script src="main.js"></script>
 </head>
 <body>
-  <!-- Line icons, drawn once and reused with <use>. -->
+  <!-- Line icons (16 px, the app's set), drawn once and reused with <use>. -->
   <svg class="sprite" aria-hidden="true" focusable="false">
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8.5 7H17v8.5"/></symbol>
-    <symbol id="i-flow" viewBox="0 0 20 10"><path d="M1 5h18M15 1l4 4-4 4"/></symbol>
-    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
+    <symbol id="i-arrow-out" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6Z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
-    <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/></symbol>
-    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 19h9.5a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 9.6 4.75 4.75 0 0 0 7.5 19Z"/></symbol>
-    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
-    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3.5V8h4.5"/></symbol>
-    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></symbol>
-    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.63 5.33 5.87.85-4.25 4.15 1 5.85L12 16.92l-5.25 2.76 1-5.85L3.5 9.68l5.87-.85Z"/></symbol>
-    <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
   </svg>
 
   <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
 
-  <header class="topbar">
-    <div class="wrap topbar-inner">
+  <header class="bar on-brand is-past">
+    <div class="wrap bar-inner">
       <a class="brand" href="./" aria-label="One AI Memory: home page">
-        <img class="brand-mark" src="favicon.svg" width="34" height="34" alt="">
+        <img class="brand-mark" src="one-ai-memory.svg" width="32" height="32" alt="">
         <span>One AI Memory</span>
       </a>
-      <div class="controls">
-        <div class="segmented" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
-          <button class="hit" type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="false">IT</button>
+      <div class="bar-actions">
+        <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
           <button class="hit" type="button" data-set-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+          <span class="lang-dot" aria-hidden="true">·</span>
+          <button class="hit" type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="false">IT</button>
         </div>
-        <button class="icon-btn theme-btn hit" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme" data-i18n-attr="aria-label:theme.label;title:theme.label">
+        <button class="theme-btn hit" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme" data-i18n-attr="aria-label:theme.label;title:theme.label">
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
         </button>
@@ -75,13 +61,13 @@
   </header>
 
   <main id="main" class="guide-page">
-    <section class="section guide" aria-labelledby="guide-title">
+    <section class="guide" aria-labelledby="guide-title">
       <div class="wrap">
-        <div class="section-head">
+        <header class="section-head">
           <p class="eyebrow" data-i18n="ig.eyebrow">Install</p>
           <h1 id="guide-title" class="guide-title" data-i18n="ig.title">Before you go to Cloudflare</h1>
           <p class="section-lede" data-i18n="ig.lede">Cloudflare's form looks long, but you only do three things there. Keep this page open next to it.</p>
-        </div>
+        </header>
 
         <div class="guide-grid">
           <figure class="gform" data-reveal="0.3" aria-labelledby="guide-steps-title">
@@ -160,17 +146,17 @@
             </ol>
 
             <div class="guide-cta">
-              <a class="btn-install" href="https://deploy.workers.cloudflare.com/?url=https://github.com/AndrianLeah/one-ai-memory" target="_blank" rel="noopener">
+              <a class="btn btn-accent btn-large" href="https://deploy.workers.cloudflare.com/?url=https://github.com/AndrianLeah/one-ai-memory" target="_blank" rel="noopener">
                 <span data-i18n="ig.continue">Continue to Cloudflare</span>
-                <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+                <svg class="icon" aria-hidden="true"><use href="#i-arrow-out"/></svg>
                 <span class="sr-only" data-i18n="cta.newTab">(opens Cloudflare in a new tab)</span>
               </a>
-              <p class="cta-note" data-i18n="ig.keepOpen">Opens in a new tab: keep this page open next to it.</p>
-              <a class="code-link" href="./">
-                <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
-                <span data-i18n="ig.back">Back to the home page</span>
-              </a>
+              <p class="guide-cta-note" data-i18n="ig.keepOpen">Opens in a new tab: keep this page open next to it.</p>
             </div>
+            <a class="guide-back" href="./">
+              <svg class="icon" aria-hidden="true"><use href="#i-back"/></svg>
+              <span data-i18n="ig.back">Back to the home page</span>
+            </a>
 
             <h2 class="guide-h2 guide-next-title" data-i18n="ig.next.title">What happens next</h2>
             <ol class="guide-next" role="list">
@@ -185,20 +171,29 @@
     </section>
   </main>
 
-  <!-- ================================================================ 9. footer -->
   <footer class="footer">
     <div class="wrap footer-inner">
-      <a class="brand brand-small" href="./">
-        <img class="brand-mark" src="favicon.svg" width="28" height="28" alt="">
+      <a class="brand" href="./">
+        <img class="brand-mark" src="one-ai-memory.svg" width="32" height="32" alt="">
         <span>One AI Memory</span>
       </a>
-      <div class="footer-links">
-        <a class="footer-link" href="https://github.com/AndrianLeah" data-i18n="footer.by">Made by Andrian Leah</a>
-        <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory/blob/main/LICENSE" data-i18n="footer.license">MIT license</a>
-        <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory">
-          <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
-          <span data-i18n="cta.star">Star on GitHub</span>
-        </a>
+      <p class="footer-links">
+        <a href="https://github.com/AndrianLeah" data-i18n="footer.by">Made by Andrian Leah</a>
+        <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/LICENSE" data-i18n="footer.license">MIT license</a>
+        <a href="https://github.com/AndrianLeah/one-ai-memory" data-i18n="cta.star">Star on GitHub</a>
+      </p>
+      <div class="footer-end">
+        <div class="footer-controls">
+          <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
+            <button class="hit" type="button" data-set-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+            <span class="lang-dot" aria-hidden="true">·</span>
+            <button class="hit" type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="false">IT</button>
+          </div>
+          <button class="theme-btn hit" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme" data-i18n-attr="aria-label:theme.label;title:theme.label">
+            <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          </button>
+        </div>
         <p class="footer-note" data-i18n="footer.note">No tracking.</p>
       </div>
     </div>

@@ -1,9 +1,10 @@
 /*
- * One AI Memory, the landing page: language (English or Italian), theme (light or dark) and
- * the page's small animations.
+ * One AI Memory, the website: language (English or Italian), theme (light or dark) and the
+ * page's animations, as the "Sito · Animazioni" frame of design/one-ai-memory-ui.figcraft
+ * describes them (A to G below).
  * Loaded in <head> on purpose: it sets the theme and the language before the first paint.
- * The English text lives in index.html, so the page reads fine without JavaScript; the
- * Italian text is below, next to the English of the few texts this script writes itself.
+ * The English text lives in the HTML, so the page reads fine without JavaScript; the Italian
+ * text is below, next to the English of the few texts this script writes itself.
  * Nothing leaves the browser: the two choices stay in localStorage.
  */
 (function () {
@@ -12,7 +13,7 @@
   var root = document.documentElement;
   var LANG_KEY = "one-ai-memory-landing:lang";
   var THEME_KEY = "one-ai-memory-landing:theme";
-  var CANVAS = { light: "#f1ede4", dark: "#111114" };
+  var CANVAS = { light: "#fcfaf5", dark: "#141418" };
 
   var IT = {
     "meta.title": "One AI Memory · Una sola memoria per tutti i tuoi assistenti AI",
@@ -21,18 +22,27 @@
     "skip": "Vai al contenuto",
     "lang.label": "Lingua",
     "theme.label": "Tema scuro",
+    "nav.label": "Sezioni",
+    "nav.how": "Come funziona",
+    "nav.who": "Per chi è",
+    "nav.privacy": "Privacy",
+    "nav.faq": "Domande",
+    "bar.install": "Installa",
 
-    "hero.title": "Dillo a un'AI.<br>Lo sanno tutte.",
+    "hero.title1": "Dillo a un'AI.",
+    "hero.title2": "Lo sanno tutte.",
     "hero.lede":
       "Claude, ChatGPT, Codex, Cursor e gli altri condividono una sola memoria: le tue preferenze, le tue regole, a che punto è ogni progetto. Apri una nuova chat in qualsiasi app: sa già tutto.",
     "hero.free": "Gratis",
     "hero.private": "Privata, nel tuo GitHub",
     "hero.open": "Open source",
+    "hero.see": "Vedilo all'opera",
     "cta.button": "Installa in 3 minuti",
     "cta.newTab": "(si apre Cloudflare in una nuova scheda)",
     "cta.note":
       'Servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
     "cta.code": "Guarda il codice su GitHub",
+    "cta.star": "Metti una stella su GitHub",
 
     // install.html: the guide to Cloudflare's form
     "ig.meta.title": "Installazione · One AI Memory",
@@ -57,18 +67,19 @@
     "ig.continue": "Continua su Cloudflare",
     "ig.keepOpen": "Si apre in una nuova scheda: tieni questa pagina aperta accanto.",
     "ig.back": "Torna alla pagina principale",
-    "cta.star": "Metti una stella su GitHub",
 
+    // A. the opening
     "live.alt":
-      "Illustrazione: Claude, ChatGPT, Codex, Cursor e Claude Code scrivono tutti nella stessa memoria privata, e ogni modifica viene salvata lì con chi l'ha fatta.",
-    "live.saving": " · scrive…",
-    "live.repo": "tuo-nome/memoria-ai",
-    "live.private": "privato",
+      "Illustrazione: Claude, ChatGPT e Codex scrivono a turno nella stessa nota della tua memoria, e ogni modifica viene salvata con chi l'ha fatta.",
+    "live.saving": "scrive…",
+    "live.summary": "Il sito portfolio, fatto con Astro.",
+    "live.via": "via: ChatGPT",
     "live.recent": "Modifiche recenti",
-    "live.newest": "dalla più recente",
-    "live.foot": "Ogni modifica viene salvata con chi l'ha fatta, e la puoi leggere su GitHub.",
     "writer.claudeWork": "Claude lavoro",
+    "works.label": "Funziona con",
+    "ai.other": "Zed, Warp, Raycast, Devin…",
 
+    // B. the difference
     "diff.eyebrow": "La differenza",
     "diff.title": "Basta ricominciare da zero",
     "diff.lede": "La stessa richiesta in una nuova chat, una settimana dopo.",
@@ -77,10 +88,104 @@
     "diff.ctx": "nuova chat, una settimana dopo",
     "diff.user": "Riprendiamo il sito web.",
     "diff.without.answer": "Certo! Prima raccontami: che framework usa, dov'è ospitato e cosa resta da fare?",
+    "diff.again": "…e rispieghi tutto da capo.",
+    "diff.reading": "Legge la tua memoria…",
     "diff.read": "Ha letto la tua memoria",
     "diff.with.answer":
       "Riprendo da martedì su Claude: ora tocca al modulo di contatto. Come dicono le tue regole, uso pnpm e faccio il deploy solo dal branch main.",
+    "diff.knows": "Sa già tutto.",
 
+    // C. see it work
+    "see.eyebrow": "In pratica",
+    "see.title": "Vedilo all'opera",
+    "see.lede":
+      "Ecco il viaggio di una regola: da Claude, nella tua memoria, fino a ChatGPT in una chat successiva.",
+    "see.tag": "Esempio illustrativo",
+    "see.you": "Tu:",
+    "see.c.ctx": "account di lavoro",
+    "see.c.user": "Da ora in poi in questo progetto usiamo pnpm.",
+    "see.c.wrote": "Ha scritto nella tua memoria",
+    "see.c.answer": "Fatto. L'ho salvato in progetti/sito-web.md, così lo trovano anche gli altri assistenti.",
+    "see.c.composer": "Rispondi a Claude…",
+    "see.m.path": "progetti/sito-web.md",
+    "see.m.title": "Sito web",
+    "see.m.rules": "Regole del progetto",
+    "see.m.r1": "Fai il deploy solo dal branch main.",
+    "see.m.r2": "Le immagini vanno in public/img.",
+    "see.m.r3": "Usa pnpm, non npm.",
+    "see.m.new": "nuova",
+    "see.m.via": "via: Claude lavoro · Claude",
+    "see.m.when": "adesso",
+    "see.g.ctx": "più tardi, nuova chat",
+    "see.g.user": "Installa le dipendenze.",
+    "see.g.answer": "La tua memoria dice che questo progetto usa pnpm, non npm, quindi il comando da lanciare è questo:",
+    "see.g.copy": "Copia",
+    "see.g.composer": "Scrivi a ChatGPT…",
+    "see.steps": "I passi dell'esempio",
+    "see.s1": "Lo dici a Claude una volta",
+    "see.s2": "Viene salvato nella tua memoria",
+    "see.s3": "ChatGPT lo ritrova più tardi",
+    "loop.pause": "Pausa",
+    "loop.resume": "Riprendi",
+
+    // D. every change, signed
+    "inks.eyebrow": "Ogni modifica, firmata",
+    "inks.title": "Ogni assistente scrive con il suo inchiostro",
+    "inks.lede":
+      "Ogni modifica dice chi l'ha fatta, da quale app e quando. Leggi la cronologia, confronta le versioni, annulla quello che non ti piace.",
+    "inks.p1": "Ogni versione resta nel tuo GitHub",
+    "inks.p2": "«via: Claude lavoro · Claude» su ogni modifica",
+    "inks.p3": "Annulli qualsiasi modifica in due clic",
+    "inks.today": "Oggi",
+    "inks.modified": "· modificata",
+    "inks.hunk": "@@ Stato",
+    "inks.removed": "Tolto:",
+    "inks.added": "Aggiunto:",
+    "inks.del": "Il modulo di contatto è in corso.",
+    "inks.add": "Il modulo di contatto è finito e testato.",
+    "inks.same": "Prossimo passo: la sezione blog.",
+    "inks.open": "Apri la nota",
+    "inks.undo": "Annulla questa modifica",
+    "inks.undoConfirm": "Clicca di nuovo per annullarla",
+    "inks.undone": "Annullata",
+    "inks.undoneNote": "Modifica annullata. Qui è solo una prova: non è cambiato niente, e tra poco torna com'era.",
+    "feed.pnpm": "Aggiunge la regola su pnpm",
+    "feed.status": "Aggiorna lo stato del progetto",
+    "feed.ci": "Annota perché il test CI fallisce",
+    "feed.deploy": "Aggiunge la checklist del deploy",
+
+    // E. you stay in charge
+    "decide.eyebrow": "Decidi tu",
+    "decide.title": "Le regole che contano aspettano il tuo OK",
+    "decide.lede":
+      "Gli assistenti possono proporre una regola per tutti o una modifica a una nota protetta. Non cambia niente finché non approvi.",
+    "decide.p1": "Approvi, modifichi o scarti ogni proposta",
+    "decide.p2": "Le note protette cambiano solo con il tuo OK",
+    "decide.p3": "Password e chiavi vengono fermate prima di essere salvate",
+    "decide.proposes": "propone una regola globale",
+    "decide.when": "oggi, 10:42",
+    "decide.quote": "«Prima di eliminare un file, chiedimelo sempre.»",
+    "decide.context": "Quando: sempre · Perché: l'hai chiesto due volte questa settimana",
+    "decide.preview": "Così diventerà context.md › Regole",
+    "decide.r1": "Sii conciso: prima la risposta, poi i dettagli.",
+    "decide.r2":
+      "Prima di eliminare un file, chiedimelo sempre. Quando: sempre. Perché: l'hai chiesto due volte questa settimana.",
+    "decide.original": "Testo originale della proposta",
+    "decide.originalText": "D'ora in poi chiedimi prima di eliminare qualsiasi file.",
+    "decide.keyApprove": "approva ·",
+    "decide.keyDiscard": "scarta",
+    "decide.discard": "Scarta",
+    "decide.edit": "Modifica",
+    "decide.approve": "Approva",
+    "decide.rule": "Prima di eliminare un file, chiedimelo sempre.",
+    "decide.approvedLabel": "Approvata adesso",
+    "decide.approvedMeta": "oggi, 10:43 · ora in context.md › Regole",
+    "decide.discardedLabel": "Scartata adesso",
+    "decide.discardedMeta": "In context.md non è cambiato niente",
+    "decide.editingLabel": "Modifichi la proposta",
+    "decide.editingMeta": "Cambia le parole, poi approva.",
+
+    // who it's for
     "who.eyebrow": "Per chi è",
     "who.title": "Fa per te?",
     "who.lede": "Sì, se usi più di un assistente AI e non ne puoi più di ripeterti.",
@@ -99,66 +204,29 @@
     "who.not.text":
       "ti serve una memoria condivisa da un team, un servizio di memoria per gli agenti che stai costruendo, o uno strumento che registra da solo ogni chat. Qui sono i tuoi assistenti a salvare ciò che conta, seguendo le regole che dai loro.",
 
-    "see.eyebrow": "In pratica",
-    "see.title": "Vedilo all'opera",
-    "see.lede":
-      "Ecco il viaggio di una regola: da Claude, nella tua memoria, fino a ChatGPT in una chat successiva.",
-    "see.tag": "Esempio illustrativo",
-    "see.you": "Tu:",
-    "see.c.ctx": "account di lavoro",
-    "see.c.user": "Da ora in poi in questo progetto usiamo pnpm.",
-    "see.c.answer": "Fatto. L'ho salvato in progetti/sito-web.md, così lo trovano anche gli altri assistenti.",
-    "see.c.composer": "Rispondi a Claude…",
-    "see.m.path": "progetti/sito-web.md",
-    "see.m.title": "Sito web",
-    "see.m.rules": "Regole del progetto",
-    "see.m.r1": "Fai il deploy solo dal branch main.",
-    "see.m.r2": "Le immagini vanno in public/img.",
-    "see.m.r3": "Usa pnpm, non npm.",
-    "see.m.new": "nuova",
-    "see.m.via": "via: Claude lavoro · Claude",
-    "see.m.when": "adesso",
-    "see.g.ctx": "più tardi, nuova chat",
-    "see.g.user": "Installa le dipendenze.",
-    "see.g.answer": "La tua memoria dice che questo progetto usa pnpm, non npm, quindi il comando da lanciare è questo:",
-    "see.g.composer": "Scrivi a ChatGPT…",
-    "see.steps": "I passi dell'esempio",
-    "see.s1": "Lo dici a Claude una volta",
-    "see.s2": "Viene salvato nella tua memoria",
-    "see.s3": "ChatGPT lo ritrova più tardi",
-
+    // F. how it works
     "how.eyebrow": "Installazione",
     "how.title": "Come funziona",
     "how.lede": "Tre passi. Niente da installare sul computer, nessun token o chiave da copiare.",
     "art1.value": "mario-rossi",
-    "art1.hint": "Il tuo nome utente GitHub",
     "how.s1.title": "Premi il pulsante",
     "how.s1.text":
       "Si apre Cloudflare: copia il progetto nel tuo GitHub e crea il tuo server. Ti chiede una cosa sola, il tuo nome utente GitHub: solo quell'account potrà entrare.",
     "art2.url": "one-ai-memory.tuo-nome.workers.dev",
     "art2.s1": "Collega GitHub",
     "art2.s2": "Crea la memoria",
-    "art2.private": "privata",
     "art2.s3": "Presentati",
     "art2.s4": "Collega gli assistenti",
     "how.s2.title": "Apri il tuo indirizzo",
     "how.s2.text":
-      "Alla fine Cloudflare ti mostra un indirizzo che finisce con .workers.dev. Aprilo: l'installazione guidata ti fa creare su GitHub, in pochi clic, la tua app e il repository privato della memoria. Poi ti chiede come ti chiami e quali regole valgono per tutti gli assistenti.",
-    "art3.term": "Terminale",
+      "Alla fine Cloudflare ti mostra un indirizzo che finisce con .workers.dev. Aprilo: l'installazione guidata crea la tua app e il repository privato della memoria, poi ti chiede come ti chiami e quali sono le tue regole.",
     "art3.connected": "Collegato",
     "how.s3.title": "Collega gli assistenti",
     "how.s3.text":
-      "Claude con un clic, una volta per account. Per gli altri c'è un pulsante di installazione, un comando pronto da copiare o qualche passo guidato. La prima volta dai un nome al collegamento e scegli se l'assistente può anche scrivere.",
+      "Claude con un clic. Per gli altri c'è un pulsante di installazione, un comando pronto da copiare o qualche passo guidato. Scegli tu se ognuno può anche scrivere.",
     "how.resume": "Ti fermi a metà? Riapri il tuo indirizzo e riparti da dove eri.",
 
-    "ai.eyebrow": "Compatibilità",
-    "ai.title": "Con quali assistenti funziona",
-    "ai.lede": "Con questi, e con ogni altra app che si collega ai server MCP sul web. Tutti ricevono le stesse regole, nello stesso modo.",
-    "ai.claude": "web, desktop e telefono",
-    "ai.other": "Zed, Warp, Raycast, Devin…",
-    "ai.note":
-      "Più account Claude? Ognuno ha il suo collegamento, con il suo nome. Con ChatGPT il collegamento completo c'è sui piani Business, Enterprise ed Edu.",
-
+    // trust
     "trust.eyebrow": "Privacy",
     "trust.title": "Perché fidarsi",
     "trust.lede": "La memoria è tua in ogni senso: dove sta, chi la legge, cosa ci finisce dentro.",
@@ -167,7 +235,7 @@
       "Le note sono semplici file di testo in un repository privato del tuo GitHub: le leggi, le modifichi, le apri in Obsidian. Un repository pubblico viene rifiutato.",
     "trust.commit.title": "Ogni modifica resta",
     "trust.commit.text":
-      "Ognuna dice da dove arriva, per esempio «via: Claude lavoro · Claude». Non si perde niente: la cronologia conserva ogni versione, e puoi annullare qualsiasi modifica.",
+      "Ognuna dice da dove arriva, per esempio «via: Claude lavoro · Claude». La cronologia conserva ogni versione, e puoi annullare qualsiasi modifica.",
     "trust.server.title": "Il server è sul tuo Cloudflare",
     "trust.server.text":
       "Gira sul tuo account, non su quello di qualcun altro. Il progetto non ha un server suo da cui passano le tue note, e non c'è nessun abbonamento.",
@@ -176,18 +244,22 @@
       "Solo il tuo account GitHub può aprire la memoria e collegare un assistente. Ogni collegamento chiede il tuo consenso, e lo revochi con un clic.",
     "trust.sensitive.title": "Niente dati sensibili",
     "trust.sensitive.text":
-      "Password, chiavi API, token, numeri di carta, IBAN e codici fiscali vengono bloccati prima di finire in memoria. Se vuoi salvarne uno lo stesso, l'ultima parola è tua.",
+      "Password, chiavi API, token, numeri di carta, IBAN e codici fiscali vengono bloccati prima di finire in memoria. L'ultima parola è tua.",
     "trust.open.title": "Open source",
     "trust.open.text":
       'Il codice è pubblico, con licenza MIT: puoi leggere cosa fa, verificarlo e migliorarlo, <a href="https://github.com/AndrianLeah/one-ai-memory">su GitHub</a>.',
 
+    // questions
     "faq.eyebrow": "Domande",
     "faq.title": "Domande frequenti",
     "faq.readme":
-      'Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> su GitHub spiega il resto. Per come funziona dentro, compresa l\'installazione manuale, vedi i <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md">dettagli tecnici</a>.',
+      'Il <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> su GitHub spiega il resto, compresa l\'installazione manuale.',
     "faq.why.q": "In cosa è diverso dalla memoria di ChatGPT o di Claude?",
     "faq.why.a":
       "La memoria di ogni app resta dentro quell'app: quello che ricorda ChatGPT, Claude non lo sa, e un assistente nel tuo editor di codice parte da zero. Qui tutti gli assistenti condividono la stessa memoria, ed è tua: puoi leggere e correggere ogni nota, approvi tu le regole e decidi cosa può cambiare ogni assistente.",
+    "faq.apps.q": "Con quali assistenti funziona?",
+    "faq.apps.a":
+      "Claude (sul web, sul computer e sul telefono), ChatGPT, Codex, Claude Code, Cursor, Grok Build, VS Code con Copilot, Gemini CLI, Antigravity e LM Studio, e ogni altra app che si collega ai server MCP sul web, come Zed, Warp, Raycast o Devin. Tutti ricevono le stesse regole, nello stesso modo. Con ChatGPT il collegamento completo c'è sui piani Business, Enterprise ed Edu.",
     "faq.cost.q": "Quanto costa?",
     "faq.cost.a":
       "Niente. One AI Memory è gratuito e open source, e per l'uso personale bastano i piani gratuiti di GitHub e di Cloudflare.",
@@ -213,64 +285,34 @@
     "faq.terminal.a":
       'Clona il repository e, con Node 22.18 o più recente, esegui <code>npm install</code> e poi <code>npm run setup</code>. I <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md#manual-installation">dettagli tecnici</a> spiegano anche l\'installazione manuale.',
 
+    // the invitation and the footer
     "end.title": "Bastano tre minuti",
     "end.motto": "Come uno scoiattolo, mette da parte ciò che conta e lo ritrova quando serve.",
+    "end.need":
+      'Gratis: servono solo un account <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> e uno <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a>.',
     "end.star": "Se ti è utile, una stella su GitHub aiuta altre persone a trovarlo.",
     "footer.by": "Creato da Andrian Leah",
     "footer.license": "Licenza MIT",
     "footer.note": "Nessun tracciamento.",
 
-    // The two Pause buttons keep one name: aria-pressed="true" says the animation is paused.
-    "loop.feed": "Metti in pausa l'animazione della memoria",
-    "loop.story": "Metti in pausa l'esempio",
-    "loop.short": "Pausa",
-
     // Written by this script (see EN below).
-    "feed.age0": "adesso",
-    "feed.age1": "4 minuti fa",
-    "feed.age2": "18 minuti fa",
-    "feed.age3": "1 ora fa",
-    "feed.age4": "ieri",
-    "feed.gradle": "Aggiunge una lezione su Gradle",
-    "feed.status": "Aggiorna lo stato del progetto",
-    "feed.ci": "Annota perché il test CI fallisce",
-    "feed.api": "Regola per i nomi delle API",
-    "feed.release": "Salva la checklist del rilascio",
-    "feed.s1": "Registra una scelta sul database",
-    "feed.s2": "Regola per i messaggi di commit",
-    "feed.s3": "Annota il nuovo endpoint API",
-    "feed.s4": "Riassume la riunione di oggi",
-    "feed.s5": "Salva le note sul setup del server",
-    "feed.s6": "Aggiunge una lezione su Docker",
-    "feed.s7": "Aggiorna i prossimi passi",
-    "feed.s8": "Propone una regola per le review"
+    "feed.now": "adesso",
+    "feed.minutes": "{n} minuti fa"
   };
 
-  // The English of the texts this script writes itself: the hero feed.
+  // The English of the texts this script writes itself: the opening's recent changes and the
+  // undo note.
   var EN = {
     "writer.claudeWork": "Claude work",
     "writer.chatgpt": "ChatGPT",
     "writer.codex": "Codex",
-    "writer.cursor": "Cursor",
-    "writer.claudeCode": "Claude Code",
-    "feed.age0": "just now",
-    "feed.age1": "4 minutes ago",
-    "feed.age2": "18 minutes ago",
-    "feed.age3": "1 hour ago",
-    "feed.age4": "yesterday",
-    "feed.gradle": "Adds a lesson about Gradle",
+    "feed.pnpm": "Adds the rule on pnpm",
     "feed.status": "Updates the project status",
     "feed.ci": "Notes why the CI test fails",
-    "feed.api": "Adds a rule for API names",
-    "feed.release": "Saves the release checklist",
-    "feed.s1": "Records a database decision",
-    "feed.s2": "Adds a rule for commit messages",
-    "feed.s3": "Notes the new API endpoint",
-    "feed.s4": "Sums up today's meeting",
-    "feed.s5": "Saves the server setup notes",
-    "feed.s6": "Adds a lesson about Docker",
-    "feed.s7": "Updates the next steps",
-    "feed.s8": "Proposes a rule for reviews"
+    "feed.deploy": "Adds the deploy checklist",
+    "feed.now": "just now",
+    "feed.minutes": "{n} minutes ago",
+    "inks.undoneNote": "Change undone. This is only a try-out: nothing was changed, and it comes back in a moment."
   };
 
   function has(dict, key) {
@@ -301,6 +343,10 @@
 
   function each(list, fn) {
     for (var i = 0; i < list.length; i++) fn(list[i], i);
+  }
+
+  function later(fn, ms) {
+    return window.setTimeout(fn, ms);
   }
 
   /* ---- theme ------------------------------------------------------------------------------ */
@@ -408,12 +454,13 @@
   /* ---- motion: shared pieces -------------------------------------------------------------- */
 
   var motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  var canObserve = "IntersectionObserver" in window;
 
   function reducedMotion() {
     return !!(motionQuery && motionQuery.matches);
   }
 
-  // True when enough of a block is on screen: a share of it, or of the screen for tall blocks.
+  // True when enough of a block is on screen: a share of it, or half the screen for tall blocks.
   function onScreen(entry, share) {
     if (!entry.isIntersecting) return false;
     return entry.intersectionRatio >= share || entry.intersectionRect.height >= window.innerHeight * 0.5;
@@ -421,45 +468,46 @@
 
   var THRESHOLDS = [0, 0.1, 0.2, 0.25, 0.3, 0.4, 0.5];
 
-  // A4-A7: each [data-reveal] block gets .is-visible once, when enough of it shows.
-  function setupReveals() {
-    var blocks = document.querySelectorAll("[data-reveal]");
-    if (!("IntersectionObserver" in window)) {
-      each(blocks, function (block) {
-        block.classList.add("is-visible");
-      });
+  // Calls fn once, the first time `share` of the element is on screen (sections start at 40%).
+  function whenSeen(el, share, fn) {
+    if (!canObserve) {
+      fn();
       return;
     }
     var observer = new IntersectionObserver(
       function (entries) {
         each(entries, function (entry) {
-          var share = parseFloat(entry.target.getAttribute("data-reveal")) || 0.25;
-          if (onScreen(entry, share)) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
+          if (!onScreen(entry, share)) return;
+          observer.disconnect();
+          fn();
         });
       },
       { threshold: THRESHOLDS }
     );
-    each(blocks, function (block) {
-      observer.observe(block);
+    observer.observe(el);
+  }
+
+  // F and install.html: each [data-reveal] block gets .is-visible once, when enough of it shows.
+  function setupReveals() {
+    each(document.querySelectorAll("[data-reveal]"), function (block) {
+      whenSeen(block, parseFloat(block.getAttribute("data-reveal")) || 0.4, function () {
+        block.classList.add("is-visible");
+      });
     });
   }
 
   /*
-   * A loop that runs only while it is on screen, the tab is visible, motion is welcome and
-   * the visitor has not pressed Pause. Otherwise its element gets .is-paused, which freezes
-   * its CSS animations where they are.
-   * The Pause button is a toggle: its name stays "Pause…" and aria-pressed="true" means paused
-   * (the icon turns to play).
+   * A loop that runs only while it is on screen, the tab is visible, motion is welcome, the
+   * pointer is not on it and the visitor has not pressed Pause. Otherwise its element gets
+   * .is-paused. The Pause button reads "Pause" or "Resume" (data-paused shows the second).
    */
   function makeLoop(el, button, hooks) {
     var wanted = true;
-    var inView = !("IntersectionObserver" in window);
+    var held = false;
+    var inView = !canObserve;
 
     function running() {
-      return wanted && inView && !document.hidden && !reducedMotion();
+      return wanted && !held && inView && !document.hidden && !reducedMotion();
     }
 
     function sync() {
@@ -470,7 +518,9 @@
     }
 
     function paint() {
-      if (button) button.setAttribute("aria-pressed", String(!wanted));
+      if (!button) return;
+      if (wanted) button.removeAttribute("data-paused");
+      else button.setAttribute("data-paused", "");
     }
 
     function setWanted(next) {
@@ -497,160 +547,279 @@
 
     paint();
     sync();
-    return { sync: sync, running: running, setWanted: setWanted };
+    return {
+      sync: sync,
+      running: running,
+      setWanted: setWanted,
+      hold: function (next) {
+        held = next;
+        sync();
+      }
+    };
   }
 
-  /* ---- A2: the live memory feed in the hero ------------------------------------------------- */
-
-  // Badge color and initials of each assistant.
-  var WRITERS = {
-    claudeWork: ["b-claude", "Cl"],
-    chatgpt: ["b-chatgpt", "GPT"],
-    codex: ["b-codex", "Cx"],
-    cursor: ["b-cursor", "Cu"],
-    claudeCode: ["b-code", "</>"]
-  };
-  // Who writes next, in turn, and the eight sample commits they cycle through.
-  var TURNS = ["claudeWork", "codex", "cursor", "claudeCode", "chatgpt"];
-  var SAMPLES = ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8"];
-  var VISIBLE_ROWS = 5;
-  var FEED_START = 1200;
-
-  function setupFeed(live) {
-    var list = live.querySelector(".feed");
-    var button = live.querySelector("[data-loop-toggle]");
-    var lanes = {};
-    each(live.querySelectorAll(".lane"), function (lane) {
-      lanes[lane.getAttribute("data-writer")] = lane;
-    });
-
-    var turn = 0;
-    var busy = false; // a commit is on its way (4.2 s)
-    var slid = false; // ...and its row has already slid in
-    var started = false;
-    var writing = null;
-
-    function span(className, text) {
-      var el = document.createElement("span");
-      el.className = className;
-      if (text) el.textContent = text;
-      return el;
-    }
-
-    // Texts of the rows, in the current language. Ages go by position: the newest is "just now".
-    function paint() {
-      var shift = busy && !slid ? 1 : 0;
-      each(list.children, function (row, i) {
-        var age = Math.max(0, i - shift);
-        if (age >= VISIBLE_ROWS) return;
-        row.querySelector(".commit-msg").textContent = t("feed." + row.getAttribute("data-msg"));
-        row.querySelector(".commit-meta").textContent =
-          t("writer." + row.getAttribute("data-writer")) + " · " + t("feed.age" + age);
-      });
-    }
-
-    // The page's static picture (no motion): the newest row highlighted, its wire lit.
-    function showStatic(on) {
-      var newest = list.firstElementChild;
-      each(list.children, function (row) {
-        row.classList.toggle("is-hl", on && row === newest);
-      });
-      each(live.querySelectorAll(".lane"), function (lane) {
-        lane.classList.toggle("is-last", on && !!newest && lane.getAttribute("data-writer") === newest.getAttribute("data-writer"));
-      });
-    }
-
-    function commit() {
-      var writer = TURNS[turn % TURNS.length];
-      var msg = SAMPLES[turn % SAMPLES.length];
-      turn++;
-      busy = true;
-      slid = false;
-
-      var row = document.createElement("li");
-      row.className = "commit";
-      row.setAttribute("data-writer", writer);
-      row.setAttribute("data-msg", msg);
-      var text = span("commit-text");
-      text.appendChild(span("commit-msg"));
-      text.appendChild(span("commit-meta"));
-      row.appendChild(span("commit-hl"));
-      row.appendChild(span("badge " + WRITERS[writer][0], WRITERS[writer][1]));
-      row.appendChild(text);
-
-      list.insertBefore(row, list.firstChild);
-      var leaving = list.children[VISIBLE_ROWS];
-      if (leaving) leaving.classList.add("is-leaving");
-      paint();
-
-      // The CSS does the rest: wire, dot, ring, slide, fade (see styles.css, A2).
-      writing = lanes[writer];
-      row.classList.add("is-entering");
-      list.classList.add("is-shifting");
-      writing.classList.add("is-writing");
-    }
-
-    function finish() {
-      while (list.children.length > VISIBLE_ROWS) list.removeChild(list.lastElementChild);
-      each(list.querySelectorAll(".is-entering"), function (row) {
-        row.classList.remove("is-entering");
-      });
-      list.classList.remove("is-shifting");
-      if (writing) writing.classList.remove("is-writing");
-      writing = null;
-      busy = false;
-      slid = false;
-      void list.offsetWidth; // so the same classes start their animations afresh next time
-    }
-
-    // The rows slide 1.1 s into the commit: that's when the ages move along.
-    list.addEventListener("animationstart", function (event) {
-      if (event.target !== list) return;
-      slid = true;
-      paint();
-    });
-
-    // A commit ends when its wire has finished (4.2 s); then the next writer's turn.
-    live.addEventListener("animationend", function (event) {
-      if (event.animationName !== "wire-lit" || !event.target.classList.contains("wire-on")) return;
-      finish();
-      if (loop.running()) commit();
-    });
-
-    var loop = makeLoop(live, button, {
-      run: function () {
-        if (started && !busy) commit();
+  // A countdown that can stop and go on from where it was.
+  function makeTimer(fn) {
+    var id = 0;
+    var due = 0;
+    var left = 0;
+    return {
+      start: function (ms) {
+        window.clearTimeout(id);
+        left = ms;
+        due = Date.now() + ms;
+        id = later(function () {
+          id = 0;
+          left = 0;
+          fn();
+        }, ms);
       },
-      stop: function () {}
+      pause: function () {
+        if (!id) return;
+        window.clearTimeout(id);
+        id = 0;
+        left = Math.max(0, due - Date.now());
+      },
+      resume: function () {
+        if (id || !left) return;
+        this.start(left);
+      },
+      clear: function () {
+        window.clearTimeout(id);
+        id = 0;
+        left = 0;
+      },
+      active: function () {
+        return !!id;
+      }
+    };
+  }
+
+  /* ---- A. the opening: one sheet, many inks ------------------------------------------------- */
+
+  // Three turns of 4 s: Claude updates the status, ChatGPT adds the rule, Codex the checklist.
+  // Each row: [subject, writer, ink, minutes ago]. Step 1 is the page's static picture.
+  var TURNS = [
+    [["status", "claudeWork", "claude", 0], ["ci", "codex", "codex", 14]],
+    [["pnpm", "chatgpt", "chatgpt", 0], ["status", "claudeWork", "claude", 4], ["ci", "codex", "codex", 18]],
+    [["deploy", "codex", "codex", 0], ["pnpm", "chatgpt", "chatgpt", 4], ["status", "claudeWork", "claude", 8]]
+  ];
+  var TURN_MS = 4000;
+  var ROUNDS = 3;
+
+  function setupScene(scene) {
+    var list = scene.querySelector("[data-changes]");
+    var step = 1;
+    var turns = 0;
+    var begun = false;
+    var timer = makeTimer(next);
+
+    function el(tag, className) {
+      var node = document.createElement(tag);
+      node.className = className;
+      return node;
+    }
+
+    function setRow(item, row) {
+      item.setAttribute("data-msg", row[0]);
+      item.setAttribute("data-who", row[1]);
+      item.setAttribute("data-ink", row[2]);
+      item.setAttribute("data-age", String(row[3]));
+    }
+
+    function makeRow(row) {
+      var item = el("li", "change");
+      var clip = el("div", "change-clip");
+      var line = el("div", "change-row");
+      var text = el("span", "change-text");
+      text.appendChild(el("span", "change-subject"));
+      text.appendChild(el("span", "change-meta"));
+      line.appendChild(el("span", "change-ink"));
+      line.appendChild(text);
+      clip.appendChild(line);
+      item.appendChild(clip);
+      setRow(item, row);
+      return item;
+    }
+
+    // The rows' texts in the current language.
+    function paint() {
+      each(list.children, function (item) {
+        var age = Number(item.getAttribute("data-age"));
+        item.querySelector(".change-subject").textContent = t("feed." + item.getAttribute("data-msg"));
+        item.querySelector(".change-meta").textContent =
+          t("writer." + item.getAttribute("data-who")) + " · " + (age ? t("feed.minutes").replace("{n}", age) : t("feed.now"));
+      });
+    }
+
+    function build(rows) {
+      while (list.firstChild) list.removeChild(list.firstChild);
+      each(rows, function (row) {
+        list.appendChild(makeRow(row));
+      });
+      paint();
+    }
+
+    function show(next) {
+      step = next;
+      scene.setAttribute("data-step", String(next));
+      var rows = TURNS[next];
+      if (next === 0) {
+        // A new round: the list starts again, under a quick fade.
+        list.classList.add("is-swapping");
+        later(function () {
+          build(rows);
+          list.classList.remove("is-swapping");
+        }, 150);
+        return;
+      }
+      // The new change comes in at the top; the others move down and get older; the last goes.
+      var fresh = makeRow(rows[0]);
+      fresh.classList.add("is-entering");
+      list.insertBefore(fresh, list.firstChild);
+      each(list.children, function (item, i) {
+        if (i === 0) return;
+        if (i < rows.length) setRow(item, rows[i]);
+        else item.classList.add("is-leaving");
+      });
+      paint();
+      later(function () {
+        each(list.querySelectorAll(".is-leaving"), function (item) {
+          list.removeChild(item);
+        });
+        fresh.classList.remove("is-entering");
+      }, 320);
+    }
+
+    function next() {
+      turns++;
+      show((step + 1) % TURNS.length);
+      // Three rounds, then it rests on ChatGPT's turn, the page's static picture.
+      if (turns < ROUNDS * TURNS.length) timer.start(TURN_MS);
+    }
+
+    var loop = makeLoop(scene, null, {
+      run: function () {
+        if (turns >= ROUNDS * TURNS.length || timer.active()) return;
+        if (begun) {
+          timer.resume();
+          return;
+        }
+        begun = true;
+        timer.start(TURN_MS);
+      },
+      stop: function () {
+        timer.pause();
+      }
+    });
+    scene.addEventListener("mouseenter", function () {
+      loop.hold(true);
+    });
+    scene.addEventListener("mouseleave", function () {
+      loop.hold(false);
     });
 
     onLang.push(paint);
-    paint();
-    showStatic(reducedMotion());
-
-    window.setTimeout(function () {
-      started = true;
-      loop.sync();
-    }, FEED_START);
+    build(TURNS[1]);
 
     return {
       loop: loop,
       motionChanged: function () {
-        if (reducedMotion()) finish();
-        showStatic(reducedMotion());
+        if (reducedMotion()) {
+          timer.clear();
+          turns = ROUNDS * TURNS.length;
+          scene.setAttribute("data-step", "1");
+          step = 1;
+          build(TURNS[1]);
+        }
         loop.sync();
       }
     };
   }
 
-  /* ---- A3: "See it work", the story of one rule ----------------------------------------------- */
+  /* ---- B. the difference: who starts from zero and who already knows ------------------------ */
 
-  // Milliseconds. Steps: tell Claude, it lands in the memory, ChatGPT finds it.
-  var STEP_START = [0, 2400, 3600];
-  var STEP_END = [2400, 3600, 5500];
-  var HOLD_END = 9500; // the full story stays on screen 4 s, then the panels fade out...
-  var RESET_AT = 9900; // ...go back to their start while hidden...
-  var CYCLE = 10300; // ...and fade back in.
+  function setupDiff(grid) {
+    if (reducedMotion() || !canObserve) return;
+    var without = grid.querySelector(".diff-without");
+    var withIt = grid.querySelector(".diff-with");
+    var typingAnswer = withIt.querySelector("[data-type-words]");
+    grid.setAttribute("data-play", "");
+
+    function shown(el, on) {
+      if (el) el.classList.toggle("is-shown", on !== false);
+    }
+
+    // The answer writes itself a word every 40 ms. A change of language mid-way rewrites the
+    // text whole, which simply ends the typing.
+    function typeWords(el, done) {
+      var text = el.textContent;
+      while (el.firstChild) el.removeChild(el.firstChild);
+      each(text.split(/(\s+)/), function (part) {
+        if (/^\s*$/.test(part)) {
+          el.appendChild(document.createTextNode(part));
+          return;
+        }
+        var word = document.createElement("span");
+        word.className = "word";
+        word.textContent = part;
+        el.appendChild(word);
+      });
+      var caret = document.createElement("span");
+      caret.className = "type-caret";
+      caret.setAttribute("aria-hidden", "true");
+      el.appendChild(caret);
+      var words = el.querySelectorAll(".word");
+      var i = 0;
+      (function tick() {
+        if (!el.contains(caret)) return done();
+        if (i < words.length) {
+          words[i++].classList.add("is-shown");
+          later(tick, 40);
+          return;
+        }
+        el.textContent = text;
+        done();
+      })();
+    }
+
+    whenSeen(grid, 0.4, function () {
+      shown(without.querySelector(".bubble"));
+      shown(withIt.querySelector(".bubble"));
+      var tool = withIt.querySelector(".tool");
+      later(function () {
+        shown(without.querySelector(".typing"));
+        tool.classList.add("is-reading");
+        shown(tool);
+      }, 300);
+      later(function () {
+        tool.classList.remove("is-reading");
+        shown(withIt.querySelector(".reply"));
+        typeWords(typingAnswer, function () {
+          shown(withIt.querySelector(".diff-outcome"));
+        });
+      }, 900);
+      later(function () {
+        shown(without.querySelector(".typing"), false);
+        shown(without.querySelector(".reply"));
+      }, 1200);
+      later(function () {
+        shown(without.querySelector(".diff-outcome"));
+      }, 1800);
+      later(function () {
+        if (withIt.querySelector(".diff-outcome.is-shown")) grid.removeAttribute("data-play");
+      }, 3200);
+    });
+  }
+
+  /* ---- C. see it work: the journey of one rule ------------------------------------------------ */
+
+  // Milliseconds. Steps of 4 s: tell Claude, it lands in the memory, ChatGPT finds it.
+  var STEP_START = [0, 4000, 8000];
+  var STEP_END = [4000, 8000, 11400];
+  var HOLD_END = 11400; // the whole story shows, then the panels fade out...
+  var RESET_AT = 11800; // ...go back to their start while hidden...
+  var CYCLE = 12000; // ...and fade back in.
 
   function setupStory(story) {
     var button = document.querySelector("[data-story-toggle]");
@@ -662,8 +831,8 @@
     var steps = story.querySelectorAll("[data-step]");
     var fills = [];
     var drawn = [];
-    each(steps, function (step, i) {
-      fills.push(step.querySelector(".bar-fill"));
+    each(steps, function (step) {
+      fills.push(step.querySelector(".story-fill"));
       drawn.push(null);
     });
 
@@ -671,9 +840,9 @@
     var last = 0;
     var frame = 0;
     var wasReset = false;
-    var shownStep = -1; // the step that has aria-current now
+    var shownStep = -1;
 
-    // Draws the story as it is `at` ms into the cycle (-1: before it starts).
+    // Draws the story as it is `at` ms into the round (-1: before it starts).
     function render(at) {
       var resetting = at >= RESET_AT;
       var now = resetting ? -1 : at;
@@ -686,13 +855,14 @@
       });
 
       var current = now < STEP_END[0] ? 0 : now < STEP_END[1] ? 1 : 2;
-      var stepChanged = current !== shownStep;
-      shownStep = current;
-      each(steps, function (step, i) {
-        if (stepChanged) {
+      if (current !== shownStep) {
+        shownStep = current;
+        each(steps, function (step, i) {
           if (i === current) step.setAttribute("aria-current", "step");
           else step.removeAttribute("aria-current");
-        }
+        });
+      }
+      each(steps, function (step, i) {
         var share = (now - STEP_START[i]) / (STEP_END[i] - STEP_START[i]);
         share = Math.round(Math.min(1, Math.max(0, share)) * 1000) / 1000;
         if (fills[i] && drawn[i] !== share) {
@@ -726,7 +896,7 @@
       stop: function () {
         if (frame) window.cancelAnimationFrame(frame);
         frame = 0;
-        // Never rest on the fade between two cycles: show the whole story instead.
+        // Never rest on the fade between two rounds: show the whole story instead.
         if (time >= HOLD_END) {
           time = STEP_END[2] - 1;
           render(time);
@@ -734,14 +904,25 @@
       }
     });
 
-    // A step button shows the end of that step (the last moment that is still that step) and
-    // pauses the story there. The page ships them disabled, for visitors without JavaScript.
+    // A step button shows the end of that step and stops the story there; the arrow keys move
+    // between the steps. The page ships them disabled, for visitors without JavaScript.
+    function goTo(i) {
+      time = STEP_END[i] - 1;
+      render(time);
+      loop.setWanted(false);
+    }
+
     each(steps, function (step, i) {
       step.disabled = false;
       step.addEventListener("click", function () {
-        time = STEP_END[i] - 1;
-        render(time);
-        loop.setWanted(false);
+        goTo(i);
+      });
+      step.addEventListener("keydown", function (event) {
+        var to = event.key === "ArrowRight" ? i + 1 : event.key === "ArrowLeft" ? i - 1 : -1;
+        if (to < 0 || to >= steps.length) return;
+        event.preventDefault();
+        steps[to].focus();
+        goTo(to);
       });
     });
 
@@ -763,12 +944,168 @@
     };
   }
 
+  /* ---- D. every change signed, and undo as in the app ------------------------------------------ */
+
+  function setupInks(panel) {
+    var item = panel.querySelector("[data-undo-item]");
+    var button = panel.querySelector("[data-undo]");
+    var status = panel.querySelector("[data-inks-status]");
+    var body = item.querySelector(".today-body");
+    var row = item.querySelector(".today-row");
+    var confirmTimer = 0;
+    var backTimer = 0;
+
+    function setOpen(open) {
+      body.inert = !open;
+    }
+
+    // Undo asks once more, like the app; then the change closes and says "Undone". It is a
+    // try-out: nothing changes, and after 3 s it is back as it was.
+    button.addEventListener("click", function () {
+      if (!button.hasAttribute("data-confirm")) {
+        button.setAttribute("data-confirm", "");
+        confirmTimer = later(function () {
+          button.removeAttribute("data-confirm");
+        }, 4000);
+        return;
+      }
+      window.clearTimeout(confirmTimer);
+      button.removeAttribute("data-confirm");
+      item.classList.add("is-undone");
+      setOpen(false);
+      row.setAttribute("tabindex", "-1");
+      row.focus();
+      status.textContent = t("inks.undoneNote");
+      window.clearTimeout(backTimer);
+      backTimer = later(function () {
+        item.classList.remove("is-undone");
+        setOpen(true);
+        status.textContent = "";
+      }, 3000);
+    });
+
+    // The three changes come in, then Claude's opens on its comparison.
+    if (reducedMotion() || !canObserve) return;
+    panel.setAttribute("data-play", "");
+    item.classList.remove("today-open");
+    setOpen(false);
+    whenSeen(panel, 0.4, function () {
+      panel.classList.add("is-visible");
+      later(function () {
+        item.classList.add("today-open");
+        setOpen(true);
+      }, 600);
+      later(function () {
+        panel.removeAttribute("data-play");
+      }, 1400);
+    });
+  }
+
+  /* ---- E. you stay in charge: a proposal approved ------------------------------------------------ */
+
+  function setupProposal(panel) {
+    var card = panel.querySelector(".proposal-card-inner");
+    var result = panel.querySelector(".proposal-result-inner");
+    var approve = panel.querySelector('[data-decide="approved"]');
+    var timer = 0;
+    var pressed = null;
+
+    function set(state) {
+      panel.setAttribute("data-state", state);
+      card.inert = state !== "open";
+      result.inert = state === "open";
+    }
+
+    // Each button shows what it leaves behind; after 3 s the proposal is back.
+    function choose(state, from) {
+      window.clearTimeout(timer);
+      var hadFocus = !!from && document.activeElement === from;
+      pressed = from;
+      set(state);
+      if (hadFocus) {
+        result.setAttribute("tabindex", "-1");
+        result.focus();
+      }
+      timer = later(function () {
+        var refocus = document.activeElement === result;
+        set("open");
+        if (refocus && pressed) pressed.focus();
+      }, 3000);
+    }
+
+    each(panel.querySelectorAll("[data-decide]"), function (button) {
+      button.addEventListener("click", function () {
+        choose(button.getAttribute("data-decide"), button);
+      });
+    });
+
+    // A and S, as in the app, while the focus is in the proposal.
+    panel.addEventListener("keydown", function (event) {
+      if (panel.getAttribute("data-state") !== "open" || event.ctrlKey || event.metaKey || event.altKey) return;
+      var key = event.key.toLowerCase();
+      if (key !== "a" && key !== "s") return;
+      event.preventDefault();
+      var button = panel.querySelector('[data-decide="' + (key === "a" ? "approved" : "discarded") + '"]');
+      button.focus();
+      choose(button.getAttribute("data-decide"), button);
+    });
+
+    set("open");
+    if (reducedMotion() || !canObserve) return;
+    // Once in view: after 1.2 s Approve is pressed, and the proposal becomes a rule.
+    whenSeen(panel, 0.4, function () {
+      later(function () {
+        if (panel.getAttribute("data-state") !== "open") return;
+        approve.classList.add("is-pressed");
+        later(function () {
+          approve.classList.remove("is-pressed");
+          choose("approved", null);
+        }, 150);
+      }, 1200);
+    });
+  }
+
+  /* ---- G. the bar and the questions ----------------------------------------------------------- */
+
+  // Clear on the opening; on paper with its line once the opening has gone under it.
+  function setupBar() {
+    var bar = document.querySelector("[data-bar]");
+    var hero = document.querySelector("[data-hero]");
+    if (!bar || !hero) return;
+    if (!canObserve) {
+      bar.classList.add("is-past");
+      return;
+    }
+    new IntersectionObserver(
+      function (entries) {
+        bar.classList.toggle("is-past", !entries[entries.length - 1].isIntersecting);
+      },
+      { rootMargin: "-" + bar.offsetHeight + "px 0px 0px 0px" }
+    ).observe(hero);
+  }
+
+  // One answer open at a time.
+  function setupQuestions() {
+    var list = document.querySelectorAll("[data-faq] details");
+    each(list, function (details) {
+      details.addEventListener("toggle", function () {
+        if (!details.open) return;
+        each(list, function (other) {
+          if (other !== details && other.open) other.open = false;
+        });
+      });
+    });
+  }
+
   /* ---- wiring ------------------------------------------------------------------------------- */
 
-  // If anything in the motion setup fails, show every illustration in its final state.
+  // If anything in the motion setup fails, show every part in its final state.
   function showEverything() {
-    each(document.querySelectorAll("[data-reveal]"), function (block) {
+    each(document.querySelectorAll("[data-reveal], [data-inks]"), function (block) {
       block.classList.add("is-visible");
+    });
+    each(document.querySelectorAll("[data-play]"), function (block) {
+      block.removeAttribute("data-play");
     });
     each(document.querySelectorAll("[data-on]:not([data-off])"), function (cue) {
       cue.classList.add("is-on");
@@ -778,10 +1115,16 @@
   function setupMotion() {
     var parts = [];
     setupReveals();
-    var live = document.querySelector("[data-live]");
-    if (live) parts.push(setupFeed(live));
+    var scene = document.querySelector("[data-scene]");
+    if (scene) parts.push(setupScene(scene));
+    var diff = document.querySelector("[data-diff]");
+    if (diff) setupDiff(diff);
     var story = document.querySelector("[data-story]");
     if (story) parts.push(setupStory(story));
+    var inks = document.querySelector("[data-inks]");
+    if (inks) setupInks(inks);
+    var proposal = document.querySelector("[data-proposal]");
+    if (proposal) setupProposal(proposal);
 
     document.addEventListener("visibilitychange", function () {
       each(parts, function (part) {
@@ -829,24 +1172,6 @@
       });
   }
 
-  /* The top bar's brand appears once the hero's title has slid under the bar. */
-  function setupTopbar() {
-    var bar = document.querySelector(".topbar");
-    var title = document.getElementById("title");
-    if (!bar) return;
-    if (!title || !("IntersectionObserver" in window)) {
-      bar.classList.add("is-past-hero");
-      return;
-    }
-    new IntersectionObserver(
-      function (entries) {
-        var entry = entries[entries.length - 1];
-        bar.classList.toggle("is-past-hero", !entry.isIntersecting && entry.boundingClientRect.top < 0);
-      },
-      { rootMargin: "-" + bar.offsetHeight + "px 0px 0px 0px" }
-    ).observe(title);
-  }
-
   function init() {
     collect();
     applyLang(lang);
@@ -872,7 +1197,8 @@
       });
     });
 
-    setupTopbar();
+    setupBar();
+    setupQuestions();
 
     if (darkQuery) {
       var onSystemChange = function () {

@@ -7,8 +7,8 @@
   <title data-i18n="meta.title">One AI Memory · One memory for all your AI assistants</title>
   <meta name="description" content="One memory for Claude, ChatGPT, Codex, Cursor, Gemini and your other AI assistants: notes that stay yours, in your private GitHub, on a server of your own. Free, open source, installs in three minutes." data-i18n-attr="content:meta.description">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f1ede4" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fcfaf5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141418" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://andrianleah.github.io/one-ai-memory/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
@@ -30,28 +30,31 @@
   <script src="main.js"></script>
 </head>
 <body>
-  <!-- Line icons, drawn once and reused with <use>. -->
+  <!-- Line icons (16 px, the app's set), drawn once and reused with <use>. -->
   <svg class="sprite" aria-hidden="true" focusable="false">
-    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8.5 7H17v8.5"/></symbol>
-    <symbol id="i-flow" viewBox="0 0 20 10"><path d="M1 5h18M15 1l4 4-4 4"/></symbol>
-    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4.5l-3 15"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-arrow-out" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8Z"/><path d="M14 2.5V8h5.5"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M3 12h6M15 12h6"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.63 5.33 5.87.85-4.25 4.15 1 5.85L12 16.92l-5.25 2.76 1-5.85L3.5 9.68l5.87-.85Z"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.6A8.2 8.2 0 1 1 9.4 4a6.6 6.6 0 0 0 10.6 10.6Z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
-    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
-    <symbol id="i-commit" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M2.5 12h6M15.5 12h6"/></symbol>
-    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 19h9.5a4 4 0 0 0 .7-7.94A6 6 0 0 0 6.2 9.6 4.75 4.75 0 0 0 7.5 19Z"/></symbol>
-    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6Z"/><path d="m9 12 2.2 2.2L15.5 10"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></symbol>
-    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6.5v11M15 6.5v11"/></symbol>
-    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5Z"/></symbol>
-    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2.2h7.2a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/></symbol>
-    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></symbol>
-    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3.5V8h4.5"/></symbol>
-    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m5 8 4 4-4 4M12 16h7"/></symbol>
-    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.63 5.33 5.87.85-4.25 4.15 1 5.85L12 16.92l-5.25 2.76 1-5.85L3.5 9.68l5.87-.85Z"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
   </svg>
 
   <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
@@ -60,226 +63,469 @@
        new tab, so the visitor keeps this page while setting up. Links to read (the code, the
        README, the license) open in the same tab. -->
 
-  <header class="topbar">
-    <div class="wrap topbar-inner">
+  <!-- The bar: clear on the periwinkle opening, on paper once the opening has scrolled away (G). -->
+  <header class="bar on-brand" data-bar>
+    <div class="wrap bar-inner">
       <a class="brand" href="./">
-        <img class="brand-mark" src="favicon.svg" width="34" height="34" alt="">
+        <img class="brand-mark" src="one-ai-memory.svg" width="32" height="32" alt="">
         <span>One AI Memory</span>
       </a>
-      <div class="controls">
-        <div class="segmented" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
-          <button class="hit" type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="false">IT</button>
+      <nav class="bar-nav" aria-label="Sections" data-i18n-attr="aria-label:nav.label">
+        <a href="#how-it-works" data-i18n="nav.how">How it works</a>
+        <a href="#who-its-for" data-i18n="nav.who">Who it's for</a>
+        <a href="#trust" data-i18n="nav.privacy">Privacy</a>
+        <a href="#faq" data-i18n="nav.faq">Questions</a>
+      </nav>
+      <div class="bar-actions">
+        <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
           <button class="hit" type="button" data-set-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+          <span class="lang-dot" aria-hidden="true">·</span>
+          <button class="hit" type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="false">IT</button>
         </div>
-        <button class="icon-btn theme-btn hit" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme" data-i18n-attr="aria-label:theme.label;title:theme.label">
+        <button class="theme-btn hit" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme" data-i18n-attr="aria-label:theme.label;title:theme.label">
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
         </button>
+        <a class="btn btn-quiet bar-star" href="https://github.com/AndrianLeah/one-ai-memory" data-i18n="cta.star">Star on GitHub</a>
+        <a class="btn btn-ink bar-install" href="install.html" data-i18n="bar.install">Install</a>
       </div>
     </div>
   </header>
 
   <main id="main">
-    <!-- ================================================================ 2. hero -->
-    <section class="hero" aria-labelledby="title">
+    <!-- ================================================================ A. the opening -->
+    <section class="hero on-brand" aria-labelledby="title" data-hero>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="hero-brand rise">
-            <img class="hero-icon" src="one-ai-memory.svg" width="56" height="56" alt="" fetchpriority="high">
-            <span>One AI Memory</span>
-          </p>
-          <h1 id="title" class="rise rise-1" data-i18n-html="hero.title">Tell one AI.<br>They all remember.</h1>
-          <p class="hero-lede rise rise-2" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor and the others share one memory: your preferences, your rules, where each project stands. Open a new chat in any app, and it already knows.</p>
-          <ul class="hero-facts rise rise-3" role="list">
+          <ul class="facts" role="list">
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="hero.free">Free</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="hero.private">Private, in your GitHub</span></li>
             <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="hero.open">Open source</span></li>
           </ul>
-
-          <div class="cta rise rise-4">
-            <a class="btn-install" href="install.html">
+          <h1 id="title" class="hero-title">
+            <span class="hero-line" data-i18n="hero.title1">Tell one AI.</span>
+            <span class="hero-line" data-i18n="hero.title2">They all remember.</span>
+          </h1>
+          <p class="hero-lede" data-i18n="hero.lede">Claude, ChatGPT, Codex, Cursor and the others share one memory: your preferences, your rules, where each project stands. Open a new chat in any app, and it already knows.</p>
+          <div class="hero-actions">
+            <a class="btn btn-ink btn-large btn-go" href="install.html">
               <span data-i18n="cta.button">Install in 3 minutes</span>
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
             </a>
-            <p class="cta-note" data-i18n-html="cta.note">All you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.</p>
-            <div class="code-links">
-              <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
-                <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
-                <span data-i18n="cta.code">See the code on GitHub</span>
-              </a>
-              <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
-                <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
-                <span data-i18n="cta.star">Star on GitHub</span>
-              </a>
-            </div>
+            <a class="btn btn-outline btn-large" href="#see-it-work">
+              <span data-i18n="hero.see">See it work</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-down"/></svg>
+            </a>
           </div>
+          <p class="hero-note">
+            <span data-i18n-html="cta.note">All you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> account.</span>
+            <span class="hero-note-dot" aria-hidden="true">·</span>
+            <a class="hero-code" href="https://github.com/AndrianLeah/one-ai-memory"><span data-i18n="cta.code">See the code on GitHub</span><svg class="icon" aria-hidden="true"><use href="#i-arrow-out"/></svg></a>
+          </p>
         </div>
 
-        <!-- The live memory: five assistants, one private repository, a commit at a time (A2). -->
-        <div class="live rise rise-5" data-live>
-          <p class="sr-only" data-i18n="live.alt">Illustration: Claude, ChatGPT, Codex, Cursor and Claude Code all write to the same private memory, and every change is saved there with who made it.</p>
-          <ul class="lanes" aria-hidden="true">
-            <li class="lane" data-writer="claudeWork">
-              <span class="badge b-claude">Cl</span>
-              <span class="lane-label"><span data-i18n="writer.claudeWork">Claude work</span><span class="lane-status" data-i18n="live.saving"> · saving…</span></span>
-              <span class="wire"><span class="wire-on"></span></span>
-              <span class="travel"><span class="dot"></span></span>
-              <span class="socket"></span><span class="ring"></span>
+        <!-- One sheet, many inks (A): an assistant lights up, its wire draws to the note, a line
+             comes in. Without JavaScript or with reduced motion it rests on ChatGPT's turn. -->
+        <div class="scene" data-scene data-step="1">
+          <p class="sr-only" data-i18n="live.alt">Illustration: Claude, ChatGPT and Codex take turns writing in the same note of your memory, and every change is saved with who made it.</p>
+          <ul class="writers" role="list" aria-hidden="true">
+            <li class="writer" data-who="claude">
+              <span class="pill"><span class="avatar av-claude">Cl</span><span class="pill-name">Claude</span><span class="pill-status" data-i18n="live.saving">saving…</span></span>
+              <span class="wire"></span>
             </li>
-            <li class="lane is-last" data-writer="chatgpt">
-              <span class="badge b-chatgpt">GPT</span>
-              <span class="lane-label"><span>ChatGPT</span><span class="lane-status" data-i18n="live.saving"> · saving…</span></span>
-              <span class="wire"><span class="wire-on"></span></span>
-              <span class="travel"><span class="dot"></span></span>
-              <span class="socket"></span><span class="ring"></span>
+            <li class="writer" data-who="chatgpt">
+              <span class="pill"><span class="avatar av-chatgpt">GPT</span><span class="pill-name">ChatGPT</span><span class="pill-status" data-i18n="live.saving">saving…</span></span>
+              <span class="wire"></span>
             </li>
-            <li class="lane" data-writer="codex">
-              <span class="badge b-codex">Cx</span>
-              <span class="lane-label"><span>Codex</span><span class="lane-status" data-i18n="live.saving"> · saving…</span></span>
-              <span class="wire"><span class="wire-on"></span></span>
-              <span class="travel"><span class="dot"></span></span>
-              <span class="socket"></span><span class="ring"></span>
-            </li>
-            <li class="lane" data-writer="cursor">
-              <span class="badge b-cursor">Cu</span>
-              <span class="lane-label"><span>Cursor</span><span class="lane-status" data-i18n="live.saving"> · saving…</span></span>
-              <span class="wire"><span class="wire-on"></span></span>
-              <span class="travel"><span class="dot"></span></span>
-              <span class="socket"></span><span class="ring"></span>
-            </li>
-            <li class="lane" data-writer="claudeCode">
-              <span class="badge b-code">&lt;/&gt;</span>
-              <span class="lane-label"><span>Claude Code</span><span class="lane-status" data-i18n="live.saving"> · saving…</span></span>
-              <span class="wire"><span class="wire-on"></span></span>
-              <span class="travel"><span class="dot"></span></span>
-              <span class="socket"></span><span class="ring"></span>
+            <li class="writer" data-who="codex">
+              <span class="pill"><span class="avatar av-codex">Cx</span><span class="pill-name">Codex</span><span class="pill-status" data-i18n="live.saving">saving…</span></span>
+              <span class="wire"></span>
             </li>
           </ul>
-
-          <div class="repo">
-            <div class="repo-head">
-              <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
-              <span class="repo-name" aria-hidden="true" data-i18n="live.repo">your-name/ai-memory</span>
-              <span class="tag" aria-hidden="true" data-i18n="live.private">private</span>
-              <button class="loop-btn hit" type="button" data-loop-toggle aria-pressed="false" aria-label="Pause the memory animation" title="Pause the memory animation" data-i18n-attr="aria-label:loop.feed;title:loop.feed">
-                <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
-                <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
-              </button>
+          <div class="sheet sheet-hero" aria-hidden="true">
+            <p class="sheet-path"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="see.m.path">projects/website.md</span></p>
+            <div class="sheet-head">
+              <p class="sheet-title" data-i18n="see.m.title">Website</p>
+              <p class="sheet-summary" data-i18n="live.summary">The portfolio site, built with Astro.</p>
             </div>
-            <div class="repo-body" aria-hidden="true">
-              <p class="feed-head"><span class="feed-title" data-i18n="live.recent">Recent changes</span><span data-i18n="live.newest">newest first</span></p>
-              <div class="feed-view">
-                <ol class="feed">
-                  <li class="commit is-hl" data-msg="gradle" data-writer="chatgpt"><span class="commit-hl"></span><span class="badge b-chatgpt">GPT</span><span class="commit-text"><span class="commit-msg">Adds a lesson about Gradle</span><span class="commit-meta">ChatGPT · just now</span></span></li>
-                  <li class="commit" data-msg="status" data-writer="claudeWork"><span class="commit-hl"></span><span class="badge b-claude">Cl</span><span class="commit-text"><span class="commit-msg">Updates the project status</span><span class="commit-meta">Claude work · 4 minutes ago</span></span></li>
-                  <li class="commit" data-msg="ci" data-writer="codex"><span class="commit-hl"></span><span class="badge b-codex">Cx</span><span class="commit-text"><span class="commit-msg">Notes why the CI test fails</span><span class="commit-meta">Codex · 18 minutes ago</span></span></li>
-                  <li class="commit" data-msg="api" data-writer="cursor"><span class="commit-hl"></span><span class="badge b-cursor">Cu</span><span class="commit-text"><span class="commit-msg">Adds a rule for API names</span><span class="commit-meta">Cursor · 1 hour ago</span></span></li>
-                  <li class="commit" data-msg="release" data-writer="claudeCode"><span class="commit-hl"></span><span class="badge b-code">&lt;/&gt;</span><span class="commit-text"><span class="commit-msg">Saves the release checklist</span><span class="commit-meta">Claude Code · yesterday</span></span></li>
-                </ol>
-              </div>
-              <p class="repo-foot">
-                <svg class="icon" aria-hidden="true"><use href="#i-commit"/></svg>
-                <span data-i18n="live.foot">Every change is saved with who made it, and you can read it on GitHub.</span>
-              </p>
-            </div>
+            <p class="sheet-label" data-i18n="see.m.rules">Project rules</p>
+            <ol class="rules" role="list">
+              <li class="rule"><span class="rule-n">1</span><span class="rule-body"><span data-i18n="see.m.r1">Deploy only from the main branch.</span></span></li>
+              <li class="rule-slot rule-turn">
+                <div class="rule-clip"><div class="rule"><span class="rule-n">2</span><span class="rule-body"><span data-i18n="see.m.r3">Use pnpm, not npm.</span><span class="rule-meta"><span data-i18n="see.m.new">new</span> · <span data-i18n="live.via">via: ChatGPT</span> · <span data-i18n="see.m.when">just now</span></span></span></div></div>
+              </li>
+            </ol>
+            <p class="sheet-label sheet-label-changes" data-i18n="live.recent">Recent changes</p>
+            <ol class="changes" role="list" data-changes>
+              <li class="change" data-ink="chatgpt"><div class="change-clip"><div class="change-row"><span class="change-ink"></span><span class="change-text"><span class="change-subject">Adds the rule on pnpm</span><span class="change-meta">ChatGPT · just now</span></span></div></div></li>
+              <li class="change" data-ink="claude"><div class="change-clip"><div class="change-row"><span class="change-ink"></span><span class="change-text"><span class="change-subject">Updates the project status</span><span class="change-meta">Claude work · 4 minutes ago</span></span></div></div></li>
+              <li class="change" data-ink="codex"><div class="change-clip"><div class="change-row"><span class="change-ink"></span><span class="change-text"><span class="change-subject">Notes why the CI test fails</span><span class="change-meta">Codex · 18 minutes ago</span></span></div></div></li>
+            </ol>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================ 3. the difference -->
-    <section class="section diff" id="difference" aria-labelledby="diff-title">
+    <!-- The apps it works with, scrolling by (G). The second copy only closes the loop. -->
+    <section class="works" aria-labelledby="works-title">
+      <h2 id="works-title" class="works-label" data-i18n="works.label">Works with</h2>
+      <div class="works-track">
+        <ul class="works-list" role="list">
+          <li class="pill"><span class="avatar av-claude" aria-hidden="true">Cl</span><span class="pill-name">Claude</span></li>
+          <li class="pill"><span class="avatar av-chatgpt" aria-hidden="true">GPT</span><span class="pill-name">ChatGPT</span></li>
+          <li class="pill"><span class="avatar av-codex" aria-hidden="true">Cx</span><span class="pill-name">Codex</span></li>
+          <li class="pill"><span class="avatar av-code" aria-hidden="true">&lt;/&gt;</span><span class="pill-name">Claude Code</span></li>
+          <li class="pill"><span class="avatar av-plain" aria-hidden="true">Cu</span><span class="pill-name">Cursor</span></li>
+          <li class="pill"><span class="avatar av-gemini" aria-hidden="true">Ge</span><span class="pill-name">Gemini CLI · Antigravity</span></li>
+          <li class="pill"><span class="avatar av-plain" aria-hidden="true">VS</span><span class="pill-name">VS Code · Copilot</span></li>
+          <li class="pill"><span class="avatar av-plain" aria-hidden="true">LM</span><span class="pill-name">LM Studio</span></li>
+          <li class="pill"><span class="avatar av-plain" aria-hidden="true">Gk</span><span class="pill-name">Grok Build</span></li>
+          <li class="pill"><span class="avatar av-plain" aria-hidden="true">+</span><span class="pill-name" data-i18n="ai.other">Zed, Warp, Raycast, Devin…</span></li>
+        </ul>
+        <ul class="works-list works-copy" role="list" aria-hidden="true">
+          <li class="pill"><span class="avatar av-claude">Cl</span><span class="pill-name">Claude</span></li>
+          <li class="pill"><span class="avatar av-chatgpt">GPT</span><span class="pill-name">ChatGPT</span></li>
+          <li class="pill"><span class="avatar av-codex">Cx</span><span class="pill-name">Codex</span></li>
+          <li class="pill"><span class="avatar av-code">&lt;/&gt;</span><span class="pill-name">Claude Code</span></li>
+          <li class="pill"><span class="avatar av-plain">Cu</span><span class="pill-name">Cursor</span></li>
+          <li class="pill"><span class="avatar av-gemini">Ge</span><span class="pill-name">Gemini CLI · Antigravity</span></li>
+          <li class="pill"><span class="avatar av-plain">VS</span><span class="pill-name">VS Code · Copilot</span></li>
+          <li class="pill"><span class="avatar av-plain">LM</span><span class="pill-name">LM Studio</span></li>
+          <li class="pill"><span class="avatar av-plain">Gk</span><span class="pill-name">Grok Build</span></li>
+          <li class="pill"><span class="avatar av-plain">+</span><span class="pill-name" data-i18n="ai.other">Zed, Warp, Raycast, Devin…</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================================================================ B. the difference -->
+    <section class="section section-first" id="difference" aria-labelledby="diff-title">
       <div class="wrap">
-        <div class="section-head">
+        <header class="section-head">
           <p class="eyebrow" data-i18n="diff.eyebrow">The difference</p>
           <h2 id="diff-title" data-i18n="diff.title">No more starting from zero</h2>
           <p class="section-lede" data-i18n="diff.lede">The same request in a new chat, a week later.</p>
-        </div>
+        </header>
 
-        <div class="diff-grid">
-          <figure class="diff-case">
-            <figcaption><span class="tag tag-quiet" data-i18n="diff.without">Without One AI Memory</span></figcaption>
-            <div class="panel diff-panel">
-              <div class="panel-head">
-                <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
-                <span class="panel-app">ChatGPT</span>
-                <span class="panel-ctx" data-i18n="diff.ctx">a new chat, a week later</span>
+        <div class="diff-grid" data-diff>
+          <figure class="diff-case diff-without">
+            <figcaption class="diff-label" data-i18n="diff.without">Without One AI Memory</figcaption>
+            <div class="window">
+              <div class="window-head">
+                <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                <span class="window-titles"><span class="window-app">ChatGPT</span><span class="window-ctx" data-i18n="diff.ctx">a new chat, a week later</span></span>
               </div>
-              <div class="panel-body">
-                <p class="bubble"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="diff.user">Let's pick up the website.</span></p>
-                <div class="reply">
-                  <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
-                  <div class="reply-body">
-                    <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="diff.without.answer">Sure! Tell me about it first: which framework does it use, where is it hosted, and what's left to do?</span></p>
-                  </div>
+              <div class="window-body">
+                <p class="bubble beat"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="diff.user">Let's pick up the website.</span></p>
+                <span class="typing beat" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div class="reply beat">
+                  <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                  <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="diff.without.answer">Sure! Tell me about it first: which framework does it use, where is it hosted, and what's left to do?</span></p>
                 </div>
               </div>
-              <p class="composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
+              <p class="window-composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
             </div>
+            <p class="diff-outcome beat" data-i18n="diff.again">…and you explain it all again.</p>
           </figure>
 
-          <figure class="diff-case">
-            <figcaption><span class="tag tag-accent" data-i18n="diff.with">With One AI Memory</span></figcaption>
-            <div class="panel diff-panel">
-              <div class="panel-head">
-                <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
-                <span class="panel-app">ChatGPT</span>
-                <span class="panel-ctx" data-i18n="diff.ctx">a new chat, a week later</span>
+          <figure class="diff-case diff-with">
+            <figcaption class="diff-label" data-i18n="diff.with">With One AI Memory</figcaption>
+            <div class="window">
+              <div class="window-head">
+                <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                <span class="window-titles"><span class="window-app">ChatGPT</span><span class="window-ctx" data-i18n="diff.ctx">a new chat, a week later</span></span>
               </div>
-              <div class="panel-body">
-                <p class="bubble"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="diff.user">Let's pick up the website.</span></p>
-                <div class="reply">
-                  <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
-                  <div class="reply-body">
-                    <p class="memory-read"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="diff.read">Read your memory</span></p>
-                    <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="diff.with.answer">Picking up from Tuesday in Claude: the contact form is next. As your rules say, I'll use pnpm and deploy only from main.</span></p>
-                  </div>
+              <div class="window-body">
+                <p class="bubble beat"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="diff.user">Let's pick up the website.</span></p>
+                <p class="tool beat">
+                  <span class="tool-reading" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-loader"/></svg><span data-i18n="diff.reading">Reading your memory…</span></span>
+                  <span class="tool-done"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="diff.read">Read your memory</span></span>
+                </p>
+                <div class="reply beat">
+                  <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                  <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="diff.with.answer" data-type-words>Picking up from Tuesday in Claude: the contact form is next. As your rules say, I'll use pnpm and deploy only from main.</span></p>
                 </div>
               </div>
-              <p class="composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
+              <p class="window-composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
             </div>
+            <p class="diff-outcome diff-outcome-accent beat" data-i18n="diff.knows">It already knows.</p>
           </figure>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================ 4. who it's for -->
-    <section class="section who" id="who-its-for" aria-labelledby="who-title">
+    <!-- ================================================================ C. see it work -->
+    <section class="section" id="see-it-work" aria-labelledby="see-title">
       <div class="wrap">
-        <div class="section-head">
+        <div class="see-head">
+          <header class="section-head">
+            <p class="eyebrow" data-i18n="see.eyebrow">In practice</p>
+            <h2 id="see-title" data-i18n="see.title">See it work</h2>
+            <p class="section-lede" data-i18n="see.lede">Here is one rule making the trip: from Claude, into your memory, to ChatGPT in a later chat.</p>
+          </header>
+          <div class="see-controls">
+            <span class="see-tag" data-i18n="see.tag">Illustrative example</span>
+            <button class="btn btn-secondary see-pause" type="button" data-story-toggle>
+              <span class="see-pause-label" data-i18n="loop.pause">Pause</span>
+              <span class="see-resume-label" data-i18n="loop.resume">Resume</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="story" data-story>
+          <div class="stage">
+            <!-- Claude, work account -->
+            <div class="window stage-window cue cue-lit" data-on="0" data-off="8000">
+              <div class="window-head">
+                <span class="avatar av-claude" aria-hidden="true">Cl</span>
+                <span class="window-titles"><span class="window-app">Claude</span><span class="window-ctx" data-i18n="see.c.ctx">work account</span></span>
+              </div>
+              <div class="window-body">
+                <p class="bubble cue" data-on="0"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="see.c.user">From now on we use pnpm in this project.</span></p>
+                <p class="tool cue" data-on="400"><span class="tool-done"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="see.c.wrote">Wrote to your memory</span></span></p>
+                <div class="reply cue" data-on="800">
+                  <span class="avatar av-claude" aria-hidden="true">Cl</span>
+                  <p class="answer"><span class="sr-only">Claude:</span> <span data-i18n="see.c.answer">Done. Saved to projects/website.md, so the other assistants can find it too.</span></p>
+                </div>
+              </div>
+              <p class="window-composer" aria-hidden="true" data-i18n="see.c.composer">Reply to Claude…</p>
+            </div>
+
+            <div class="passage cue" data-on="4000" data-off="8000" aria-hidden="true"><span class="passage-dot"></span></div>
+
+            <!-- The memory file -->
+            <div class="sheet stage-sheet">
+              <p class="sheet-path"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span data-i18n="see.m.path">projects/website.md</span></p>
+              <p class="sheet-title" data-i18n="see.m.title">Website</p>
+              <p class="sheet-label" data-i18n="see.m.rules">Project rules</p>
+              <ol class="rules" role="list">
+                <li class="rule"><span class="rule-n" aria-hidden="true">1</span><span class="rule-body"><span data-i18n="see.m.r1">Deploy only from the main branch.</span></span></li>
+                <li class="rule"><span class="rule-n" aria-hidden="true">2</span><span class="rule-body"><span data-i18n="see.m.r2">Images go in public/img.</span></span></li>
+                <li class="rule-slot cue" data-on="4600">
+                  <div class="rule-clip"><div class="rule"><span class="rule-n" aria-hidden="true">3</span><span class="rule-body"><span data-i18n="see.m.r3">Use pnpm, not npm.</span><span class="rule-meta"><span data-i18n="see.m.new">new</span> · <span data-i18n="see.m.via">via: Claude work · Claude</span></span></span></div></div>
+                </li>
+              </ol>
+            </div>
+
+            <div class="passage cue" data-on="8000" aria-hidden="true"><span class="passage-dot"></span></div>
+
+            <!-- ChatGPT, later -->
+            <div class="window stage-window cue cue-lit" data-on="8600">
+              <div class="window-head">
+                <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                <span class="window-titles"><span class="window-app">ChatGPT</span><span class="window-ctx" data-i18n="see.g.ctx">later, a new chat</span></span>
+              </div>
+              <div class="window-body">
+                <p class="bubble cue" data-on="8600"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="see.g.user">Install the dependencies.</span></p>
+                <p class="tool cue" data-on="9000"><span class="tool-done"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="diff.read">Read your memory</span></span></p>
+                <div class="reply cue" data-on="9400">
+                  <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                  <div class="reply-body">
+                    <p class="answer"><span class="sr-only">ChatGPT:</span> <span data-i18n="see.g.answer">Your memory says this project uses pnpm, not npm, so this is the command to run:</span></p>
+                    <p class="code-block cue" data-on="9800"><code>pnpm install</code><span class="code-copy" aria-hidden="true" data-i18n="see.g.copy">Copy</span></p>
+                  </div>
+                </div>
+              </div>
+              <p class="window-composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
+            </div>
+          </div>
+
+          <!-- Disabled until main.js runs: without JavaScript they are a static step indicator. -->
+          <ol class="story-steps" role="list" aria-label="Steps of the example" data-i18n-attr="aria-label:see.steps">
+            <li>
+              <button class="story-step" type="button" data-step="0" disabled>
+                <span class="story-bar" aria-hidden="true"><span class="story-fill"></span></span>
+                <span class="story-row"><span class="story-n" aria-hidden="true">1</span><span data-i18n="see.s1">You tell Claude once</span></span>
+              </button>
+            </li>
+            <li>
+              <button class="story-step" type="button" data-step="1" disabled>
+                <span class="story-bar" aria-hidden="true"><span class="story-fill"></span></span>
+                <span class="story-row"><span class="story-n" aria-hidden="true">2</span><span data-i18n="see.s2">It is saved in your memory</span></span>
+              </button>
+            </li>
+            <li>
+              <button class="story-step" type="button" data-step="2" aria-current="step" disabled>
+                <span class="story-bar" aria-hidden="true"><span class="story-fill"></span></span>
+                <span class="story-row"><span class="story-n" aria-hidden="true">3</span><span data-i18n="see.s3">ChatGPT finds it later</span></span>
+              </button>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ D. every change, signed -->
+    <section class="section" id="inks" aria-labelledby="inks-title">
+      <div class="wrap split">
+        <div class="split-text">
+          <header class="section-head">
+            <p class="eyebrow" data-i18n="inks.eyebrow">Every change, signed</p>
+            <h2 id="inks-title" data-i18n="inks.title">Each assistant writes in its own ink</h2>
+            <p class="section-lede" data-i18n="inks.lede">Every change says who made it, from which app and when. Read the history, compare versions, undo what you don't like.</p>
+          </header>
+          <ul class="points" role="list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-commit"/></svg><span data-i18n="inks.p1">Every version is kept in your GitHub</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span data-i18n="inks.p2">“via: Claude work · Claude” on every change</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><span data-i18n="inks.p3">Undo any change in two clicks</span></li>
+          </ul>
+        </div>
+
+        <div class="panel today" data-inks>
+          <p class="today-title" data-i18n="inks.today">Today</p>
+          <ol class="today-list" role="list">
+            <li class="today-item">
+              <div class="today-row">
+                <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                <span class="today-text">ChatGPT · <span data-i18n="feed.pnpm">Adds the rule on pnpm</span></span>
+                <span class="today-when">10:42</span>
+              </div>
+            </li>
+            <li class="today-item today-open" data-undo-item>
+              <div class="today-row">
+                <span class="avatar av-claude" aria-hidden="true">Cl</span>
+                <span class="today-text"><span data-i18n="writer.claudeWork">Claude work</span> · <span data-i18n="feed.status">Updates the project status</span></span>
+                <span class="today-when">
+                  <span class="today-time">09:40</span>
+                  <span class="today-undone"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="inks.undone">Undone</span></span>
+                </span>
+              </div>
+              <div class="today-body">
+                <div class="today-body-inner">
+                  <p class="today-file"><code data-i18n="see.m.path">projects/website.md</code> <span data-i18n="inks.modified">· modified</span></p>
+                  <div class="diff-sheet">
+                    <p class="diff-line diff-hunk" data-i18n="inks.hunk">@@ Status</p>
+                    <p class="diff-line diff-del"><span class="sr-only" data-i18n="inks.removed">Removed:</span><span aria-hidden="true">− </span><span data-i18n="inks.del">The contact form is in progress.</span></p>
+                    <p class="diff-line diff-add"><span class="sr-only" data-i18n="inks.added">Added:</span><span aria-hidden="true">+ </span><span data-i18n="inks.add">The contact form is done and tested.</span></p>
+                    <p class="diff-line diff-same"><span aria-hidden="true">  </span><span data-i18n="inks.same">Next: the blog section.</span></p>
+                  </div>
+                  <div class="today-actions">
+                    <span class="btn btn-secondary btn-static" aria-hidden="true" data-i18n="inks.open">Open the note</span>
+                    <button class="btn btn-quiet btn-danger" type="button" data-undo>
+                      <span class="undo-label" data-i18n="inks.undo">Undo this change</span>
+                      <span class="undo-confirm" data-i18n="inks.undoConfirm">Click again to undo it</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </li>
+            <li class="today-item">
+              <div class="today-row">
+                <span class="avatar av-code" aria-hidden="true">&lt;/&gt;</span>
+                <span class="today-text">Claude Code · <span data-i18n="feed.ci">Notes why the CI test fails</span></span>
+                <span class="today-when">08:15</span>
+              </div>
+            </li>
+          </ol>
+          <p class="sr-only" aria-live="polite" data-inks-status></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ E. you stay in charge -->
+    <section class="section" id="decide" aria-labelledby="decide-title">
+      <div class="wrap split split-reverse">
+        <div class="split-text">
+          <header class="section-head">
+            <p class="eyebrow" data-i18n="decide.eyebrow">You stay in charge</p>
+            <h2 id="decide-title" data-i18n="decide.title">The rules that matter wait for your OK</h2>
+            <p class="section-lede" data-i18n="decide.lede">Assistants can propose a rule for everyone or a change to a protected note. Nothing changes until you approve it.</p>
+          </header>
+          <ul class="points" role="list">
+            <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="decide.p1">Approve, edit or discard each proposal</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="decide.p2">Protected notes change only with your OK</span></li>
+            <li><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="decide.p3">Passwords and keys are stopped before they're saved</span></li>
+          </ul>
+        </div>
+
+        <div class="panel panel-lifted proposal" data-proposal data-state="open">
+          <div class="proposal-card">
+            <div class="proposal-card-inner">
+              <div class="proposal-head">
+                <span class="avatar av-chatgpt" aria-hidden="true">GPT</span>
+                <span class="proposal-who">ChatGPT</span>
+                <span class="proposal-what" data-i18n="decide.proposes">proposes a global rule</span>
+                <span class="proposal-when" data-i18n="decide.when">today, 10:42</span>
+              </div>
+              <p class="proposal-quote" data-i18n="decide.quote">“Before deleting a file, always ask me first.”</p>
+              <p class="proposal-context" data-i18n="decide.context">When: always · Why: you asked for it twice this week</p>
+              <p class="proposal-label" data-i18n="decide.preview">How context.md › Rules will look</p>
+              <ol class="preview" role="list">
+                <li class="preview-row"><span class="preview-n" aria-hidden="true">1</span><span data-i18n="decide.r1">Be concise: answer first, then the details.</span></li>
+                <li class="preview-row preview-add"><span class="preview-n" aria-hidden="true">2</span><span><span class="sr-only" data-i18n="inks.added">Added:</span> <span data-i18n="decide.r2">Before deleting a file, always ask me first. When: always. Why: you asked for it twice this week.</span></span></li>
+              </ol>
+              <details class="proposal-original">
+                <summary><svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg><span data-i18n="decide.original">Original text of the proposal</span></summary>
+                <p data-i18n="decide.originalText">From now on, ask me before you delete any file.</p>
+              </details>
+              <div class="proposal-foot">
+                <p class="proposal-keys" aria-hidden="true"><kbd>A</kbd><span data-i18n="decide.keyApprove">approve ·</span><kbd>S</kbd><span data-i18n="decide.keyDiscard">discard</span></p>
+                <div class="proposal-buttons">
+                  <button class="btn btn-quiet" type="button" data-decide="discarded" data-i18n="decide.discard">Discard</button>
+                  <button class="btn btn-secondary" type="button" data-decide="editing" data-i18n="decide.edit">Edit</button>
+                  <button class="btn btn-accent" type="button" data-decide="approved" data-i18n="decide.approve">Approve</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="proposal-result" role="status" aria-live="polite">
+            <div class="proposal-result-inner">
+              <div class="outcome outcome-approved">
+                <p class="outcome-label" data-i18n="decide.approvedLabel">Approved just now</p>
+                <div class="outcome-row">
+                  <svg class="icon outcome-icon" aria-hidden="true"><use href="#i-check"/></svg>
+                  <span class="outcome-text"><span class="outcome-line" data-i18n="decide.rule">Before deleting a file, always ask me first.</span><span class="outcome-meta" data-i18n="decide.approvedMeta">today, 10:43 · now in context.md › Rules</span></span>
+                </div>
+              </div>
+              <div class="outcome outcome-discarded">
+                <p class="outcome-label" data-i18n="decide.discardedLabel">Discarded just now</p>
+                <div class="outcome-row">
+                  <svg class="icon outcome-icon" aria-hidden="true"><use href="#i-x"/></svg>
+                  <span class="outcome-text"><span class="outcome-line" data-i18n="decide.rule">Before deleting a file, always ask me first.</span><span class="outcome-meta" data-i18n="decide.discardedMeta">Nothing changed in context.md</span></span>
+                </div>
+              </div>
+              <div class="outcome outcome-editing">
+                <p class="outcome-label" data-i18n="decide.editingLabel">Editing the proposal</p>
+                <div class="outcome-row">
+                  <svg class="icon outcome-icon" aria-hidden="true"><use href="#i-pencil"/></svg>
+                  <span class="outcome-text"><span class="outcome-field"><span data-i18n="decide.rule">Before deleting a file, always ask me first.</span><span class="outcome-caret"></span></span><span class="outcome-meta" data-i18n="decide.editingMeta">Change the words, then approve.</span></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ who it's for -->
+    <section class="section" id="who-its-for" aria-labelledby="who-title">
+      <div class="wrap">
+        <header class="section-head">
           <p class="eyebrow" data-i18n="who.eyebrow">Who it's for</p>
           <h2 id="who-title" data-i18n="who.title">Is it for you?</h2>
           <p class="section-lede" data-i18n="who.lede">Yes, if you use more than one AI assistant and you're tired of repeating yourself.</p>
-        </div>
+        </header>
 
-        <ul class="who-list" role="list">
-          <li class="who-item">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-file"/></svg></span>
-            <div>
-              <h3 data-i18n="who.write.title">You write, study or plan with AI</h3>
-              <p data-i18n="who.write.text">Your style, your sources and the work in progress come with you to ChatGPT, Claude or Gemini, without pasting them again.</p>
-            </div>
+        <ul class="facts-grid facts-two" role="list">
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg>
+            <h3 data-i18n="who.write.title">You write, study or plan with AI</h3>
+            <p data-i18n="who.write.text">Your style, your sources and the work in progress come with you to ChatGPT, Claude or Gemini, without pasting them again.</p>
           </li>
-          <li class="who-item">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-folder"/></svg></span>
-            <div>
-              <h3 data-i18n="who.clients.title">You juggle clients and projects</h3>
-              <p data-i18n="who.clients.text">Each one keeps its rules and where it stands, ready in any chat. No more explaining the brief from the start.</p>
-            </div>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>
+            <h3 data-i18n="who.clients.title">You juggle clients and projects</h3>
+            <p data-i18n="who.clients.text">Each one keeps its rules and where it stands, ready in any chat. No more explaining the brief from the start.</p>
           </li>
-          <li class="who-item">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-code"/></svg></span>
-            <div>
-              <h3 data-i18n="who.code.title">You code with more than one assistant</h3>
-              <p data-i18n="who.code.text">Claude Code, Cursor, Codex: your conventions and each project's next steps follow you from one to the next.</p>
-            </div>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
+            <h3 data-i18n="who.code.title">You code with more than one assistant</h3>
+            <p data-i18n="who.code.text">Claude Code, Cursor, Codex: your conventions and each project's next steps follow you from one to the next.</p>
           </li>
-          <li class="who-item">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-phone"/></svg></span>
-            <div>
-              <h3 data-i18n="who.phone.title">You use AI on your phone and at your desk</h3>
-              <p data-i18n="who.phone.text">ChatGPT on the go, Claude at your desk: both know the same things about you.</p>
-            </div>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>
+            <h3 data-i18n="who.phone.title">You use AI on your phone and at your desk</h3>
+            <p data-i18n="who.phone.text">ChatGPT on the go, Claude at your desk: both know the same things about you.</p>
           </li>
         </ul>
 
@@ -290,262 +536,98 @@
       </div>
     </section>
 
-    <!-- ================================================================ 5. see it work (A3) -->
-    <section class="section see" id="see-it-work" aria-labelledby="see-title">
+    <!-- ================================================================ F. how it works -->
+    <section class="section" id="how-it-works" aria-labelledby="how-title">
       <div class="wrap">
-        <div class="see-head">
-          <div class="section-head">
-            <p class="eyebrow" data-i18n="see.eyebrow">In practice</p>
-            <h2 id="see-title" data-i18n="see.title">See it work</h2>
-            <p class="section-lede" data-i18n="see.lede">Here is one rule making the trip: from Claude, into your memory, to ChatGPT in a later chat.</p>
-          </div>
-          <div class="see-controls">
-            <span class="tag tag-quiet" data-i18n="see.tag">Illustrative example</span>
-            <button class="pill-btn hit" type="button" data-story-toggle aria-pressed="false" aria-label="Pause the example" data-i18n-attr="aria-label:loop.story">
-              <svg class="icon icon-pause" aria-hidden="true"><use href="#i-pause"/></svg>
-              <svg class="icon icon-play" aria-hidden="true"><use href="#i-play"/></svg>
-              <span class="pill-label" aria-hidden="true" data-i18n="loop.short">Pause</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="story" data-story>
-          <div class="stage">
-            <!-- Claude, work account -->
-            <div class="panel">
-              <div class="panel-head">
-                <span class="badge badge-xs b-claude" aria-hidden="true">Cl</span>
-                <span class="panel-app">Claude</span>
-                <span class="panel-ctx" data-i18n="see.c.ctx">work account</span>
-              </div>
-              <div class="panel-body">
-                <p class="bubble cue" data-on="0"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="see.c.user">From now on we use pnpm in this project.</span></p>
-                <div class="reply">
-                  <span class="badge badge-xs b-claude cue cue-fade" data-on="300" aria-hidden="true">Cl</span>
-                  <div class="reply-body">
-                    <span class="typing cue cue-fade" data-on="300" data-off="1200" aria-hidden="true"><i></i><i></i><i></i></span>
-                    <span class="tool cue cue-fade" data-on="1200"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>memory_read</span></span>
-                    <span class="tool cue cue-fade" data-on="1500"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>memory_write</span></span>
-                    <p class="answer cue" data-on="1700"><span class="sr-only">Claude:</span> <span data-i18n="see.c.answer">Done. Saved to projects/website.md, so the other assistants can find it too.</span></p>
-                  </div>
-                </div>
-              </div>
-              <p class="composer" aria-hidden="true" data-i18n="see.c.composer">Reply to Claude…</p>
-            </div>
-
-            <div class="connector" aria-hidden="true">
-              <svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>
-              <span class="flow" data-on="2400" data-off="2800"><i></i></span>
-            </div>
-
-            <!-- The memory file -->
-            <div class="panel">
-              <div class="panel-head">
-                <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
-                <span class="file-path" data-i18n="see.m.path">projects/website.md</span>
-              </div>
-              <div class="panel-body doc-body">
-                <p class="doc-title" data-i18n="see.m.title">Website</p>
-                <p class="doc-label" data-i18n="see.m.rules">Project rules</p>
-                <ol class="rules" role="list">
-                  <li class="rule"><span class="rule-n" aria-hidden="true">1</span><span data-i18n="see.m.r1">Deploy only from the main branch.</span></li>
-                  <li class="rule"><span class="rule-n" aria-hidden="true">2</span><span data-i18n="see.m.r2">Images go in public/img.</span></li>
-                  <li class="rule rule-new cue" data-on="2800"><span class="rule-n" aria-hidden="true">3</span><span class="rule-text" data-i18n="see.m.r3">Use pnpm, not npm.</span><span class="tag tag-accent cue cue-pop" data-on="2800" data-i18n="see.m.new">new</span><span class="rule-ring" data-on="4200" data-off="5000" aria-hidden="true"></span></li>
-                </ol>
-                <p class="doc-commit cue cue-fade" data-on="2800">
-                  <svg class="icon" aria-hidden="true"><use href="#i-commit"/></svg>
-                  <span class="doc-via" data-i18n="see.m.via">via: Claude work · Claude</span>
-                  <span class="doc-when" data-i18n="see.m.when">just now</span>
-                </p>
-              </div>
-            </div>
-
-            <div class="connector" aria-hidden="true">
-              <svg class="icon" aria-hidden="true"><use href="#i-flow"/></svg>
-              <span class="flow" data-on="4200" data-off="4600"><i></i></span>
-            </div>
-
-            <!-- ChatGPT, later -->
-            <div class="panel">
-              <div class="panel-head">
-                <span class="badge badge-xs b-chatgpt" aria-hidden="true">GPT</span>
-                <span class="panel-app">ChatGPT</span>
-                <span class="panel-ctx" data-i18n="see.g.ctx">later, a new chat</span>
-              </div>
-              <div class="panel-body">
-                <p class="bubble cue" data-on="3600"><span class="sr-only" data-i18n="see.you">You:</span> <span data-i18n="see.g.user">Install the dependencies.</span></p>
-                <div class="reply">
-                  <span class="badge badge-xs b-chatgpt cue cue-fade" data-on="3900" aria-hidden="true">GPT</span>
-                  <div class="reply-body">
-                    <span class="tool cue cue-fade" data-on="3900"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>memory_context</span></span>
-                    <span class="tool cue cue-fade" data-on="4200"><svg class="icon" aria-hidden="true"><use href="#i-terminal"/></svg><span>memory_read</span></span>
-                    <p class="answer cue" data-on="5200"><span class="sr-only">ChatGPT:</span> <span data-i18n="see.g.answer">Your memory says this project uses pnpm, not npm, so this is the command to run:</span></p>
-                    <code class="code-block cue" data-on="5200">pnpm install</code>
-                  </div>
-                </div>
-              </div>
-              <p class="composer" aria-hidden="true" data-i18n="see.g.composer">Message ChatGPT…</p>
-            </div>
-          </div>
-
-          <!-- Disabled until main.js runs: without JavaScript they are a static step indicator. -->
-          <ol class="story-steps" role="list" aria-label="Steps of the example" data-i18n-attr="aria-label:see.steps">
-            <li>
-              <button class="story-step" type="button" data-step="0" disabled>
-                <span class="bar" aria-hidden="true"><span class="bar-fill"></span></span>
-                <span class="story-row"><span class="story-n" aria-hidden="true">1</span><span data-i18n="see.s1">You tell Claude once</span></span>
-              </button>
-            </li>
-            <li>
-              <button class="story-step" type="button" data-step="1" disabled>
-                <span class="bar" aria-hidden="true"><span class="bar-fill"></span></span>
-                <span class="story-row"><span class="story-n" aria-hidden="true">2</span><span data-i18n="see.s2">It is saved in your memory</span></span>
-              </button>
-            </li>
-            <li>
-              <button class="story-step" type="button" data-step="2" aria-current="step" disabled>
-                <span class="bar" aria-hidden="true"><span class="bar-fill"></span></span>
-                <span class="story-row"><span class="story-n" aria-hidden="true">3</span><span data-i18n="see.s3">ChatGPT finds it later</span></span>
-              </button>
-            </li>
-          </ol>
-        </div>
-      </div>
-    </section>
-
-    <!-- ================================================================ 6. how it works (A4-A6) -->
-    <section class="section how" id="how-it-works" aria-labelledby="how-title">
-      <div class="wrap">
-        <div class="section-head">
+        <header class="section-head">
           <p class="eyebrow" data-i18n="how.eyebrow">Setup</p>
           <h2 id="how-title" data-i18n="how.title">How it works</h2>
           <p class="section-lede" data-i18n="how.lede">Three steps. Nothing to install on your computer, no tokens or keys to copy.</p>
-        </div>
+        </header>
 
         <ol class="steps" role="list">
           <li class="step">
             <div class="step-art art-deploy" data-reveal="0.4" aria-hidden="true">
               <div class="mini">
-                <div class="mini-bar"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-url">deploy.workers.cloudflare.com</span></div>
-                <div class="mini-body mini-form">
-                  <span class="mini-label">OWNER_GITHUB_LOGIN</span>
-                  <span class="mini-input"><span data-i18n="art1.value">jane-doe</span><span class="mini-caret"></span></span>
-                  <span class="mini-hint" data-i18n="art1.hint">Your GitHub username</span>
-                  <span class="mini-press">
-                    <span class="mini-deploy">Deploy</span>
-                    <span class="pointer"><svg viewBox="0 0 24 24"><path d="M5 3 5 19.5 9.3 15.4 12.2 21.5 15 20.2 12.1 14.2 18 14.2Z"/></svg></span>
-                  </span>
-                </div>
+                <p class="mini-url">deploy.workers.cloudflare.com</p>
+                <p class="mini-label">OWNER_GITHUB_LOGIN</p>
+                <p class="mini-input"><span class="typed"><span data-i18n="art1.value">jane-doe</span><span class="typed-cover"><i class="typed-caret"></i></span></span></p>
+                <span class="mini-deploy">Deploy</span>
               </div>
             </div>
-            <div class="step-text">
-              <h3><span class="step-mark" aria-hidden="true">1</span><span data-i18n="how.s1.title">Press the button</span></h3>
-              <p data-i18n="how.s1.text">Cloudflare opens: it copies the project into your GitHub and creates your server. It asks for one thing only, your GitHub username: only that account will be able to sign in.</p>
-            </div>
+            <h3 class="step-title"><span class="step-n" aria-hidden="true">1</span><span data-i18n="how.s1.title">Press the button</span></h3>
+            <p class="step-text" data-i18n="how.s1.text">Cloudflare opens: it copies the project into your GitHub and creates your server. It asks for one thing only, your GitHub username: only that account will be able to sign in.</p>
           </li>
 
           <li class="step">
             <div class="step-art art-check" data-reveal="0.4" aria-hidden="true">
               <div class="mini">
-                <div class="mini-bar"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-url" data-i18n="art2.url">one-ai-memory.your-name.workers.dev</span></div>
-                <div class="mini-body mini-check">
-                  <span class="ck ck-1"><span class="ck-mark"><span class="mk mk-base"></span><span class="mk mk-cur"></span><span class="mk mk-done"><svg class="icon"><use href="#i-check"/></svg></span></span><span class="ck-label" data-i18n="art2.s1">Connect GitHub</span></span>
-                  <span class="ck ck-2"><span class="ck-mark"><span class="mk mk-base"></span><span class="mk mk-cur"></span><span class="mk mk-done"><svg class="icon"><use href="#i-check"/></svg></span></span><span class="ck-label" data-i18n="art2.s2">Create the memory</span><span class="tag ck-tag" data-i18n="art2.private">private</span></span>
-                  <span class="ck ck-3"><span class="ck-mark"><span class="mk mk-base">3</span><span class="mk mk-cur">3</span></span><span class="ck-label" data-i18n="art2.s3">Introduce yourself</span></span>
-                  <span class="ck ck-4"><span class="ck-mark"><span class="mk mk-base">4</span></span><span class="ck-label" data-i18n="art2.s4">Connect your assistants</span></span>
-                </div>
+                <p class="mini-url mini-url-accent" data-i18n="art2.url">one-ai-memory.your-name.workers.dev</p>
+                <ul class="mini-checks" role="list">
+                  <li class="mini-check mini-check-1"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="art2.s1">Connect GitHub</span></li>
+                  <li class="mini-check mini-check-2"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="art2.s2">Create the memory</span></li>
+                  <li class="mini-check mini-todo"><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span data-i18n="art2.s3">Introduce yourself</span></li>
+                  <li class="mini-check mini-todo"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span data-i18n="art2.s4">Connect your assistants</span></li>
+                </ul>
               </div>
             </div>
-            <div class="step-text">
-              <h3><span class="step-mark" aria-hidden="true">2</span><span data-i18n="how.s2.title">Open your address</span></h3>
-              <p data-i18n="how.s2.text">When it's done, Cloudflare shows you an address ending in .workers.dev. Open it: the guided installer has you create your app and the private memory repository on GitHub, in a few clicks. Then it asks your name and which rules every assistant should follow.</p>
-            </div>
+            <h3 class="step-title"><span class="step-n" aria-hidden="true">2</span><span data-i18n="how.s2.title">Open your address</span></h3>
+            <p class="step-text" data-i18n="how.s2.text">When it's done, Cloudflare shows you an address ending in .workers.dev. Open it: the guided installer creates your app and the private memory repository, then asks your name and your rules.</p>
           </li>
 
           <li class="step">
             <div class="step-art art-term" data-reveal="0.4" aria-hidden="true">
-              <div class="mini">
-                <div class="mini-bar"><span class="mini-dots"><i></i><i></i><i></i></span><span class="mini-url" data-i18n="art3.term">Terminal</span></div>
-                <div class="mini-body term">
-                  <p class="tline tline-1">$ <span class="ttext">codex mcp add memory --url …<span class="tcover"><i class="tcaret"></i></span></span></p>
-                  <p class="tline tline-2">$ <span class="ttext">codex mcp login memory<span class="tcover"><i class="tcaret"></i></span></span></p>
-                  <span class="term-ok"><svg class="icon"><use href="#i-check"/></svg><span data-i18n="art3.connected">Connected</span></span>
-                </div>
+              <div class="term">
+                <p class="term-line term-line-1">$ <span class="typed"><span>codex mcp add memory --url …</span><span class="typed-cover"><i class="typed-caret"></i></span></span></p>
+                <p class="term-line term-line-2">$ <span class="typed"><span>codex mcp login memory</span><span class="typed-cover"><i class="typed-caret"></i></span></span></p>
+                <p class="term-ok"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="art3.connected">Connected</span></p>
               </div>
             </div>
-            <div class="step-text">
-              <h3><span class="step-mark" aria-hidden="true">3</span><span data-i18n="how.s3.title">Connect your assistants</span></h3>
-              <p data-i18n="how.s3.text">Claude takes one click, once per account. The others get an install button, a ready-made command to copy or a few guided steps. The first time, you name the connection and choose whether the assistant may also write.</p>
-            </div>
+            <h3 class="step-title"><span class="step-n" aria-hidden="true">3</span><span data-i18n="how.s3.title">Connect your assistants</span></h3>
+            <p class="step-text" data-i18n="how.s3.text">Claude takes one click. The others get an install button, a ready-made command to copy or a few guided steps. You choose whether each one may also write.</p>
           </li>
         </ol>
 
-        <p class="aside-note resume-note">
-          <svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>
-          <span data-i18n="how.resume">Stopped halfway? Open your address again and pick up where you left off.</span>
-        </p>
+        <p class="resume-note" data-i18n="how.resume">Stopped halfway? Open your address again and pick up where you left off.</p>
       </div>
     </section>
 
-    <!-- ================================================================ 7. assistants (A7) -->
-    <section class="section assistants" id="assistants" aria-labelledby="ai-title">
+    <!-- ================================================================ trust -->
+    <section class="section" id="trust" aria-labelledby="trust-title">
       <div class="wrap">
-        <div class="section-head">
-          <p class="eyebrow" data-i18n="ai.eyebrow">Compatibility</p>
-          <h2 id="ai-title" data-i18n="ai.title">Which assistants it works with</h2>
-          <p class="section-lede" data-i18n="ai.lede">These, and any other app that can connect to MCP servers on the web. They all get the same rules, in the same way.</p>
-        </div>
-        <ul class="ai-list" role="list" data-reveal>
-          <li class="ai"><span class="badge b-claude" aria-hidden="true">Cl</span><span class="ai-name">Claude</span><span class="ai-sub" data-i18n="ai.claude">web, desktop and phone</span></li>
-          <li class="ai"><span class="badge b-chatgpt" aria-hidden="true">GPT</span><span class="ai-name">ChatGPT</span></li>
-          <li class="ai"><span class="badge b-codex" aria-hidden="true">Cx</span><span class="ai-name">Codex</span></li>
-          <li class="ai"><span class="badge b-code" aria-hidden="true">&lt;/&gt;</span><span class="ai-name">Claude Code</span></li>
-          <li class="ai"><span class="badge b-cursor" aria-hidden="true">Cu</span><span class="ai-name">Cursor · Grok Build</span></li>
-          <li class="ai"><span class="badge b-vscode" aria-hidden="true">VS</span><span class="ai-name">VS Code · Copilot</span></li>
-          <li class="ai"><span class="badge b-gemini" aria-hidden="true">Ge</span><span class="ai-name">Gemini CLI · Antigravity</span></li>
-          <li class="ai"><span class="badge b-lm" aria-hidden="true">LM</span><span class="ai-name">LM Studio</span></li>
-          <li class="ai"><span class="badge b-other" aria-hidden="true">+</span><span class="ai-name" data-i18n="ai.other">Zed, Warp, Raycast, Devin…</span></li>
-        </ul>
-        <p class="aside-note" data-i18n="ai.note">More than one Claude account? Each one gets its own connection, with its own name. ChatGPT offers the full connection on the Business, Enterprise and Edu plans.</p>
-      </div>
-    </section>
-
-    <!-- ================================================================ 8. trust (A8) -->
-    <section class="section band" id="trust" aria-labelledby="trust-title">
-      <div class="wrap">
-        <div class="section-head">
+        <header class="section-head">
           <p class="eyebrow" data-i18n="trust.eyebrow">Privacy</p>
           <h2 id="trust-title" data-i18n="trust.title">Why you can trust it</h2>
           <p class="section-lede" data-i18n="trust.lede">The memory is yours in every sense: where it lives, who reads it, what goes into it.</p>
-        </div>
-        <ul class="trust" role="list">
-          <li class="trust-card">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-lock"/></svg></span>
+        </header>
+        <ul class="facts-grid facts-three" role="list">
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>
             <h3 data-i18n="trust.repo.title">Private, in your GitHub</h3>
             <p data-i18n="trust.repo.text">The notes are plain text files in a private repository on your GitHub: read them, edit them, open them in Obsidian. A public repository is refused.</p>
           </li>
-          <li class="trust-card">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-commit"/></svg></span>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-history"/></svg>
             <h3 data-i18n="trust.commit.title">Every change is kept</h3>
-            <p data-i18n="trust.commit.text">Each one says where it came from, for example “via: Claude work · Claude”. Nothing gets lost: the history keeps every version, and you can undo any change.</p>
+            <p data-i18n="trust.commit.text">Each one says where it came from, for example “via: Claude work · Claude”. The history keeps every version, and you can undo any change.</p>
           </li>
-          <li class="trust-card">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-cloud"/></svg></span>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-cloud"/></svg>
             <h3 data-i18n="trust.server.title">The server runs on your Cloudflare</h3>
             <p data-i18n="trust.server.text">It runs on your account, nobody else's. The project has no server of its own for your notes to pass through, and there's no subscription.</p>
           </li>
-          <li class="trust-card">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-user"/></svg></span>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg>
             <h3 data-i18n="trust.owner.title">Only you get in</h3>
             <p data-i18n="trust.owner.text">Only your GitHub account can open the memory and connect an assistant. Every connection needs your consent, and you can revoke it in one click.</p>
           </li>
-          <li class="trust-card">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-shield"/></svg></span>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
             <h3 data-i18n="trust.sensitive.title">No sensitive data</h3>
-            <p data-i18n="trust.sensitive.text">Passwords, API keys, tokens, card numbers, IBANs and Italian tax codes are blocked before they reach the memory. If you want to save one anyway, you have the last word.</p>
+            <p data-i18n="trust.sensitive.text">Passwords, API keys, tokens, card numbers, IBANs and Italian tax codes are blocked before they reach the memory. You have the last word.</p>
           </li>
-          <li class="trust-card">
-            <span class="trust-icon" aria-hidden="true"><svg class="icon"><use href="#i-code"/></svg></span>
+          <li class="fact">
+            <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>
             <h3 data-i18n="trust.open.title">Open source</h3>
             <p data-i18n-html="trust.open.text">The code is public, under the MIT license: you can read what it does, check it and improve it, <a href="https://github.com/AndrianLeah/one-ai-memory">on GitHub</a>.</p>
           </li>
@@ -553,95 +635,104 @@
       </div>
     </section>
 
-    <!-- ================================================================ 9. FAQ (A9) -->
-    <section class="section faq-section" id="faq" aria-labelledby="faq-title">
+    <!-- ================================================================ questions -->
+    <section class="section" id="faq" aria-labelledby="faq-title">
       <div class="wrap faq-grid">
-        <div class="faq-head">
+        <header class="section-head faq-head">
           <p class="eyebrow" data-i18n="faq.eyebrow">Questions</p>
           <h2 id="faq-title" data-i18n="faq.title">Common questions</h2>
-          <p class="faq-readme" data-i18n-html="faq.readme">The <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> on GitHub explains the rest. For how it works inside, manual installation included, see the <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md">technical details</a>.</p>
-        </div>
-        <div class="faq">
+          <p class="section-lede" data-i18n-html="faq.readme">The <a href="https://github.com/AndrianLeah/one-ai-memory#readme">README</a> on GitHub explains the rest, manual installation included.</p>
+        </header>
+        <div class="faq" data-faq>
           <details open>
-            <summary><span data-i18n="faq.why.q">How is it different from ChatGPT's or Claude's own memory?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.why.q">How is it different from ChatGPT's or Claude's own memory?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.why.a">Each app's memory stays inside that app: what ChatGPT remembers, Claude doesn't know, and an assistant in your code editor starts from zero. Here every assistant shares the same memory, and it's yours: you can read and correct every note, you approve the rules, and you decide what each assistant may change.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.cost.q">How much does it cost?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.apps.q">Which assistants does it work with?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <p data-i18n="faq.apps.a">Claude (on the web, the desktop and the phone), ChatGPT, Codex, Claude Code, Cursor, Grok Build, VS Code with Copilot, Gemini CLI, Antigravity and LM Studio, and any other app that can connect to MCP servers on the web, like Zed, Warp, Raycast or Devin. They all get the same rules, in the same way. ChatGPT offers the full connection on the Business, Enterprise and Edu plans.</p>
+          </details>
+          <details>
+            <summary><span data-i18n="faq.cost.q">How much does it cost?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.cost.a">Nothing. One AI Memory is free and open source, and for personal use the free plans of GitHub and Cloudflare are enough.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.data.q">Where does my data go?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.data.q">Where does my data go?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.data.a">Your notes live in your private GitHub repository. Your Cloudflare account keeps a copy for speed, the connections (with their keys stored safely) and, with search by meaning on, what Cloudflare's AI works out from your notes, in that same account. There's no other server in between: the notes only reach the assistants you connect, when they read them.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.meaning.q">Does it find a note if I ask in other words?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.meaning.q">Does it find a note if I ask in other words?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.meaning.a">Yes. Besides looking for the words you use, it searches by meaning: ask in other words, or in another language, and the right note still comes up. It uses Cloudflare's AI in your own account, it's free for personal use, and you can turn it off in Settings.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.accounts.q">I have two Claude accounts: does that work?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.accounts.q">I have two Claude accounts: does that work?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.accounts.a">Yes. You connect each account once, with its own name, for example “Claude work” and “Claude personal”. They share the same memory, and every change says which account it came from.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.write.q">Can I write notes myself?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.write.q">Can I write notes myself?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.write.a">Of course. From the web interface, on your phone too, or directly on GitHub, in Obsidian or in any editor: they're plain Markdown files. Only you can change the rules that apply to everyone: the assistants can propose them, and you approve or reject each one.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.skills.q">Do I need to know how to code?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.skills.q">Do I need to know how to code?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.skills.a">No. Press the button, type your GitHub username and follow the guided installer. To connect the assistants that live in the terminal, like Codex or Claude Code, you paste a ready-made command.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.uninstall.q">How do I uninstall it?</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.uninstall.q">How do I uninstall it?</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n="faq.uninstall.a">On GitHub, under Settings → Applications → Installed GitHub Apps, uninstall the memory's app: from then on no assistant can read or write it. Then delete your server (the Worker called one-ai-memory) in the Cloudflare dashboard and, if you like, the app itself under Settings → Developer settings → GitHub Apps. The repository with your notes stays yours: keep it or delete it, like the copy of the project Cloudflare created in your GitHub.</p>
           </details>
           <details>
-            <summary><span data-i18n="faq.terminal.q">I'd rather install it from the terminal</span><svg class="icon chevron" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+            <summary><span data-i18n="faq.terminal.q">I'd rather install it from the terminal</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
             <p data-i18n-html="faq.terminal.a">Clone the repository and, with Node 22.18 or newer, run <code>npm install</code> and then <code>npm run setup</code>. The <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/TECHNICAL.md#manual-installation">technical details</a> also explain the manual installation.</p>
           </details>
         </div>
       </div>
     </section>
 
-    <!-- ================================================================ 10. closing call to action -->
-    <section class="section closing-section" aria-labelledby="end-title">
-      <div class="wrap">
-        <div class="closing">
-          <img class="closing-icon" src="one-ai-memory.svg" width="80" height="80" alt="">
-          <h2 id="end-title" data-i18n="end.title">Three minutes is all it takes</h2>
-          <p class="closing-motto" data-i18n="end.motto">Like a squirrel, it tucks away what matters and finds it again when you need it.</p>
-          <div class="closing-cta">
-            <a class="btn-install" href="install.html">
-              <span data-i18n="cta.button">Install in 3 minutes</span>
-              <svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg>
-            </a>
-            <p class="cta-note" data-i18n-html="cta.note">Free: all you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> account and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> one.</p>
-          </div>
-          <p class="closing-star">
-            <span data-i18n="end.star">If it helps you, a star on GitHub helps others find it.</span>
-            <a class="code-link" href="https://github.com/AndrianLeah/one-ai-memory">
-              <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
-              <span data-i18n="cta.star">Star on GitHub</span>
-            </a>
-          </p>
+    <!-- ================================================================ the invitation -->
+    <section class="closing on-brand" aria-labelledby="end-title">
+      <div class="wrap closing-inner">
+        <img class="closing-icon" src="one-ai-memory.svg" width="112" height="112" alt="">
+        <h2 id="end-title" class="closing-title" data-i18n="end.title">Three minutes is all it takes</h2>
+        <p class="closing-motto" data-i18n="end.motto">Like a squirrel, it tucks away what matters and finds it again when you need it.</p>
+        <a class="btn btn-ink btn-large btn-go" href="install.html">
+          <span data-i18n="cta.button">Install in 3 minutes</span>
+          <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+        </a>
+        <p class="closing-note" data-i18n-html="end.need">Free: all you need is a <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub</a> and a <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">Cloudflare</a> account.</p>
+        <div class="closing-star">
+          <p data-i18n="end.star">If it helps you, a star on GitHub helps others find it.</p>
+          <a class="btn btn-outline btn-large" href="https://github.com/AndrianLeah/one-ai-memory">
+            <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
+            <span data-i18n="cta.star">Star on GitHub</span>
+          </a>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- ================================================================ 11. footer -->
   <footer class="footer">
     <div class="wrap footer-inner">
-      <a class="brand brand-small" href="./">
-        <img class="brand-mark" src="favicon.svg" width="28" height="28" alt="">
+      <a class="brand" href="./">
+        <img class="brand-mark" src="one-ai-memory.svg" width="32" height="32" alt="">
         <span>One AI Memory</span>
       </a>
-      <div class="footer-links">
-        <a class="footer-link" href="https://github.com/AndrianLeah" data-i18n="footer.by">Made by Andrian Leah</a>
-        <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory/blob/main/LICENSE" data-i18n="footer.license">MIT license</a>
-        <a class="footer-link" href="https://github.com/AndrianLeah/one-ai-memory">
-          <svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>
-          <span data-i18n="cta.star">Star on GitHub</span>
-        </a>
+      <p class="footer-links">
+        <a href="https://github.com/AndrianLeah" data-i18n="footer.by">Made by Andrian Leah</a>
+        <a href="https://github.com/AndrianLeah/one-ai-memory/blob/main/LICENSE" data-i18n="footer.license">MIT license</a>
+        <a href="https://github.com/AndrianLeah/one-ai-memory" data-i18n="cta.star">Star on GitHub</a>
+      </p>
+      <div class="footer-end">
+        <div class="footer-controls">
+          <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:lang.label">
+            <button class="hit" type="button" data-set-lang="en" lang="en" aria-label="English" aria-pressed="true">EN</button>
+            <span class="lang-dot" aria-hidden="true">·</span>
+            <button class="hit" type="button" data-set-lang="it" lang="it" aria-label="Italiano" aria-pressed="false">IT</button>
+          </div>
+          <button class="theme-btn hit" type="button" data-theme-toggle aria-pressed="false" aria-label="Dark theme" title="Dark theme" data-i18n-attr="aria-label:theme.label;title:theme.label">
+            <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          </button>
+        </div>
         <p class="footer-note" data-i18n="footer.note">No tracking.</p>
       </div>
     </div>
