@@ -1,7 +1,8 @@
 /**
  * What the owner's Today view reads from the whole memory: the projects with their
- * status and open next steps, the links between notes, what needs care (health), and
- * memories pasted from another assistant. Pure functions over the memory's files: they
+ * status and open next steps, the links between notes, what needs care (health, which
+ * memory_context also gives the assistants that can fix it), and memories pasted from
+ * another assistant. Pure functions over the memory's files: they
  * cost no GitHub request beyond the snapshot.
  */
 
@@ -154,7 +155,9 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
     .sort((a, b) => bytes(b) - bytes(a))
     .slice(0, 5)
     .forEach((path) => issues.push({ kind: "noteLarge", path, kb: Math.round(bytes(path) / 1024) }));
-  for (const path of live.filter(isProject)) {
+  // A project, or any other note that states a status (a plan, say): what it claims goes out of date.
+  const tracked = (p: string) => isProject(p) || (p !== "context.md" && !p.split("/").pop()!.startsWith("_") && statusOf(files[p]!.content) !== null);
+  for (const path of live.filter(tracked)) {
     const updated = changes[path]?.date;
     if (updated && now - Date.parse(updated) > STALE_DAYS * DAY) issues.push({ kind: "stale", path, days: Math.floor((now - Date.parse(updated)) / DAY) });
   }

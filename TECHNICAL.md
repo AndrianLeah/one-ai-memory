@@ -28,6 +28,7 @@ How it works inside, for those who want to know. The [README](README.md) covers 
 - **Eight tools**: `memory_context`, `memory_search`, `memory_read`, `memory_history`, `memory_write`, `memory_edit`, `memory_append`, `memory_delete`. The write tools appear only for connections allowed to write; a connection that proposes changes gets `memory_append`, for the proposals file only. Connections limited to some folders see and change only those, plus `context.md` and the proposals file.
 - **No lost work.** Replacing a file needs the version the assistant read, so one assistant can't overwrite another's changes. Every change is a commit that names the connection that made it.
 - **The same for every client.** The rules of use come back in `memory_context`'s result, which every client passes to its model, and the server enforces the limits (protected files, versions, sensitive data, paths) whatever the model does.
+- **Kept tidy, with your OK.** Connections that can write also get a "Needs care" list in `memory_context`: the same health checks as Today. Assistants offer to fix them when a task ends, never on their own, and archive finished notes rather than delete them; the `tidy_memory` prompt starts from that list.
 
 ## Search by meaning
 
