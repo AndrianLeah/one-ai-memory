@@ -13,11 +13,11 @@ import {
   oneLine,
 } from "./guard.ts";
 import { canSee } from "./access.ts";
-import { isArchived } from "./health.ts";
+import { healthOf, isArchived, type Issue } from "./health.ts";
 import { decisionOf, reasonOf } from "./proposals.ts";
 import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
 import { hybridSearch, type Semantic } from "./semantic.ts";
-import { ConflictError, type CommitAuthor, type GitHubStore } from "./store.ts";
+import { ConflictError, type CommitAuthor, type FileChange, type GitHubStore } from "./store.ts";
 
 export interface Session {
   githubId: string;
@@ -52,6 +52,8 @@ export const INDEX_LIMIT = 400;
 export const CONTEXT_LIMIT = 30_000;
 /** How many declined proposals memory_context lists. */
 const DECLINED_LIMIT = 10;
+/** How many issues memory_context's "Needs care" lists. */
+const CARE_LIMIT = 10;
 
 /**
  * Short on purpose. Not every MCP client passes server instructions to its
@@ -125,7 +127,7 @@ export function memoryProtocol(session: Session): string {
   );
   if (session.canWrite) {
     rules.push(
-      `7. Write for the next reader. A project file starts with a one-line summary, then Status and Next steps, kept current; date decisions (YYYY-MM-DD) and say what they replace. Say each fact once: change or delete what is no longer true instead of adding to it. Give lessons and journal entries a title. Keep files short: move rarely needed detail into its own note.`,
+      `7. Write for the next reader. A project file, and any note that tracks work in progress (a plan, say), starts with a one-line summary, then Status and Next steps, kept current; date decisions (YYYY-MM-DD) and say what they replace. Say each fact once: change or delete what is no longer true instead of adding to it. Give lessons and journal entries a title. Keep files short: move rarely needed detail into its own note.`,
     );
   } else {
     rules.push("This connection is read-only: when something should be saved, tell the user instead.");
@@ -165,6 +167,29 @@ async function recentlyDeclined(store: GitHubStore, proposalsFile: string): Prom
   }
 }
 
+/** Where finished notes go: archive/ in an English memory, archivio/ in an Italian one. */
+const archiveFolderOf = (session: Session) => ((session.projectsFolder ?? PROJECTS_FOLDER) === "projects/" ? "archive/" : "archivio/");
+
+/** One issue of the memory's health, said to the assistant that can fix it. */
+function careLine(issue: Issue, contextProtected: boolean, proposalsFile: string): string {
+  switch (issue.kind) {
+    case "contextLarge":
+      return `- ${issue.path} is at ${issue.percent}% of its size limit: past it, assistants get it cut. Move project rules into their projects${contextProtected ? ` (propose it in ${proposalsFile})` : ""}.`;
+    case "indexFull":
+      return `- ${issue.count} notes: this index stops at ${issue.limit}. Archive finished projects.`;
+    case "noteLarge":
+      return `- ${issue.path} is ${issue.kb} KB: move the rarely needed parts into a note of their own, linked from it.`;
+    case "noSummary":
+      return `- ${issue.path} has no one-line summary under its title: this index shows only its name.`;
+    case "stale":
+      return `- ${issue.path} hasn't changed in ${issue.days} days: bring its status up to date, or archive it if it is finished.`;
+    case "untitled":
+      return `- ${issue.path}: ${issue.count} ${issue.count === 1 ? "entry" : "entries"} without a title.`;
+    case "brokenLink":
+      return `- ${issue.path} links to ${issue.target}, which doesn't exist.`;
+  }
+}
+
 /** A project's note and the lessons that mention it, for memory_context's project. */
 function projectSection(files: Record<string, { content: string }>, wanted: string, session: Session): string[] {
   const name = fold(wanted.trim()).replace(/\.md$/, "");
@@ -197,7 +222,15 @@ function projectSection(files: Record<string, { content: string }>, wanted: stri
 export async function memoryContextText(store: GitHubStore, session: Session, project?: string): Promise<string> {
   const proposalsFile = session.proposalsFile ?? PROPOSALS_FILE;
   const visible = visibleTo(session);
-  const [{ commit, files: all }, declined] = await Promise.all([store.snapshot(), recentlyDeclined(store, proposalsFile)]);
+  // Only connections that can fix the memory hear what needs care; the file dates cost one GitHub request per commit, cached.
+  const tidies = session.canWrite && !session.proposeOnly;
+  const snapshot = store.snapshot();
+  const noChanges: Record<string, FileChange> = {};
+  const [{ commit, files: all }, declined, changes] = await Promise.all([
+    snapshot,
+    recentlyDeclined(store, proposalsFile),
+    tidies ? snapshot.then(() => store.lastChanges()).catch(() => noChanges) : noChanges, // after the snapshot, which it reuses
+  ]);
   const files = Object.fromEntries(Object.entries(all).filter(([p]) => visible(p)));
   const paths = Object.keys(files).sort((a, b) => a.localeCompare(b));
   const context = files[CONTEXT_FILE];
@@ -229,6 +262,21 @@ export async function memoryContextText(store: GitHubStore, session: Session, pr
       ...declined.map((d) => `- "${d.rule}"${d.reason ? ` · ${d.reason}` : ""}`),
       "",
     );
+  }
+  if (tidies) {
+    // Over the whole memory, so a link to a note this connection can't see isn't called broken; then only what it sees.
+    const issues = healthOf(all, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT }).filter((i) =>
+      "path" in i ? visible(i.path) : !session.folders,
+    );
+    if (issues.length) {
+      lines.push(
+        "## Needs care",
+        `What makes this memory harder to use. Don't fix it unasked, and don't interrupt the user's task for it: when a task ends, mention it in one line and offer to tidy. Fix only what the user agrees to, and archive finished notes (move them under ${archiveFolderOf(session)}) rather than delete them.`,
+        ...issues.slice(0, CARE_LIMIT).map((i) => careLine(i, contextProtected, proposalsFile)),
+        ...(issues.length > CARE_LIMIT ? [`…and ${issues.length - CARE_LIMIT} more.`] : []),
+        "",
+      );
+    }
   }
   const listed = paths.filter((p) => !isArchived(p));
   const archived = paths.length - listed.length;
@@ -706,6 +754,7 @@ function registerPrompts(server: McpServer, session: Session): void {
   const journal = session.journalFolder ?? "diario/";
   const template = session.projectTemplate ?? `${projects}_modello.md`;
   const proposals = session.proposalsFile ?? PROPOSALS_FILE;
+  const archive = archiveFolderOf(session);
   const ask = (text: string) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });
 
   server.registerPrompt(
@@ -753,18 +802,19 @@ function registerPrompts(server: McpServer, session: Session): void {
     "tidy_memory",
     {
       title: "Tidy the memory",
-      description: "Merges duplicates, removes what is no longer true and puts each project's status first, asking before deleting files.",
+      description: "Fixes what the memory's health check finds, merges duplicates, removes what is no longer true and archives finished notes, asking before moving or deleting files.",
     },
     () =>
       ask(
         [
-          "Tidy the shared memory, carefully. Start with memory_context, then read the largest notes first.",
+          `Tidy the shared memory, carefully. Start with memory_context: its "Needs care" list says where to begin; then read the largest notes.`,
           "- Merge near-duplicates: keep each fact in one place and point the others to it.",
           "- Remove facts that are no longer true (git keeps them); keep decisions, marking the ones that were replaced.",
-          "- Make each project note start with a one-line summary, then Status and Next steps.",
+          "- Make each project and plan note start with a one-line summary, then Status and Next steps.",
           "- Move long, rarely needed detail into a note of its own, linked from where it was.",
+          `- Archive finished projects and plans: write each one under ${archive} with memory_write, delete the original with memory_delete, and fix the links to it.`,
           '- Give untitled lessons and journal entries a title: "### <title> · <date> · <who>".',
-          `Use memory_edit for each change, with a clear reason; for protected files, write proposals in ${proposals} instead. Ask me before deleting any file. At the end, list what you changed, note by note, and what you left for me to decide.`,
+          `Use memory_edit for each change, with a clear reason; for protected files, write proposals in ${proposals} instead. Ask me before archiving or deleting any file. At the end, list what you changed, note by note, and what you left for me to decide.`,
         ].join("\n"),
       ),
   );

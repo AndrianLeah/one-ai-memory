@@ -23,7 +23,13 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Assistants that can write now see what needs care in the memory when they load it: notes grown too large, broken links, untitled entries, and projects or plans whose status hasn't changed in 60 days. They don't tidy on their own: at the end of a task they offer to, and archive finished notes rather than delete them.
+- Today also flags any note with a Status section that hasn't changed in 60 days, not only projects, and assistants now give plans a Status section, as they do projects.
+
 ### Italiano
+
+- Gli assistenti che possono scrivere ora vedono cosa va sistemato nella memoria quando la caricano: note troppo lunghe, link rotti, voci senza titolo, e progetti o piani il cui stato non cambia da 60 giorni. Non riordinano da soli: alla fine di un lavoro si offrono di farlo, e archiviano le note concluse invece di eliminarle.
+- Oggi segnala anche ogni nota con una sezione Stato ferma da 60 giorni, non solo i progetti, e ora gli assistenti danno una sezione Stato anche ai piani, come ai progetti.
 
 ## 0.5.3 - 2026-12-06
 

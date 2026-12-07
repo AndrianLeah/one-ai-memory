@@ -412,14 +412,33 @@ describe("editing a passage, loading a project, prompts and notes as resources",
     assert.match((await call(await connect(READ), "memory_context", { project: "Violino" })).text, /No project note matches it/);
   });
 
+  it("tells the connections that can write what needs care, and the others nothing", async () => {
+    const today = github.now;
+    github.now = "2026-01-05T10:00:00Z";
+    github.externalEdit("piani/migrazione.md", "# Migrazione\n\nPiano.\n\n## Stato\n\nIn corso.\n");
+    github.externalEdit("progetti/_modello.md", "# Progetto\n\nRiga.\n\n## Stato\n\nDove siamo.\n");
+    github.now = today;
+    github.externalEdit("appunti.md", "# Appunti\n\nVedi [il piano](piani/manca.md).\n");
+
+    const { text } = await call(await connect(READ_WRITE), "memory_context");
+    assert.match(text, /## Needs care\n.*don't interrupt the user's task.*under archivio\/\) rather than delete them\.\n/);
+    assert.match(text, /\n- piani\/migrazione\.md hasn't changed in \d+ days: bring its status up to date, or archive it/);
+    assert.match(text, /\n- appunti\.md links to piani\/manca\.md, which doesn't exist\.\n/);
+    assert.doesNotMatch(text, /- progetti\/_modello\.md hasn't changed/, "templates don't go stale");
+    assert.ok(text.indexOf("## Needs care") < text.indexOf("## Index"));
+    assert.doesNotMatch((await call(await connect(READ), "memory_context")).text, /Needs care/);
+  });
+
   it("gives write connections the writing guide and three prompts, and every connection the notes as resources", async () => {
     const writer = await connect(READ_WRITE);
-    assert.match((await call(writer, "memory_context")).text, /7\. Write for the next reader/);
+    assert.match((await call(writer, "memory_context")).text, /7\. Write for the next reader\. A project file, and any note that tracks work in progress \(a plan, say\), starts with/);
     assert.deepEqual((await writer.listPrompts()).prompts.map((p) => p.name).sort(), ["start_project", "tidy_memory", "wrap_up_session"]);
     const wrap = await writer.getPrompt({ name: "wrap_up_session", arguments: { project: "String Tuner" } });
     assert.match((wrap.messages[0]!.content as { text: string }).text, /lezioni\.md[\s\S]*diario\/YYYY-MM\.md/);
     const start = await writer.getPrompt({ name: "start_project", arguments: { name: "Plant Care" } });
     assert.match((start.messages[0]!.content as { text: string }).text, /progetti\/plant-care\.md/);
+    const tidy = await writer.getPrompt({ name: "tidy_memory" });
+    assert.match((tidy.messages[0]!.content as { text: string }).text, /"Needs care" list[\s\S]*under archivio\/ with memory_write/);
 
     const reader = await connect(READ);
     assert.doesNotMatch((await call(reader, "memory_context")).text, /Write for the next reader/);
@@ -480,5 +499,14 @@ describe("what the owner lets a connection do", () => {
     const { resources } = await client.listResources();
     assert.deepEqual(resources.map((r) => r.name).sort(), ["context.md", "progetti/lavoro/app.md"]);
     await assert.rejects(client.readResource({ uri: "memory://notes/progetti/string-tuner.md" }));
+  });
+
+  it("tells a folder-limited connection only what needs care in its folders", async () => {
+    github.externalEdit("progetti/lavoro/app.md", "# App\n\nVedi [il tuner](../string-tuner.md) e [questa](manca.md).\n");
+    github.externalEdit("diario/2026-12.md", "# Diario\n\n[Rotto](niente.md)\n");
+    await setAccess({ mode: "write", folders: ["progetti/lavoro/"] });
+    const care = /## Needs care\n[\s\S]*?\n\n/.exec((await call(await connect(READ_WRITE, owned), "memory_context")).text)?.[0] ?? "";
+    assert.match(care, /- progetti\/lavoro\/app\.md links to manca\.md, which doesn't exist\./);
+    assert.doesNotMatch(care, /string-tuner|diario|niente/, "a hidden note is neither broken nor reported");
   });
 });

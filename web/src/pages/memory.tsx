@@ -700,7 +700,7 @@ function TodayView({ files }: { files: MemoryEntry[] }) {
                       <li key={i}>
                         <span className="issue-dot" aria-hidden />
                         <span>{issueText(issue, titleOf)}</span>
-                        {issue.kind === "stale" ? (
+                        {issue.kind === "stale" && data.projects.some((p) => p.path === issue.path) ? (
                           <button type="button" className="link-button" onClick={() => void archive(issue.path)}>
                             {t("app.note.archive")}
                           </button>
