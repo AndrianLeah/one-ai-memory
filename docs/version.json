@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.6.0",
+  "latest": "0.6.1",
   "releases": [
+    {
+      "version": "0.6.1",
+      "date": "2026-12-07",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.6.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.6.1/one-ai-memory-0.6.1.tar.gz",
+      "sha256": "d3bf3051059c39d54fac265d6f1a1c7b01ce3a923a649c905535de87372ff3e4",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Connecting Claude now tells you what to do when Claude opens without the form: your account can't add a custom connector, because the Free plan allows only one, and on Team and Enterprise plans an organization owner adds it."
+        ],
+        "it": [
+          "Il collegamento di Claude ora spiega cosa fare quando Claude si apre senza il modulo: il tuo account non può aggiungere un connettore personalizzato, perché il piano Free ne consente uno solo, e sui piani Team ed Enterprise lo aggiunge un proprietario dell'organizzazione."
+        ]
+      }
+    },
     {
       "version": "0.6.0",
       "date": "2026-12-07",
