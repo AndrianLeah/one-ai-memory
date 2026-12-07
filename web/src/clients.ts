@@ -147,7 +147,7 @@ export const CLIENTS: readonly Client[] = [
           { title: t("connect.signIn"), text: t("connect.claude.step3Text") },
         ],
       },
-      { type: "note", lead: t("connect.claude.noteAccounts"), lines: [t("connect.claude.noteCode"), t("connect.claude.noteTeam")] },
+      { type: "note", lead: t("connect.claude.noteAccounts"), lines: [t("connect.claude.noteCode"), t("connect.claude.noteNoForm")] },
       { type: "address", label: t("connect.manual"), url },
     ],
   },
