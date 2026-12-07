@@ -1,7 +1,26 @@
 {
   "schema": 1,
-  "latest": "0.5.3",
+  "latest": "0.6.0",
   "releases": [
+    {
+      "version": "0.6.0",
+      "date": "2026-12-07",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.6.0",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.6.0/one-ai-memory-0.6.0.tar.gz",
+      "sha256": "39d91cfa196c577ae00d8c52b7d7b231cab5b3cef14640a540dd6acf6ddcd0f2",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Assistants that can write now see what needs care in the memory when they load it: notes grown too large, broken links, untitled entries, and projects or plans whose status hasn't changed in 60 days. They don't tidy on their own: at the end of a task they offer to, and archive finished notes rather than delete them.",
+          "Today also flags any note with a Status section that hasn't changed in 60 days, not only projects, and assistants now give plans a Status section, as they do projects."
+        ],
+        "it": [
+          "Gli assistenti che possono scrivere ora vedono cosa va sistemato nella memoria quando la caricano: note troppo lunghe, link rotti, voci senza titolo, e progetti o piani il cui stato non cambia da 60 giorni. Non riordinano da soli: alla fine di un lavoro si offrono di farlo, e archiviano le note concluse invece di eliminarle.",
+          "Oggi segnala anche ogni nota con una sezione Stato ferma da 60 giorni, non solo i progetti, e ora gli assistenti danno una sezione Stato anche ai piani, come ai progetti."
+        ]
+      }
+    },
     {
       "version": "0.5.3",
       "date": "2026-12-06",
