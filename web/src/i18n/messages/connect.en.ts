@@ -53,7 +53,7 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.claude.step3Text": "Done: Claude reads and writes your memory, and the connection shows up in Connections.",
   "connect.claude.noteAccounts": "Two Claude accounts? Repeat with the other one: each account is a connection of its own, with its own name.",
   "connect.claude.noteCode": "Claude Code finds the connection by itself if you use it with the same account.",
-  "connect.claude.noteTeam": "On Team and Enterprise plans, an organization owner may need to add it.",
+  "connect.claude.noteNoForm": "If Claude opens without the form, your account can't add a custom connector: the Free plan allows only one, and on Team and Enterprise plans an organization owner adds it.",
 
   // ---- Cursor · Grok Build ----
   "connect.cursor.sub": "Code editor",

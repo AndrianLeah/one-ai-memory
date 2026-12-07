@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Connecting Claude now tells you what to do when Claude opens without the form: your account can't add a custom connector, because the Free plan allows only one, and on Team and Enterprise plans an organization owner adds it.
+
 ### Italiano
+
+- Il collegamento di Claude ora spiega cosa fare quando Claude si apre senza il modulo: il tuo account non può aggiungere un connettore personalizzato, perché il piano Free ne consente uno solo, e sui piani Team ed Enterprise lo aggiunge un proprietario dell'organizzazione.
 
 ## 0.6.0 - 2026-12-07
 

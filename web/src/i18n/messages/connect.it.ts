@@ -51,7 +51,7 @@ export const connectIt = {
   "connect.claude.step3Text": "Fatto: Claude legge e scrive la tua memoria, e il collegamento compare in Connessioni.",
   "connect.claude.noteAccounts": "Hai due account Claude? Ripeti con l'altro: ogni account è un collegamento a sé, con il suo nome.",
   "connect.claude.noteCode": "Claude Code, se usi lo stesso account, trova il collegamento da solo.",
-  "connect.claude.noteTeam": "Sui piani Team ed Enterprise potrebbe doverlo aggiungere un proprietario dell'organizzazione.",
+  "connect.claude.noteNoForm": "Se Claude si apre senza il modulo, il tuo account non può aggiungere un connettore personalizzato: il piano Free ne consente uno solo, e sui piani Team ed Enterprise lo aggiunge un proprietario dell'organizzazione.",
 
   // ---- Cursor · Grok Build ----
   "connect.cursor.sub": "Editor di codice",
