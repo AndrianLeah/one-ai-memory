@@ -14,11 +14,12 @@
  * nearest few exactly with int8 dot products. Plain JavaScript loops would be too
  * slow in a fresh isolate for the free plan's 10 ms of CPU.
  *
- * The index follows the memory a little behind: after a change, and when a search
- * finds it older than the memory, a step embeds at most a few dozen passages after
- * the response. Passages are keyed by a hash of their text, so an edit embeds only
- * what it changed. When anything fails (no binding, the daily free quota used up),
- * search by keyword answers alone.
+ * The index follows the memory a little behind: once the memory has been unchanged
+ * for two minutes, the next request that reads it runs a step after the response,
+ * which embeds at most a few dozen passages. Saves come in bursts and each step is a
+ * KV write, so a burst costs one step. Passages are keyed by a hash of their text, so
+ * an edit embeds only what it changed. When anything fails (no binding, the daily
+ * free quota used up), search by keyword answers alone.
  */
 
 import { stripMarkup } from "./search.ts";
@@ -39,9 +40,15 @@ const FORMAT = 1;
 const PASSAGES_VERSION = 2;
 /** Texts per Workers AI call. */
 const AI_BATCH = 32;
-/** Passages embedded after a change, and per step while the index fills from Settings. */
+/** Passages embedded per step after a request, and per step while the index fills from Settings. */
 export const STEP_BACKGROUND = 32;
 export const STEP_FILL = 64;
+/**
+ * How long the memory stays unchanged before the index follows it. An assistant saves
+ * a few notes seconds apart when it wraps up, and a step after every save would cost
+ * two KV writes each time, on a free plan that allows 1,000 a day.
+ */
+export const QUIET_MS = 2 * 60_000;
 /** How many nearest passages (by sign bits) get an exact score. */
 const RERANK = 30;
 /**
@@ -422,10 +429,16 @@ export async function refreshIndex(semantic: Semantic, snapshot: Snapshot, step:
   return state;
 }
 
-/** Whether the index is behind this snapshot (and so a step should run after the response). */
+/** Whether the index is behind this snapshot. */
 export async function isBehind(kv: SemanticKV, snapshot: Snapshot): Promise<boolean> {
   const state = await loadState(kv);
   return !state || state.commit !== snapshot.commit || !state.complete;
+}
+
+/** Whether the memory has stayed unchanged for QUIET_MS; a snapshot without a date counts as quiet. */
+function isQuiet(snapshot: Snapshot, now: number): boolean {
+  const changed = Date.parse(snapshot.at ?? "");
+  return Number.isNaN(changed) || now - changed >= QUIET_MS;
 }
 
 /** How many passages the memory has, for the progress shown while the index fills. */
@@ -436,13 +449,18 @@ export function passageCount(snapshot: Snapshot): number {
 }
 
 /**
- * After a response: one step when the memory changed, or when the request read the
- * memory and found the index behind. Never throws: search by keyword doesn't need it.
+ * After a response that read or changed the memory: one step when the index is missing
+ * or still filling, or when it follows an older commit and the memory has been quiet
+ * for QUIET_MS (a request during a burst leaves it to a later one). Never throws:
+ * search by keyword doesn't need it.
  */
-export async function refreshAfter(semantic: Semantic, snapshot: () => Promise<Snapshot>, changed: boolean): Promise<void> {
+export async function refreshAfter(semantic: Semantic, snapshot: () => Promise<Snapshot>, now = Date.now()): Promise<void> {
   try {
     const current = await snapshot();
-    if (changed || (await isBehind(semantic.kv, current))) await refreshIndex(semantic, current, STEP_BACKGROUND);
+    const state = await loadState(semantic.kv);
+    if (state?.commit === current.commit && state.complete) return;
+    if (state && state.commit !== current.commit && !isQuiet(current, now)) return;
+    await refreshIndex(semantic, current, STEP_BACKGROUND);
   } catch (error) {
     console.warn("Could not bring the search index up to date", error);
   }

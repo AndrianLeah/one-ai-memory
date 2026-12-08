@@ -33,7 +33,7 @@ How it works inside, for those who want to know. The [README](README.md) covers 
 ## Search by meaning
 
 - Each note is cut into passages: its introduction and each section (lessons and journal entries one by one), long ones in groups of paragraphs and list items. Workers AI's `bge-m3` model turns each passage into a vector of 1,024 numbers; it works across English and Italian alike.
-- The vectors live in the Worker's KV as one value: int8 numbers, their sign bits, and a small header. Passages are keyed by a hash of their text, so an edit embeds again only what it changed. After each change, the index catches up a step at a time, after the response.
+- The vectors live in the Worker's KV as one value: int8 numbers, their sign bits, and a small header. Passages are keyed by a hash of their text, so an edit embeds again only what it changed. Once the memory has been unchanged for two minutes, the index catches up a step at a time, after the response: a burst of saves costs one step instead of one per save.
 - A search compares the query's sign bits with every passage, then scores the nearest exactly, in a 307-byte WebAssembly module (`src/search.wasm`, written by `scripts/search-wasm.mjs`): plain JavaScript was too slow for the free plan's 10 ms of CPU on a freshly started Worker. Results combine similarity with a small boost for matching words.
 - It's on by default. Turning it off in Settings deletes the vectors, and search works by keyword alone; it does the same when Workers AI is unavailable or the day's free allowance is used up. Indexing a memory of about 60 KB costs about 20 of the 10,000 free neurons a day.
 

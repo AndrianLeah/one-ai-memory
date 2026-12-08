@@ -22,6 +22,8 @@ export interface MemoryFile {
 export interface Snapshot {
   commit: string;
   files: Record<string, MemoryFile>;
+  /** When this server first saw the commit (ISO time): about when the memory last changed. Missing when cached by an earlier version. */
+  at?: string;
 }
 
 export interface CommitAuthor {
@@ -146,7 +148,7 @@ export class GitHubStore {
       if (path.split("/").some((segment) => segment.startsWith("."))) continue;
       files[path] = { content: fromUtf8(entry.bytes), version: await gitBlobSha(entry.bytes) };
     }
-    const snapshot: Snapshot = { commit, files };
+    const snapshot: Snapshot = { commit, files, at: new Date().toISOString() };
     await this.#cachePut(snapshot);
     return (this.#snapshot = snapshot);
   }
@@ -375,7 +377,7 @@ export class GitHubStore {
     const files = { ...base.files };
     if (file) files[path] = file;
     else delete files[path];
-    const next: Snapshot = { commit: commit.sha, files };
+    const next: Snapshot = { commit: commit.sha, files, at: new Date().toISOString() };
     this.#snapshot = next;
     await this.#cachePut(next);
   }
