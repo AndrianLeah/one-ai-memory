@@ -7,7 +7,7 @@
 import { ArrowUpRight, Check, ChevronDown, Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ApiError, request, type SetupStatus } from "../api.ts";
-import squirrelSmall from "../assets/squirrel-small.svg";
+import squirrelSmall from "../assets/squirrel-small.webp";
 import { StarInvite } from "../components/credits.tsx";
 import { Button, ErrorNote, IconButton, Segmented, Tag, Toasts, withNodes } from "../components/ui.tsx";
 import { LANGUAGES, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";

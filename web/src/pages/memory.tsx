@@ -22,6 +22,7 @@ import { Button, Dialog, ErrorNote, IconButton, Loading, Segmented, toast, withN
 import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts";
 import { MarkdownView, type NoteEdit, NoteEditContext, stripMarkup, titleFromMarkdown } from "../markdown.tsx";
 import { hrefOf, navigate, noteHref, onLinkClick } from "../router.ts";
+import { useLeaveGuard } from "../components/leave.tsx";
 import { ago, dayAndTime, monthOf, shortDate } from "../time.ts";
 
 // ---- the memory's own files, in Italian or English (as in src/templates.ts) ---------------
@@ -85,6 +86,9 @@ interface Shown {
   kind: string;
   group: Group;
 }
+
+/** A note's name as the library shows it ("December journal"): search and Today use it too. */
+export const libraryTitle = (file: MemoryEntry, proposalsFile: string): string => show(file, 0, proposalsFile).title;
 
 function show(file: MemoryEntry, proposals: number, proposalsFile: string): Shown {
   const name = file.path.split("/").pop()!.replace(/\.md$/i, "");
@@ -210,7 +214,7 @@ export function MemoryPage({ path, index }: { path: string | null; index: Resour
           <ErrorNote error={index.error} onRetry={index.reload} />
         </section>
       ) : files && files.length > 0 ? (
-        <TodayView files={files} />
+        <TodayView files={files} proposalsFile={index.data?.proposalsFile ?? ""} />
       ) : files && files.length === 0 ? (
         <section className="card note-card empty-note">
           <h1>{t("app.memory.empty.title")}</h1>
@@ -251,7 +255,7 @@ function Library({ index, current }: { index: Resource<MemoryIndex>; current: st
         <span>{currentEntry ? show(currentEntry, proposals, proposalsFile).title : t("app.library.allNotes")}</span>
         <span className="muted">{tn("app.library.notes", count)}</span>
       </button>
-      <nav className="library-groups" onClick={() => setOpen(false)}>
+      <nav className="library-groups" aria-label={t("app.library.navLabel")} onClick={() => setOpen(false)}>
         {index.loading && !index.data && <Loading />}
         {groups.map((group) => {
           const list = (
@@ -336,8 +340,17 @@ function Note({
     const to = isArchivedPath(path) ? `${LAYOUTS[lang].projects}${name}` : `${ARCHIVE[lang]}${name}`;
     setArchiving(true);
     try {
-      await request("POST", "/api/move", { from: path, to, version: file.data.version });
-      toast(t(isArchivedPath(path) ? "app.note.restored" : "app.note.archived"), "success");
+      const moved = await request<{ path: string; version: string }>("POST", "/api/move", { from: path, to, version: file.data.version });
+      // Undo moves it back, as Today does: a slip of the finger costs nothing.
+      const undo = () =>
+        request("POST", "/api/move", { from: moved.path, to: path, version: moved.version }).then(
+          () => {
+            invalidate("/api/memory", "/api/history", "/api/today");
+            navigate(noteHref(path));
+          },
+          (e: Error) => toast(e.message, "danger"),
+        );
+      toast(t(isArchivedPath(path) ? "app.note.restored" : "app.note.archived"), "success", { label: t("app.common.undo"), run: () => void undo() });
       invalidate("/api/memory", "/api/history", "/api/today");
       navigate(noteHref(to));
     } catch (e) {
@@ -588,7 +601,7 @@ const VISIT_START = "one-ai-memory:visit-start";
 const LAST_SEEN = "one-ai-memory:last-seen";
 const HOUR = 3_600_000;
 
-function TodayView({ files }: { files: MemoryEntry[] }) {
+function TodayView({ files, proposalsFile }: { files: MemoryEntry[]; proposalsFile: string }) {
   const t = useT();
   const today = useApi<Today>("/api/today");
   const activity = useApi<{ commits: Change[] }>("/api/activity");
@@ -608,39 +621,96 @@ function TodayView({ files }: { files: MemoryEntry[] }) {
   useEffect(() => {
     document.title = `${t("app.today.title")} · One AI Memory`;
   }, [t]);
-  const titleOf = (path: string) => files.find((f) => f.path === path)?.title ?? path;
+  // The names the library gives ("December journal"), so a note is called the same everywhere.
+  const titleOf = (path: string) => {
+    const entry = files.find((f) => f.path === path);
+    return entry ? libraryTitle(entry, proposalsFile) : path;
+  };
   const lang: MemoryLang = session.data?.memoryLang ?? "en";
   const refresh = () => invalidate("/api/today", "/api/memory", "/api/history", "/api/activity", "/api/file");
 
+  const failed = (e: Error) => {
+    toast(e.message, "danger");
+    refresh();
+  };
   const tick = (project: Today["projects"][number], line: number) => {
     if (!project.version) return;
-    request("POST", "/api/line", { path: project.path, version: project.version, op: "tick", line, done: true }).then(refresh, (e: Error) => {
-      toast(e.message, "danger");
+    request<{ version: string }>("POST", "/api/line", { path: project.path, version: project.version, op: "tick", line, done: true }).then((done) => {
       refresh();
-    });
+      toast(t("app.today.stepDone"), "success", {
+        label: t("app.common.undo"),
+        run: () =>
+          request("POST", "/api/line", { path: project.path, version: done.version, op: "tick", line, done: false }).then(() => {
+            toast(t("app.today.stepReopened"));
+            refresh();
+          }, failed),
+      });
+    }, failed);
   };
   const archive = async (path: string) => {
     const project = today.data?.projects.find((p) => p.path === path);
     if (!project?.version) return;
     try {
-      await request("POST", "/api/move", { from: path, to: `${ARCHIVE[lang]}${path.split("/").pop()}`, version: project.version });
-      toast(t("app.note.archived"), "success");
+      const moved = await request<{ path: string; version: string }>("POST", "/api/move", { from: path, to: `${ARCHIVE[lang]}${path.split("/").pop()}`, version: project.version });
       refresh();
+      toast(t("app.note.archived"), "success", {
+        label: t("app.common.undo"),
+        run: () =>
+          request("POST", "/api/move", { from: moved.path, to: path, version: moved.version }).then(() => {
+            toast(t("app.note.restored"), "success");
+            refresh();
+          }, failed),
+      });
     } catch (e) {
-      toast((e as Error).message, "danger");
+      failed(e as Error);
     }
   };
 
   const recent = (activity.data?.commits ?? []).filter((c) => c.client !== "web" && (!since || c.date > since));
   const data = today.data;
+  const health = data && (
+    <>
+      <h2 className="today-heading">{t("app.today.health")}</h2>
+      <section className="today-health">
+        <p>
+          {t("app.today.budget", {
+            tokens: new Intl.NumberFormat(getLang()).format(Math.round(data.contextBytes / 4 / 100) * 100),
+            size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 0 }).format(data.contextBytes / 1024),
+          })}
+        </p>
+        <span className="meter" role="meter" aria-valuenow={data.contextPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("app.today.contextShare", { percent: data.contextPercent })}>
+          <span style={{ width: `${Math.min(100, data.contextPercent)}%` }} />
+        </span>
+        <p className="muted small">{t("app.today.contextShare", { percent: data.contextPercent })}</p>
+        {data.issues.length === 0 ? (
+          <p className="muted small">{t("app.today.healthy")}</p>
+        ) : (
+          <ul className="today-issues">
+            {data.issues.map((issue, i) => (
+              <li key={i}>
+                <span className="issue-dot" aria-hidden />
+                <span>{issueText(issue, titleOf)}</span>
+                {issue.kind === "stale" && data.projects.some((p) => p.path === issue.path) ? (
+                  <button type="button" className="link-button" onClick={() => void archive(issue.path)}>
+                    {t("app.note.archive")}
+                  </button>
+                ) : (
+                  "path" in issue && (
+                    <a className="link-button" href={noteHref(issue.path)} onClick={onLinkClick}>
+                      {t("app.today.open")}
+                    </a>
+                  )
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
   return (
     <>
       <article className="card note-card today">
-        <div className="note-toolbar">
-          <nav className="crumbs" aria-label={t("app.note.breadcrumb")}>
-            <span className="crumb-current">{t("app.today.title")}</span>
-          </nav>
-        </div>
         <div className="note-body">
           <p className="eyebrow eyebrow-accent">{new Intl.DateTimeFormat(getLang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
           <div className="prose">
@@ -651,6 +721,8 @@ function TodayView({ files }: { files: MemoryEntry[] }) {
           {!data && !today.error && <Loading />}
           {data && (
             <>
+              {/* What needs care comes first when there is some; a healthy memory waits at the end. */}
+              {data.issues.length > 0 && health}
               <h2 className="today-heading">{t("app.today.projects")}</h2>
               {data.projects.length === 0 && <p className="muted">{t("app.today.noProjects")}</p>}
               <ul className="today-projects">
@@ -680,42 +752,7 @@ function TodayView({ files }: { files: MemoryEntry[] }) {
                 ))}
               </ul>
 
-              <h2 className="today-heading">{t("app.today.health")}</h2>
-              <section className="today-health">
-                <p>
-                  {t("app.today.budget", {
-                    tokens: new Intl.NumberFormat(getLang()).format(Math.round(data.contextBytes / 4 / 100) * 100),
-                    size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 0 }).format(data.contextBytes / 1024),
-                  })}
-                </p>
-                <span className="meter" role="meter" aria-valuenow={data.contextPercent} aria-valuemin={0} aria-valuemax={100} aria-label={t("app.today.contextShare", { percent: data.contextPercent })}>
-                  <span style={{ width: `${Math.min(100, data.contextPercent)}%` }} />
-                </span>
-                <p className="muted small">{t("app.today.contextShare", { percent: data.contextPercent })}</p>
-                {data.issues.length === 0 ? (
-                  <p className="muted small">{t("app.today.healthy")}</p>
-                ) : (
-                  <ul className="today-issues">
-                    {data.issues.map((issue, i) => (
-                      <li key={i}>
-                        <span className="issue-dot" aria-hidden />
-                        <span>{issueText(issue, titleOf)}</span>
-                        {issue.kind === "stale" && data.projects.some((p) => p.path === issue.path) ? (
-                          <button type="button" className="link-button" onClick={() => void archive(issue.path)}>
-                            {t("app.note.archive")}
-                          </button>
-                        ) : (
-                          "path" in issue && (
-                            <a className="link-button" href={noteHref(issue.path)} onClick={onLinkClick}>
-                              {t("app.today.open")}
-                            </a>
-                          )
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
+              {data.issues.length === 0 && health}
             </>
           )}
         </div>
@@ -921,6 +958,8 @@ function RuleForm({
   const [why, setWhy] = useState(initial.why);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Cancel and Esc are the owner's own choice; a link or Back while writing asks first.
+  const leave = useLeaveGuard(rule !== initial.rule || when !== initial.when || why !== initial.why, titleFromMarkdown(file.content) ?? file.path);
 
   const send = async (op: "add" | "change" | "remove", done: MessageKey) => {
     setBusy(true);
@@ -950,6 +989,7 @@ function RuleForm({
         save();
       }}
       onKeyDown={(e) => {
+        if ((e.target as HTMLElement).closest("dialog")) return; // keys meant for the leave dialog
         if (e.key === "Escape") onDone(false);
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") save();
       }}
@@ -979,6 +1019,7 @@ function RuleForm({
           {t("app.editor.save")}
         </Button>
       </div>
+      {leave.dialog}
     </form>
   );
 }
@@ -1082,6 +1123,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
   const [deleting, setDeleting] = useState(false);
   const guard = useSensitiveGuard();
   const changed = content !== file.content;
+  const leave = useLeaveGuard(changed, titleFromMarkdown(file.content) ?? file.path);
 
   const refresh = () => invalidate("/api/memory", `/api/file?path=${encodeURIComponent(file.path)}`, "/api/history", "/api/proposals", "/api/settings");
 
@@ -1111,6 +1153,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
       await request("DELETE", `/api/file?path=${encodeURIComponent(file.path)}&version=${file.version}`);
       toast(t("app.editor.deleted"));
       refresh();
+      leave.release();
       navigate("/");
     } catch (e) {
       setError((e as Error).message);
@@ -1120,10 +1163,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
     }
   };
 
-  const cancel = () => {
-    if (changed && !window.confirm(t("app.editor.discardConfirm"))) return;
-    onDone();
-  };
+  const cancel = () => leave.ask(onDone);
 
   return (
     <form
@@ -1196,6 +1236,7 @@ function Editor({ file, onDone }: { file: MemoryFile; onDone: () => void }) {
       >
         <p>{withNodes(t("app.editor.deleteText"), { path: <span className="mono">{file.path}</span> })}</p>
       </Dialog>
+      {leave.dialog}
     </form>
   );
 }

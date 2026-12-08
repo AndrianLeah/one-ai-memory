@@ -1,4 +1,4 @@
-import squirrel from "../assets/squirrel.svg";
+import squirrel from "../assets/squirrel.webp";
 import { Segmented } from "../components/ui.tsx";
 import { LANGUAGES, type Lang, type MessageKey, setLang, useLang, useT } from "../i18n/index.ts";
 

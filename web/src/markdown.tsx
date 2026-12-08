@@ -223,7 +223,29 @@ export const NoteEditContext = createContext<NoteEdit | null>(null);
 type Hast = { position?: { start: { line: number } } };
 const lineOf = (node: unknown) => ((node as Hast | undefined)?.position?.start.line ?? 0) - 1;
 
-function ListItem({ node, children, className, ...rest }: ComponentProps<"li"> & { node?: unknown; "data-rule"?: string }) {
+/** A task's own words (not its nested lists): its checkbox's accessible name. */
+const TaskText = createContext<string | undefined>(undefined);
+
+type HastElement = { type?: string; tagName?: string; value?: unknown; children?: HastElement[] };
+function ownText(node: unknown): string {
+  const children = (node as HastElement | undefined)?.children ?? [];
+  return children
+    .filter((child) => !(child.type === "element" && (child.tagName === "ul" || child.tagName === "ol")))
+    .map((child) => plain(child))
+    .join("")
+    .trim();
+}
+
+function ListItem(props: ComponentProps<"li"> & { node?: unknown; "data-rule"?: string }) {
+  if (!props.className?.includes("task-list-item")) return <ListItemBody {...props} />;
+  return (
+    <TaskText.Provider value={ownText(props.node)}>
+      <ListItemBody {...props} />
+    </TaskText.Provider>
+  );
+}
+
+function ListItemBody({ node, children, className, ...rest }: ComponentProps<"li"> & { node?: unknown; "data-rule"?: string }) {
   const edit = useContext(NoteEditContext);
   const line = lineOf(node);
   if (edit && rest["data-rule"] !== undefined) {
@@ -285,7 +307,8 @@ function rulesList(Tag: "ul" | "ol") {
 /** Next steps can be ticked from the page when it can edit; elsewhere they stay read-only. */
 function Checkbox({ node: _node, disabled: _disabled, checked, ...rest }: ComponentProps<"input"> & { node?: unknown }) {
   const edit = useContext(NoteEditContext);
-  return <input {...rest} defaultChecked={checked} disabled={!edit} />;
+  const label = useContext(TaskText);
+  return <input {...rest} aria-label={label || undefined} defaultChecked={checked} disabled={!edit} />;
 }
 
 function Aside({ node: _node, className, children, ...rest }: ComponentProps<"aside"> & { node?: unknown; "data-brief"?: string }) {
@@ -294,7 +317,7 @@ function Aside({ node: _node, className, children, ...rest }: ComponentProps<"as
   const brief = JSON.parse(rest["data-brief"]) as Brief;
   const shown = brief.tasks.slice(0, 3);
   return (
-    <aside className="note-brief">
+    <aside className="note-brief" aria-label={t("app.brief.label")}>
       {brief.status && (
         <div>
           <p className="eyebrow">{t("app.brief.status")}</p>
@@ -314,7 +337,7 @@ function Aside({ node: _node, className, children, ...rest }: ComponentProps<"as
                   if (edit && box.type === "checkbox") edit.toggleTask(task.line, box.checked);
                 }}
               >
-                <input type="checkbox" defaultChecked={false} disabled={!edit} /> {task.text}
+                <input type="checkbox" aria-label={task.text} defaultChecked={false} disabled={!edit} /> {task.text}
               </li>
             ))}
           </ul>

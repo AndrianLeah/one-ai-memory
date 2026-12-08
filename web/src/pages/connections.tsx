@@ -59,6 +59,8 @@ export function ConnectionsPage() {
 
       <section className="card recent-card">
         <h2 className="card-title">{t("app.connections.recent")}</h2>
+        {recent.error && <ErrorNote error={recent.error} onRetry={recent.reload} />}
+        {!recent.data && !recent.error && <Loading />}
         {recent.data && recent.data.commits.length === 0 && <p className="muted">{t("app.connections.noChanges")}</p>}
         <ul className="recent">
           {recent.data?.commits.map((c) => {
@@ -92,6 +94,8 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   const [name, setName] = useState(connection.label);
   const nameId = useId();
   const hintId = useId();
+  // Every card has the same three buttons: the connection's name describes them.
+  const labelId = useId();
   const color = assistantOf(connection.label, connection.clientName).color;
   const max = Math.max(1, ...connection.activity);
   const client = connection.clientName && connection.clientName !== connection.label ? connection.clientName : null;
@@ -137,11 +141,11 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   };
 
   return (
-    <section className="card connection-card">
+    <section className="card connection-card" aria-labelledby={labelId}>
       <header className="connection-head">
         <AssistantBadge name={connection.label} client={connection.clientName} size={32} />
         <span className="connection-name">
-          <strong>{connection.label}</strong>
+          <strong id={labelId}>{connection.label}</strong>
           <span className="muted small">
             {[client, connected, connection.folders && foldersLabel(connection.folders)].filter(Boolean).join(" · ")}
           </span>
@@ -164,13 +168,13 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           {connection.lastUsed ? ago(connection.lastUsed) : t("app.connections.notYet")}
         </span>
         <span className="connection-actions">
-          <Button kind="ghost" onClick={() => setAccessOpen(true)}>
+          <Button kind="ghost" onClick={() => setAccessOpen(true)} aria-describedby={labelId}>
             {t("app.connections.access")}
           </Button>
-          <Button kind="ghost" onClick={openRename}>
+          <Button kind="ghost" onClick={openRename} aria-describedby={labelId}>
             {t("app.connections.rename")}
           </Button>
-          <Button kind="ghost" onClick={() => setRevoking(true)}>
+          <Button kind="ghost" className="btn-danger-text" onClick={() => setRevoking(true)} aria-describedby={labelId}>
             {t("app.connections.revoke")}
           </Button>
         </span>
@@ -272,6 +276,9 @@ function AccessDialog({ open, onClose, connection }: { open: boolean; onClose: (
   }, [open, connection.mode, connection.folders]);
 
   const choices = foldersOf((index.data?.files ?? []).map((f) => f.path));
+  // "Only these folders" with none ticked would hide every note but the two always visible: ask for one instead.
+  const noneChosen = some && folders.length === 0;
+  const scopeNoteId = useId();
   const toggle = (folder: string) => setFolders((list) => (list.includes(folder) ? list.filter((f) => f !== folder) : [...list, folder]));
 
   const save = async () => {
@@ -312,7 +319,7 @@ function AccessDialog({ open, onClose, connection }: { open: boolean; onClose: (
             <Button kind="ghost" onClick={onClose}>
               {t("app.common.cancel")}
             </Button>
-            <Button kind="primary" busy={busy} onClick={save}>
+            <Button kind="primary" busy={busy} disabled={noneChosen} aria-describedby={noneChosen ? scopeNoteId : undefined} onClick={save}>
               {t("app.connections.renameSave")}
             </Button>
           </>
@@ -347,7 +354,9 @@ function AccessDialog({ open, onClose, connection }: { open: boolean; onClose: (
                 ))}
               </ul>
             )}
-            <p className="muted small">{t("app.access.always")}</p>
+            <p id={scopeNoteId} className="muted small" aria-live="polite">
+              {noneChosen ? t("app.access.pickOne") : t("app.access.always")}
+            </p>
           </fieldset>
           <button type="button" className="link-button" onClick={() => setPreviewing(true)}>
             {t("app.access.preview")} <ArrowRight size={15} aria-hidden />

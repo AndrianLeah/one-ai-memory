@@ -23,7 +23,27 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Unsaved changes are no longer lost: leaving a note or a rule you are editing, by a link, Back, Cancel or closing the tab, asks first.
+- The one-key shortcuts for a proposal (A to approve; D to discard in English, S in Italian) now work only inside the proposal you opened, so a key pressed elsewhere no longer changes your rules.
+- On phones, Settings is a button next to the theme switch, with the new-version dot, instead of hiding past the edge of the menu; waiting proposals put their buttons under the text.
+- Ticking a next step on Today or archiving a project offers Undo; error messages stay until you close them, and every window has a close button.
+- Today shows Memory health first when something needs care, keeps each step to two lines, and describes the memory's size in plain words.
+- Search shows snippets without Markdown, with the words you looked for in bold, and calls notes by the same names as the library.
+- Better with screen readers and the keyboard: checkboxes are named, focus moves to each page's title, search announces its results, and the theme, language and filter choices work with the arrow keys.
+- Easier to see and use: checkboxes and switches have clearer borders, library titles can take two lines, Revoke is red, the button that removes a protection is bigger, Access asks for at least one folder when you limit a connection to some, and when your server can't be reached the app says so in your language.
+- The interface loads faster: the squirrel logos are much smaller images.
+
 ### Italiano
+
+- Le modifiche non salvate non si perdono più: lasciare una nota o una regola che stai scrivendo, con un link, Indietro, Annulla o chiudendo la scheda, chiede prima.
+- Le scorciatoie da un tasto per una proposta (A per approvare; D per scartare in inglese, S in italiano) ora funzionano solo dentro la proposta aperta, così un tasto premuto altrove non cambia più le tue regole.
+- Su telefono le Impostazioni sono un pulsante accanto al tema, con il punto della nuova versione, invece di nascondersi oltre il bordo del menu; le proposte in attesa mettono i pulsanti sotto il testo.
+- Segnare come fatto un passo in Oggi o archiviare un progetto offre Annulla; i messaggi di errore restano finché non li chiudi, e ogni finestra ha un pulsante per chiuderla.
+- Oggi mostra prima la Salute della memoria quando c'è qualcosa da sistemare, tiene ogni passo in due righe e descrive il peso della memoria in parole semplici.
+- La ricerca mostra gli estratti senza Markdown, con le parole cercate in evidenza, e chiama le note con gli stessi nomi della libreria.
+- Meglio con i lettori di schermo e la tastiera: le caselle hanno un nome, il focus va al titolo di ogni pagina, la ricerca annuncia i risultati, e le scelte di tema, lingua e filtri funzionano con le frecce.
+- Più facile da vedere e usare: caselle e interruttori hanno bordi più chiari, i titoli della libreria possono andare su due righe, Revoca è in rosso, il pulsante che toglie una protezione è più grande, Accesso chiede almeno una cartella quando limiti una connessione ad alcune, e quando il tuo server non risponde l'app lo dice nella tua lingua.
+- L'interfaccia si carica più in fretta: i loghi dello scoiattolo sono immagini molto più leggere.
 
 ## 0.6.1 - 2026-12-07
 
