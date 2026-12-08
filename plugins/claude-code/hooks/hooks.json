@@ -1,0 +1,25 @@
+{
+  "description": "One AI Memory: read the memory when a session starts, keep its rules through compaction, offer to save after a commit.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/loop.mjs\" start" }]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/loop.mjs\" compacted" }]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/loop.mjs\" precompact" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/loop.mjs\" stop" }]
+      }
+    ]
+  }
+}

@@ -70,6 +70,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/guard.ts` | Checks on paths, sizes and sensitive data |
 | `src/i18n.ts` | The server's texts (consent page, errors, commits) |
 | `web/` | The interface (React and Vite): translations in `web/src/i18n/`, per-app instructions in `web/src/clients.ts` |
+| `plugins/claude-code/`, `.claude-plugin/marketplace.json` | The Claude Code plugin and the marketplace that lists it: hooks that remind Claude to read the memory at the start, keep its rules through compaction and save after a commit (`hooks/loop.mjs`, plain Node, no server of its own). Try a change with `claude --plugin-dir plugins/claude-code` and `claude plugin validate .` |
 | `scripts/setup.mjs` | `npm run setup`: Cloudflare sign-in, build, deploy, then the guided setup |
 | `scripts/update.mjs`, `scripts/local-changes.mjs` | `npm run update`, for terminal installs: the newest release tag, `npm ci`, deploy (Wrangler's KV id in `wrangler.jsonc` and npm's rewrites of `package-lock.json` are put back first) |
 | `scripts/release.mjs`, `scripts/bundle.mjs`, `scripts/changelog.mjs` | `npm run release` (maintainers): the release notes, the update bundle and `docs/version.json` |
