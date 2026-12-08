@@ -63,7 +63,7 @@ import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubSt
 import { LAYOUTS, memoryLangOf, proposalsFileOf } from "./templates.ts";
 import { CONTEXT_FILE, CONTEXT_LIMIT, INDEX_LIMIT, isProtected, memoryContextText } from "./tools.ts";
 import { runUpdate } from "./update.ts";
-import { forgetUsage, readUsage } from "./usage.ts";
+import { chatsOver, forgetUsage, readUsage } from "./usage.ts";
 import { versionState } from "./version.ts";
 
 export type WebEnv = ConfigEnv &
@@ -471,6 +471,8 @@ async function api(
             createdAt: new Date(grant.createdAt * 1000).toISOString(),
             lastUsed: usage?.last ?? null,
             activity: activity(usage?.days),
+            chats: chatsOver(usage?.chats, ACTIVITY_DAYS),
+            lastLoaded: usage?.lastLoaded ?? null,
           };
         }),
       );

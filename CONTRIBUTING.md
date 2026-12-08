@@ -61,7 +61,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/tools.ts` | The 8 tools, the 3 prompts, notes as resources, the rules of use that `memory_context` returns, and file protection |
 | `src/web.ts` | The web session and the interface's API (notes, search, history, proposals, connections, settings) |
 | `src/proposals.ts` | Reads proposals and files approved rules in the right section, in both languages |
-| `src/settings.ts`, `src/usage.ts`, `src/names.ts`, `src/access.ts` | Settings in KV, and each connection's last use, name and access (what it may do, which folders it sees: never more than its consent) |
+| `src/settings.ts`, `src/usage.ts`, `src/names.ts`, `src/access.ts` | Settings in KV, and each connection's last use and chats (whether they load the memory and save to it), name and access (what it may do, which folders it sees: never more than its consent) |
 | `src/store.ts` | Reads the whole memory at the latest commit with one tarball download, caches it in KV per commit, writes through the Contents API with version checks. File dates and authors come from GraphQL (200 files per request), cached per commit |
 | `src/tar.ts`, `src/bytes.ts` | The reader for GitHub's tarballs, and byte helpers (UTF-8, base64, git blob ids) |
 | `src/search.ts` | Accent- and case-insensitive keyword search, without English and Italian stopwords |
@@ -82,7 +82,7 @@ The memory is meant for a few thousand Markdown files (search by meaning is meas
 - the memory cache: one per new commit (including commits made on GitHub), plus one for file dates when the library opens;
 - search by meaning: two per step of its index (after a change, or while Settings fills it), and none when it is off;
 - the GitHub App token: about once an hour at most;
-- last use: at most once every 10 minutes per active connection;
+- last use and chats: at most once every 10 minutes per active connection, plus at most two per chat (when it first loads the memory, when it first saves);
 - the OAuth library: when an assistant connects and when it renews its token (about hourly while in use);
 - the web interface: two per sign-in, one per settings save, a few during setup.
 

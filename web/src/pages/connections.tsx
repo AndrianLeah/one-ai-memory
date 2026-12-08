@@ -3,7 +3,8 @@
 import { ArrowRight } from "lucide-react";
 import { type CSSProperties, type FormEvent, useEffect, useId, useState } from "react";
 import { type Change, type Connection, type Connections, invalidate, type MemoryIndex, request, useApi } from "../api.ts";
-import { AssistantBadge, assistantOf } from "../assistants.tsx";
+import { type Assistant, AssistantBadge, assistantOf } from "../assistants.tsx";
+import type { ClientId } from "../clients.ts";
 import { Button, Dialog, ErrorNote, Loading, Tag, toast } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useT } from "../i18n/index.ts";
 import { hrefOf, onLinkClick } from "../router.ts";
@@ -163,9 +164,12 @@ function ConnectionCard({ connection }: { connection: Connection }) {
         ))}
       </div>
       <footer className="connection-foot">
-        <span className="small">
-          <span className="muted">{t("app.connections.lastUsed")}</span>{" "}
-          {connection.lastUsed ? ago(connection.lastUsed) : t("app.connections.notYet")}
+        <span className="connection-use">
+          <span className="small">
+            <span className="muted">{t("app.connections.lastUsed")}</span>{" "}
+            {connection.lastUsed ? ago(connection.lastUsed) : t("app.connections.notYet")}
+          </span>
+          <ChatsLine connection={connection} />
         </span>
         <span className="connection-actions">
           <Button kind="ghost" onClick={() => setAccessOpen(true)} aria-describedby={labelId}>
@@ -233,6 +237,48 @@ function ConnectionCard({ connection }: { connection: Connection }) {
       <AccessDialog open={accessOpen} onClose={() => setAccessOpen(false)} connection={connection} />
     </section>
   );
+}
+
+/**
+ * How its chats of the last two weeks went: how many read the rules (memory_context) and saved
+ * or proposed something. When some skipped the rules, a link to the app's guide, whose line for
+ * the app's preferences makes it read them every time.
+ */
+function ChatsLine({ connection }: { connection: Connection }) {
+  const t = useT();
+  const { chats, loaded, saved } = connection.chats;
+  if (!chats) return null;
+  const parts = [t("app.connections.rulesRead", { n: loaded })];
+  if (connection.mode === "write") parts.push(t("app.connections.savedIn", { n: saved }));
+  if (connection.mode === "propose") parts.push(t("app.connections.proposedIn", { n: saved }));
+  const skipped = chats - loaded;
+  const client = guideOf(connection);
+  return (
+    <span className="connection-chats small">
+      <span>
+        {tn("app.connections.chats", chats)}: {parts.join(", ")}
+      </span>
+      {/* One skip now and then is noise: the hint is for more than one chat in ten. */}
+      {skipped * 10 > chats && (
+        <a href={`${hrefOf({ page: "connect" })}${client ? `#${client}` : ""}`} onClick={onLinkClick}>
+          {t("app.connections.skippedRules", { n: skipped })}
+        </a>
+      )}
+    </span>
+  );
+}
+
+const GUIDES: Partial<Record<Assistant["kind"], ClientId>> = { code: "claude-code", claude: "claude", chatgpt: "chatgpt", gemini: "gemini", codex: "codex" };
+
+/** The connect page's guide for the app behind a connection, when it can tell which. */
+function guideOf(connection: Connection): ClientId | null {
+  const known = GUIDES[assistantOf(connection.label, connection.clientName).kind];
+  if (known) return known;
+  const name = `${connection.clientName} ${connection.label}`.toLowerCase();
+  if (/cursor/.test(name)) return "cursor";
+  if (/vs ?code|visual studio/.test(name)) return "vscode";
+  if (/lm ?studio/.test(name)) return "lmstudio";
+  return null;
 }
 
 const MODE_LABEL = {

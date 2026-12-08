@@ -166,18 +166,21 @@ function seed(): void {
   github.now = at(0);
   announce();
   grants = [
-    ["g1", "Claude work", "Claude", true, 2 * 60_000, [1, 0, 2, 3, 1, 2, 4, 1, 2, 5, 6, 3, 7, 8]],
-    ["g2", "Claude personal", "Claude", true, DAY, [0, 1, 2, 0, 1, 2, 0, 0, 1, 2, 0, 1, 0, 0]],
-    ["g3", "ChatGPT", "ChatGPT", true, 3 * HOUR, [1, 2, 3, 3, 2, 4, 3, 5, 4, 5, 6, 4, 6, 0]],
-    ["g4", "Gemini CLI", "gemini-cli", false, 3 * DAY, [0, 1, 0, 2, 1, 0, 2, 1, 0, 1, 2, 0, 0, 0]],
-    ["g5", "Claude Code", "claude-code", true, 5 * 60_000, [2, 3, 4, 3, 5, 6, 4, 6, 7, 5, 7, 8, 6, 0]],
-  ].map(([id, label, clientName, write, lastAgo, days]) => {
+    ["g1", "Claude work", "Claude", true, 2 * 60_000, [1, 0, 2, 3, 1, 2, 4, 1, 2, 5, 6, 3, 7, 8], [18, 17, 16, 9]],
+    ["g2", "Claude personal", "Claude", true, DAY, [0, 1, 2, 0, 1, 2, 0, 0, 1, 2, 0, 1, 0, 0], [6, 6, 6, 2]],
+    ["g3", "ChatGPT", "ChatGPT", true, 3 * HOUR, [1, 2, 3, 3, 2, 4, 3, 5, 4, 5, 6, 4, 6, 0], [11, 6, 5, 3]],
+    ["g4", "Gemini CLI", "gemini-cli", false, 3 * DAY, [0, 1, 0, 2, 1, 0, 2, 1, 0, 1, 2, 0, 0, 0], [4, 4, 4, 0]],
+    ["g5", "Claude Code", "claude-code", true, 5 * 60_000, [2, 3, 4, 3, 5, 6, 4, 6, 7, 5, 7, 8, 6, 0], [23, 23, 22, 14]],
+  ].map(([id, label, clientName, write, lastAgo, days, chats]) => {
     const connectionId = `conn-${id}`;
     const record: Record<string, number> = {};
     (days as number[]).forEach((count, i) => {
       if (count) record[new Date(Date.now() - (13 - i) * DAY).toISOString().slice(0, 10)] = count;
     });
-    void kv.put(`usage:v1:${connectionId}`, JSON.stringify({ last: at(lastAgo as number), days: record }));
+    // Two weeks of chats, all counted on the first day: only their sum shows.
+    const [count, loaded, first, saved] = chats as number[];
+    const counted = { [new Date(Date.now() - 13 * DAY).toISOString().slice(0, 10)]: { chats: count, loaded, first, saved } };
+    void kv.put(`usage:v1:${connectionId}`, JSON.stringify({ last: at(lastAgo as number), days: record, chats: counted, lastLoaded: at(lastAgo as number) }));
     return {
       id: id as string,
       clientId: `client-${id}`,
