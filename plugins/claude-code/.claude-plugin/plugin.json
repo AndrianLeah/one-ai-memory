@@ -1,0 +1,11 @@
+{
+  "name": "one-ai-memory",
+  "displayName": "One AI Memory",
+  "version": "1.0.0",
+  "description": "Claude Code reads your One AI Memory at the start of every session, keeps its rules through compaction, and offers to save what it learned after a commit.",
+  "author": { "name": "Andrian Leah" },
+  "homepage": "https://andrianleah.github.io/one-ai-memory/",
+  "repository": "https://github.com/AndrianLeah/one-ai-memory",
+  "license": "MIT",
+  "keywords": ["memory", "mcp", "one-ai-memory"]
+}
