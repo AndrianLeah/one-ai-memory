@@ -1344,6 +1344,52 @@ pre,
   background: none;
 }
 
+.prose .code-block {
+  position: relative;
+}
+
+.prose .code-block pre {
+  padding-right: 44px;
+}
+
+.prose .code-copy {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-s);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+}
+
+.prose .code-block:hover .code-copy,
+.prose .code-copy:hover,
+.prose .code-copy:focus-visible,
+.prose .code-copy[data-copied] {
+  opacity: 1;
+}
+
+.prose .code-copy:hover,
+.prose .code-copy:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--line-strong);
+}
+
+.prose .code-copy[data-copied] {
+  color: var(--success);
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
 /* A quote: a rule in the margin, no box. */
 .prose blockquote {
   padding-left: var(--space-4);

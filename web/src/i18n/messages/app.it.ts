@@ -50,6 +50,8 @@ export const appIt = {
   "app.markdown.why": "Perché: {value}",
   "app.markdown.imageBlocked": "Immagine esterna non caricata",
   "app.markdown.imageBlockedAlt": "Immagine esterna non caricata: {alt}",
+  "app.markdown.copyCode": "Copia codice",
+  "app.markdown.copied": "Copiato",
   "app.rule.edit": "Modifica la regola",
   "app.rule.add": "Aggiungi una regola",
   "app.rule.text": "Regola",

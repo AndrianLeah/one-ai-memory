@@ -5,8 +5,8 @@
  */
 
 import type { Heading, List, ListItem, Paragraph, PhrasingContent, Root, RootContent } from "mdast";
-import { Pencil, Plus } from "lucide-react";
-import { type ComponentProps, createContext, createElement, memo, type ReactNode, useContext } from "react";
+import { Check, Copy, Pencil, Plus } from "lucide-react";
+import { type ComponentProps, createContext, createElement, memo, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { t, useT } from "./i18n/index.ts";
@@ -356,7 +356,56 @@ function Aside({ node: _node, className, children, ...rest }: ComponentProps<"as
   );
 }
 
-const components = { a: Link, img: Image, table: Table, li: ListItem, ul: rulesList("ul"), ol: rulesList("ol"), input: Checkbox, aside: Aside };
+/** Wraps fenced code blocks with an unobtrusive top-right copy icon button. */
+function CodeBlock({ node: _node, children, ...rest }: ComponentProps<"pre"> & { node?: unknown }) {
+  const preRef = useRef<HTMLPreElement>(null);
+  const [copiedAt, setCopiedAt] = useState(0);
+
+  useEffect(() => {
+    if (!copiedAt) return;
+    const timer = window.setTimeout(() => setCopiedAt(0), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedAt]);
+
+  async function onCopy() {
+    const el = preRef.current;
+    if (!el) return;
+    const text = (el.textContent ?? "").replace(/\n$/, "");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedAt(Date.now());
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+    }
+  }
+
+  const copied = copiedAt > 0;
+  const label = t(copied ? "app.markdown.copied" : "app.markdown.copyCode");
+
+  return (
+    <div className="code-block">
+      <pre ref={preRef} {...rest}>
+        {children}
+      </pre>
+      <button
+        type="button"
+        className="code-copy"
+        data-copied={copied || undefined}
+        aria-label={label}
+        title={label}
+        onClick={() => void onCopy()}
+      >
+        {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+      </button>
+    </div>
+  );
+}
+
+const components = { a: Link, img: Image, table: Table, pre: CodeBlock, li: ListItem, ul: rulesList("ul"), ol: rulesList("ol"), input: Checkbox, aside: Aside };
 const remarkPlugins = [remarkGfm, remarkMemory];
 
 export const MarkdownView = memo(function MarkdownView({ content }: { content: string }) {
