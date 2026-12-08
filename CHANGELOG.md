@@ -32,6 +32,7 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Better with screen readers and the keyboard: checkboxes are named, focus moves to each page's title, search announces its results, and the theme, language and filter choices work with the arrow keys.
 - Easier to see and use: checkboxes and switches have clearer borders, library titles can take two lines, Revoke is red, the button that removes a protection is bigger, Access asks for at least one folder when you limit a connection to some, and when your server can't be reached the app says so in your language.
 - The interface loads faster: the squirrel logos are much smaller images.
+- Connections shows how each assistant's chats of the last two weeks went: how many read your rules and how many saved something. When too many skip your rules, a link opens that app's guide, with the line for its preferences that fixes it.
 
 ### Italiano
 
@@ -44,6 +45,7 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - Meglio con i lettori di schermo e la tastiera: le caselle hanno un nome, il focus va al titolo di ogni pagina, la ricerca annuncia i risultati, e le scelte di tema, lingua e filtri funzionano con le frecce.
 - Più facile da vedere e usare: caselle e interruttori hanno bordi più chiari, i titoli della libreria possono andare su due righe, Revoca è in rosso, il pulsante che toglie una protezione è più grande, Accesso chiede almeno una cartella quando limiti una connessione ad alcune, e quando il tuo server non risponde l'app lo dice nella tua lingua.
 - L'interfaccia si carica più in fretta: i loghi dello scoiattolo sono immagini molto più leggere.
+- Connessioni mostra com'è andata con le chat di ogni assistente nelle ultime due settimane: quante hanno letto le tue regole e quante hanno salvato qualcosa. Quando troppe saltano le regole, un link apre la guida di quell'app, con la riga per le sue preferenze che rimedia.
 
 ## 0.6.1 - 2026-12-07
 
