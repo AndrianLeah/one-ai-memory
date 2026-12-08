@@ -221,6 +221,10 @@ export interface Connection {
   createdAt: string;
   lastUsed: string | null;
   activity: number[];
+  /** Its chats in the same 14 days (tool calls with no gap over half an hour), and what they did. */
+  chats: { chats: number; loaded: number; first: number; saved: number };
+  /** When a chat last loaded the memory (memory_context). */
+  lastLoaded: string | null;
 }
 
 export interface Connections {

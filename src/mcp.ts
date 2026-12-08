@@ -64,11 +64,8 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
       changed = true;
     },
   });
-  if (env.OAUTH_KV && auth.props.connectionId) {
-    const recorded = recordUse(env.OAUTH_KV, auth.props.connectionId);
-    if (options.waitUntil) options.waitUntil(recorded);
-    else await recorded;
-  }
+  // Read before the transport takes the body: which tools this request calls, for the usage record.
+  const tools = await calledTools(request.clone());
   const settings = await loadSettings(env.OAUTH_KV, env.PROTECTED_PATHS);
   const semantic: Semantic | null =
     options.semantic && settings.semanticSearch && env.OAUTH_KV ? { ...options.semantic, kv: env.OAUTH_KV as unknown as SemanticKV } : null;
@@ -108,12 +105,31 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     return await transport.handleRequest(request);
   } finally {
     await server.close();
+    // After the response, when it is known whether the memory changed.
+    if (env.OAUTH_KV && auth.props.connectionId) {
+      const recorded = recordUse(env.OAUTH_KV, auth.props.connectionId, { tools, saved: changed });
+      if (options.waitUntil) options.waitUntil(recorded);
+      else await recorded;
+    }
     // The search index follows the memory, after the response.
     if (semantic && (changed || store.used)) {
       const step = refreshAfter(semantic, () => store.snapshot(), changed);
       if (options.waitUntil) options.waitUntil(step);
       else await step;
     }
+  }
+}
+
+/** The tools a request calls, in order: one JSON-RPC message or a batch. Anything unreadable calls none. */
+export async function calledTools(request: Request): Promise<string[]> {
+  try {
+    const body: unknown = await request.json();
+    return (Array.isArray(body) ? body : [body]).flatMap((message) => {
+      const { method, params } = (message ?? {}) as { method?: unknown; params?: { name?: unknown } };
+      return method === "tools/call" && typeof params?.name === "string" ? [params.name] : [];
+    });
+  } catch {
+    return [];
   }
 }
 

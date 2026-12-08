@@ -638,12 +638,26 @@ describe("connections", () => {
     assert.ok(data.connections[0].lastUsed);
     assert.equal(data.connections[0].activity.length, 14);
     assert.equal(data.connections[0].activity.at(-1), 1);
+    assert.deepEqual([data.connections[0].chats, data.connections[0].lastLoaded], [{ chats: 1, loaded: 0, first: 0, saved: 0 }, null]);
     assert.equal(data.connections[1].lastUsed, null);
 
     assert.equal((await web("POST", "/api/connections/revoke", { id: "g1" })).status, 200);
     assert.deepEqual(grants.map((g) => g.id), ["g2", "g3"]);
     assert.equal(kv.data.has("usage:v1:conn-1"), false);
     assert.equal((await web("POST", "/api/connections/revoke", { id: "g3" })).status, 404);
+  });
+
+  it("counts the chats that load the memory and save to it, only when a write went through", async () => {
+    grants.push({ id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude lavoro", clientName: "Claude", connectionId: "conn-1" }, createdAt: 1_764_700_000 });
+    await mcpCall("memory_context", {}, { connectionId: "conn-1" });
+    assert.equal((await mcpCall("memory_write", { path: "../outside.md", content: "# No\n", reason: "Try" }, { connectionId: "conn-1" })).isError, true);
+    let [connection] = (await web("GET", "/api/connections")).data.connections;
+    assert.deepEqual(connection.chats, { chats: 1, loaded: 1, first: 1, saved: 0 });
+    assert.ok(connection.lastLoaded);
+
+    assert.equal((await mcpCall("memory_write", { path: "loop.md", content: "# Loop\n", reason: "Save the session" }, { connectionId: "conn-1" })).isError, false);
+    [connection] = (await web("GET", "/api/connections")).data.connections;
+    assert.deepEqual(connection.chats, { chats: 1, loaded: 1, first: 1, saved: 1 });
   });
 
   it("changes what a connection may do and see, never past its consent, and previews what it receives", async () => {

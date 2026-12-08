@@ -5,7 +5,9 @@ import { fromBase64, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
 import { findSecret, MemoryError, normalizePath, normalizePrefix, oneLine } from "../src/guard.ts";
 import { fold, queryTerms, searchFiles, statusOf, stripMarkup, summaryOf, titleOf } from "../src/search.ts";
 import { parseTar, readTarGz } from "../src/tar.ts";
+import { calledTools } from "../src/mcp.ts";
 import { stripJsonc } from "../src/update.ts";
+import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
 import { buildTar, gzip } from "./helpers.ts";
 
 describe("bytes", () => {
@@ -149,5 +151,62 @@ describe("the local demo's configuration", () => {
     assert.deepEqual(local.compatibility_flags, project.compatibility_flags);
     assert.deepEqual({ ...local.assets, directory: "" }, { ...project.assets, directory: "" });
     assert.deepEqual([project.ai, local.ai], [{ binding: "AI" }, undefined]);
+  });
+});
+
+describe("connection usage and chats", () => {
+  const t0 = Date.parse("2026-12-08T10:00:00Z");
+  const min = 60_000;
+  const day = "2026-12-08";
+
+  it("writes at most once per 10-minute period, and counts no chat without tool calls", () => {
+    const first = nextUsage(null, {}, t0)!;
+    assert.deepEqual([first.days, first.chats], [{ [day]: 1 }, undefined]);
+    assert.equal(nextUsage(first, {}, t0 + 5 * min), null);
+    assert.equal(nextUsage(first, {}, t0 + 10 * min)!.days[day], 2);
+  });
+
+  it("counts a chat, whether it loaded the memory first, and whether it saved, once each", () => {
+    let usage = nextUsage(null, { tools: ["memory_context"] }, t0)!;
+    assert.deepEqual(usage.chats, { [day]: { chats: 1, loaded: 1, first: 1, saved: 0 } });
+    assert.equal(usage.lastLoaded, new Date(t0).toISOString());
+    assert.equal(nextUsage(usage, { tools: ["memory_context"] }, t0 + min), null);
+    usage = nextUsage(usage, { tools: ["memory_write"], saved: true }, t0 + 2 * min)!;
+    assert.deepEqual(usage.chats, { [day]: { chats: 1, loaded: 1, first: 1, saved: 1 } });
+    assert.equal(nextUsage(usage, { tools: ["memory_append"], saved: true }, t0 + 3 * min), null);
+    // A write that the memory refused saves nothing.
+    assert.equal(nextUsage(nextUsage(null, { tools: ["memory_write"] }, t0)!, { tools: ["memory_write"], saved: false }, t0 + min), null);
+  });
+
+  it("starts a new chat after half an hour without tool calls, whatever else came in between", () => {
+    let usage = nextUsage(null, { tools: ["memory_search"] }, t0)!;
+    assert.deepEqual(usage.chats![day], { chats: 1, loaded: 0, first: 0, saved: 0 });
+    usage = nextUsage(usage, { tools: ["memory_read"] }, t0 + 15 * min)!; // the chat goes on
+    usage = nextUsage(usage, { tools: ["memory_context"] }, t0 + 40 * min)!;
+    assert.deepEqual(usage.chats![day], { chats: 1, loaded: 1, first: 0, saved: 0 });
+    usage = nextUsage(usage, {}, t0 + 60 * min)!; // a tools/list is no tool call
+    usage = nextUsage(usage, { tools: ["memory_context", "memory_search"] }, t0 + 75 * min)!;
+    assert.deepEqual(usage.chats![day], { chats: 2, loaded: 2, first: 1, saved: 0 });
+  });
+
+  it("keeps 30 days, and adds up the last ones", () => {
+    const counts = (n: number) => ({ chats: n, loaded: n, first: 0, saved: 0 });
+    const old: Usage = { last: "2026-11-01T10:00:00.000Z", days: { "2026-11-01": 3 }, chats: { "2026-11-01": counts(3), "2026-11-20": counts(2) } };
+    const usage = nextUsage(old, { tools: ["memory_context"] }, t0)!;
+    assert.deepEqual(Object.keys(usage.chats!), ["2026-11-20", day]);
+    assert.deepEqual(Object.keys(usage.days), [day]);
+    assert.deepEqual(chatsOver(usage.chats, 14, t0), { chats: 1, loaded: 1, first: 1, saved: 0 });
+    assert.deepEqual(chatsOver(usage.chats, 30, t0), { chats: 3, loaded: 3, first: 1, saved: 0 });
+    assert.deepEqual(chatsOver(undefined, 14, t0), { chats: 0, loaded: 0, first: 0, saved: 0 });
+  });
+
+  it("reads which tools a request calls, in a single message or a batch", async () => {
+    const post = (body: string) => new Request("https://memory.test/mcp", { method: "POST", body });
+    const call = (id: number, name: string) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: {} } });
+    assert.deepEqual(await calledTools(post(JSON.stringify(call(1, "memory_context")))), ["memory_context"]);
+    const batch = [call(1, "memory_search"), { jsonrpc: "2.0", method: "notifications/initialized" }, call(2, "memory_read")];
+    assert.deepEqual(await calledTools(post(JSON.stringify(batch))), ["memory_search", "memory_read"]);
+    assert.deepEqual(await calledTools(post(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }))), []);
+    assert.deepEqual(await calledTools(post("not json")), []);
   });
 });
