@@ -93,6 +93,8 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.codex.desc": "The terminal, the editor extension and the ChatGPT app share one configuration: set it up once.",
   "connect.codex.delegate":
     "Add the remote MCP server “memory” at {url} to your user configuration: run {command}, then {login}. Tell me when I need to sign in with GitHub.",
+  "connect.codex.noteCloud":
+    "In cloud sessions without interactive OAuth, you can set the optional MEMORY_API_TOKEN secret on the Worker and send it as a Bearer token to /mcp (see TECHNICAL.md).",
 
   // ---- Gemini CLI · Antigravity ----
   "connect.gemini.sub": "In the terminal",
@@ -103,6 +105,8 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.gemini.then": "Then, inside Gemini CLI, type {cmd} and sign in with GitHub.",
   "connect.gemini.file": "For Antigravity, in the file {path}",
   "connect.gemini.note": "Google has moved personal plans from Gemini CLI to Antigravity.",
+  "connect.gemini.noteCloud":
+    "In Antigravity cloud (Remote Agents) without native custom MCP, set the optional MEMORY_API_TOKEN secret on the Worker and connect with a lightweight Streamable HTTP client using Bearer authentication (see TECHNICAL.md).",
 
   // ---- ChatGPT ----
   "connect.chatgpt.sub": "Business, Enterprise and Edu plans",

@@ -69,8 +69,33 @@ Without the guided setup: use your own OAuth App and fine-grained token instead 
 | `PUBLIC_URL` *(optional)* | A fixed public address for the server |
 | `MEMORY_BRANCH` *(optional)* | The branch, if it isn't `main` |
 | `PROTECTED_PATHS` *(optional)* | Comma-separated protected paths (default: `context.md`) |
+| `MEMORY_API_TOKEN` *(optional)* | Static Bearer token accepted on `POST /mcp` for headless/cloud sessions without interactive OAuth |
 
 **Save them all as secrets, not as dashboard variables**, even the ones that aren't secret: every deploy replaces dashboard variables with those in `wrangler.jsonc`, and the Worker silently falls back to the guided setup. If you already set them as variables, delete them in the dashboard (Worker → Settings → Variables and secrets) and save them again with `wrangler secret put`.
+
+## Cloud and headless sessions (`MEMORY_API_TOKEN`)
+
+Cloud coding sandboxes such as **Codex cloud** and **Antigravity Remote Agents** often cannot complete an interactive browser OAuth flow or register a custom remote MCP server natively (whereas Claude Code already supports OAuth natively).
+
+To let those environments reach the same `POST /mcp` endpoint without weakening OAuth for all other clients, set an optional high-entropy secret on the Worker:
+
+```sh
+npx wrangler secret put MEMORY_API_TOKEN
+```
+
+- When `MEMORY_API_TOKEN` is **unset** (the default), behavior is unchanged: every request goes through `OAuthProvider`.
+- When `MEMORY_API_TOKEN` is **set**, `POST /mcp` checks `Authorization: Bearer <token>` in constant time (comparing SHA-256 digests). A matching request runs the exact same MCP server and tools (`memory_context`, `memory_read`, `memory_write`, etc.) with read/write scope, while still enforcing `PROTECTED_PATHS`, secret detection, and version checks.
+- Any request with an OAuth access token or a non-matching header falls through untouched to `OAuthProvider`, so existing OAuth connections keep working in parallel.
+
+Example call from a cloud sandbox or lightweight Streamable HTTP connector script (injecting the secret via the platform's secret store / proxy rather than committing it):
+
+```sh
+curl -sS -X POST https://<your-worker>.workers.dev/mcp \
+  -H "Authorization: Bearer $MEMORY_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
 
 ## Updates, in detail
 

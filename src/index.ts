@@ -14,7 +14,7 @@ import { OAuthProvider, type OAuthResourceAuth } from "@cloudflare/workers-oauth
 import { authHandler } from "./auth.ts";
 import { loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
-import { handleMcp } from "./mcp.ts";
+import { handleBearerMcp, handleMcp } from "./mcp.ts";
 import searchModule from "./search.wasm";
 import { engineOf, type SearchEngine, type SemanticDeps, workersAiEmbed } from "./semantic.ts";
 import { handleSetup, isSetupRoute } from "./setup.ts";
@@ -79,6 +79,11 @@ function getProvider(base: string): OAuthProvider<Env> {
 
 export default {
   async fetch(request, env, ctx) {
+    const bearer = await handleBearerMcp(request, env, {
+      waitUntil: (p) => ctx.waitUntil(p),
+      semantic: semanticOf(env),
+    });
+    if (bearer) return bearer;
     const { baseUrl } = await loadRuntime(env, request.url);
     return getProvider(baseUrl).fetch(request, env, ctx);
   },

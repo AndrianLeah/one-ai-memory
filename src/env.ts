@@ -15,6 +15,12 @@ export interface Env {
   /** Optional: this server's public address. Unset: the address it is reached at. */
   PUBLIC_URL?: string;
   /**
+   * Optional static Bearer token for POST /mcp, for headless or cloud agent sessions
+   * (such as Codex cloud or Antigravity Remote Agents) that cannot run an interactive
+   * OAuth flow. OAuth connections continue to work alongside it.
+   */
+  MEMORY_API_TOKEN?: string;
+  /**
    * "terminal" when deployed by `npm run setup` or `npm run update` (they pass it with
    * --var): there is no copy of the project on GitHub to update with one click. Never in
    * wrangler.jsonc, so a copy made by the Deploy button doesn't have it.

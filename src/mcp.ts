@@ -23,7 +23,7 @@ export const SERVER_NAME = "one-ai-memory";
 /** From package.json, like everything that names this server's version. */
 export const SERVER_VERSION = VERSION;
 
-export type McpEnv = ConfigEnv & Pick<Env, "PROTECTED_PATHS">;
+export type McpEnv = ConfigEnv & Pick<Env, "PROTECTED_PATHS" | "MEMORY_API_TOKEN">;
 
 export interface McpAuth {
   props: AuthProps;
@@ -37,6 +37,57 @@ export interface McpOptions {
   waitUntil?: (promise: Promise<unknown>) => void;
   /** Search by meaning: the Worker's entry passes it when the Worker has Workers AI. */
   semantic?: SemanticDeps;
+}
+
+/** Constant-time equality on arbitrary-length strings via SHA-256 digests (avoids length leaks). */
+async function timingSafeEqualStrings(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(a)),
+    crypto.subtle.digest("SHA-256", enc.encode(b)),
+  ]);
+  const ba = new Uint8Array(da);
+  const bb = new Uint8Array(db);
+  let diff = 0;
+  for (let i = 0; i < ba.length; i++) diff |= ba[i]! ^ bb[i]!;
+  return diff === 0;
+}
+
+/** Returns true when the request carries a Bearer token matching `expected` in constant time. */
+export async function matchApiToken(request: Request, expected: string | undefined): Promise<boolean> {
+  const token = expected?.trim();
+  if (!token) return false;
+  const auth = request.headers.get("Authorization");
+  if (!auth) return false;
+  const m = /^Bearer\s+(\S+)$/i.exec(auth.trim());
+  if (!m) return false;
+  return timingSafeEqualStrings(m[1]!, token);
+}
+
+/**
+ * Handles POST /mcp authenticated with the optional static MEMORY_API_TOKEN.
+ * Returns null when the request does not match (so OAuthProvider handles OAuth tokens
+ * and unauthorized responses as usual).
+ */
+export async function handleBearerMcp(
+  request: Request,
+  env: McpEnv,
+  options: McpOptions = {},
+): Promise<Response | null> {
+  if (request.method !== "POST") return null;
+  if (new URL(request.url).pathname !== "/mcp") return null;
+  if (!(await matchApiToken(request, env.MEMORY_API_TOKEN))) return null;
+  const rt = await loadRuntime(env, request.url, { fetch: options.fetch });
+  const auth: McpAuth = {
+    props: {
+      githubId: rt.allowedUserId ?? "",
+      login: rt.installation?.owner?.login ?? env.OWNER_GITHUB_LOGIN ?? "owner",
+      label: "Cloud API Token",
+      clientName: "API Token",
+    },
+    scope: [SCOPE_READ, SCOPE_WRITE],
+  };
+  return handleMcp(request, env, auth, options);
 }
 
 export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, options: McpOptions = {}): Promise<Response> {

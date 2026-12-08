@@ -263,7 +263,7 @@ export const CLIENTS: readonly Client[] = [
       },
       { type: "code", label: t("connect.orCommands"), snippets: [commands.codex(url), commands.codexLogin] },
       { type: "code", label: orFile(t, files.codex), snippets: [configs.codex(url)] },
-      { type: "note", lines: [t("connect.firstTime", { app: "Codex", example: "Codex" })] },
+      { type: "note", lines: [t("connect.firstTime", { app: "Codex", example: "Codex" }), t("connect.codex.noteCloud")] },
     ],
   },
   {
@@ -289,7 +289,7 @@ export const CLIENTS: readonly Client[] = [
         after: rich(t("connect.gemini.then"), { cmd: commands.geminiLogin }),
       },
       { type: "code", label: rich(t("connect.gemini.file"), { path: files.antigravity }), snippets: [configs.antigravity(url)] },
-      { type: "note", lines: [t("connect.gemini.note")] },
+      { type: "note", lines: [t("connect.gemini.note"), t("connect.gemini.noteCloud")] },
     ],
   },
   {

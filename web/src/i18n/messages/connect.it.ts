@@ -91,6 +91,8 @@ export const connectIt = {
   "connect.codex.desc": "Terminale, estensione per l'editor e app ChatGPT usano la stessa configurazione: basta una volta.",
   "connect.codex.delegate":
     "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: esegui {command} e poi {login}. Dimmi quando devo entrare con GitHub.",
+  "connect.codex.noteCloud":
+    "Nelle sessioni cloud senza OAuth interattivo puoi impostare il segreto facoltativo MEMORY_API_TOKEN sul Worker e inviarlo come Bearer token su /mcp (vedi TECHNICAL.md).",
 
   // ---- Gemini CLI · Antigravity ----
   "connect.gemini.sub": "Nel terminale",
@@ -101,6 +103,8 @@ export const connectIt = {
   "connect.gemini.then": "Poi, dentro Gemini CLI, scrivi {cmd} ed entra con GitHub.",
   "connect.gemini.file": "Per Antigravity, nel file {path}",
   "connect.gemini.note": "Google ha spostato i piani personali da Gemini CLI ad Antigravity.",
+  "connect.gemini.noteCloud":
+    "In Antigravity cloud (Remote Agents) senza MCP personalizzato nativo, imposta il segreto facoltativo MEMORY_API_TOKEN sul Worker e collegati con un client Streamable HTTP leggero usando l'autenticazione Bearer (vedi TECHNICAL.md).",
 
   // ---- ChatGPT ----
   "connect.chatgpt.sub": "Piani Business, Enterprise ed Edu",
