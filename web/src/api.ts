@@ -314,12 +314,19 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method,
-    credentials: "same-origin",
-    headers: body === undefined ? { "X-OAM-Lang": getLang() } : { "Content-Type": "application/json", "X-OAM-Lang": getLang() },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method,
+      credentials: "same-origin",
+      headers: body === undefined ? { "X-OAM-Lang": getLang() } : { "Content-Type": "application/json", "X-OAM-Lang": getLang() },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    // No answer at all (offline, server unreachable): the browser's own words ("Failed to fetch") mean nothing to the owner.
+    if ((error as Error).name === "AbortError") throw error;
+    throw new ApiError(0, t("app.error.offline"), {});
+  }
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) {
     const error = new ApiError(response.status, String(data.error ?? t("app.error.status", { status: response.status })), data);

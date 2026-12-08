@@ -1,6 +1,7 @@
 /** Small building blocks shared by every page. */
 
-import { type ButtonHTMLAttributes, Fragment, type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { type ButtonHTMLAttributes, Fragment, type KeyboardEvent, type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { X } from "lucide-react";
 import { useT } from "../i18n/index.ts";
 
 type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
@@ -67,19 +68,36 @@ export function Segmented<T extends string>({
   labelledBy?: string;
   small?: boolean;
 }) {
+  // A radio group: one tab stop (the chosen option), the arrow keys move and choose.
+  const group = useRef<HTMLDivElement>(null);
+  const current = Math.max(
+    0,
+    options.findIndex((option) => option.value === value),
+  );
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    const to = event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : step === undefined ? null : (current + step + options.length) % options.length;
+    if (to === null) return;
+    event.preventDefault();
+    onChange(options[to]!.value);
+    group.current?.querySelectorAll<HTMLButtonElement>("[role=radio]")[to]?.focus();
+  };
   return (
     <div
+      ref={group}
       className={`segmented${small ? " segmented-small" : ""}`}
       role="radiogroup"
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
+      onKeyDown={onKeyDown}
     >
-      {options.map((option) => (
+      {options.map((option, i) => (
         <button
           key={option.value}
           type="button"
           role="radio"
           aria-checked={option.value === value}
+          tabIndex={i === current ? 0 : -1}
           className={option.value === value ? "active" : ""}
           onClick={() => onChange(option.value)}
         >
@@ -128,12 +146,25 @@ export function Dialog({
     >
       {open && (
         <div className="dialog-body">
-          <h2 className="dialog-title">{title}</h2>
+          {/* Every dialog can be closed by touch too: phones have no Esc key. */}
+          <div className="dialog-head">
+            <h2 className="dialog-title">{title}</h2>
+            <CloseButton onClick={onClose} />
+          </div>
           {children}
           {footer && <div className="dialog-footer">{footer}</div>}
         </div>
       )}
     </dialog>
+  );
+}
+
+function CloseButton({ onClick, className = "dialog-close" }: { onClick: () => void; className?: string }) {
+  const t = useT();
+  return (
+    <button type="button" className={className} aria-label={t("app.common.close")} title={t("app.common.close")} onClick={onClick}>
+      <X size={16} aria-hidden />
+    </button>
   );
 }
 
@@ -179,10 +210,16 @@ export function withNodes(text: string, nodes: Record<string, ReactNode>): React
 
 // ---- toasts -------------------------------------------------------------------------
 
+interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 interface Toast {
   id: number;
   message: string;
   tone: "neutral" | "success" | "danger";
+  action?: ToastAction;
 }
 
 let toasts: Toast[] = [];
@@ -190,14 +227,20 @@ let nextId = 1;
 const toastListeners = new Set<() => void>();
 const emit = () => toastListeners.forEach((l) => l());
 
-export function toast(message: string, tone: Toast["tone"] = "neutral"): void {
-  const id = nextId++;
-  toasts = [...toasts, { id, message, tone }];
+const dismiss = (id: number) => {
+  toasts = toasts.filter((t) => t.id !== id);
   emit();
-  setTimeout(() => {
-    toasts = toasts.filter((t) => t.id !== id);
-    emit();
-  }, tone === "danger" ? 7000 : 3500);
+};
+
+/**
+ * A short message at the bottom. An error stays until the owner closes it (it may need reading
+ * twice); one with an action ("Undo") stays long enough to reach it; the others go by themselves.
+ */
+export function toast(message: string, tone: Toast["tone"] = "neutral", action?: ToastAction): void {
+  const id = nextId++;
+  toasts = [...toasts, { id, message, tone, action }];
+  emit();
+  if (tone !== "danger") setTimeout(() => dismiss(id), action ? 8000 : 3500);
 }
 
 export function Toasts() {
@@ -210,9 +253,22 @@ export function Toasts() {
   );
   return (
     <div className="toasts" role="status" aria-live="polite">
-      {list.map((t) => (
-        <div key={t.id} className={`toast toast-${t.tone}`}>
-          {t.message}
+      {list.map((item) => (
+        <div key={item.id} className={`toast toast-${item.tone}`}>
+          <span className="toast-message">{item.message}</span>
+          {item.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                dismiss(item.id);
+                item.action!.run();
+              }}
+            >
+              {item.action.label}
+            </button>
+          )}
+          {item.tone === "danger" && <CloseButton className="toast-close" onClick={() => dismiss(item.id)} />}
         </div>
       ))}
     </div>

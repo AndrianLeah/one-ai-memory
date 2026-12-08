@@ -11,8 +11,41 @@ export type Route =
   | { page: "settings" };
 
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((l) => l());
-window.addEventListener("popstate", notify);
+/** The address of the page on screen, without the hash: a blocked back button puts it back. */
+let shown = location.pathname + location.search;
+const notify = () => {
+  shown = location.pathname + location.search;
+  listeners.forEach((l) => l());
+};
+
+/** A page holding unsaved work: whether it has some, and how to ask the owner before leaving it. */
+export interface LeaveGuard {
+  dirty: () => boolean;
+  /** Asks the owner; calls `leave` only if they choose to discard the work. */
+  ask: (leave: () => void) => void;
+}
+
+let leaveGuard: LeaveGuard | null = null;
+
+/** Registers the page's guard (one at a time); returns the function that removes it. */
+export function guardLeaving(guard: LeaveGuard): () => void {
+  leaveGuard = guard;
+  return () => {
+    if (leaveGuard === guard) leaveGuard = null;
+  };
+}
+
+window.addEventListener("popstate", () => {
+  // A jump to a heading (#…) stays on the page; another page waits for the owner's answer,
+  // with the address of the page still on screen put back meanwhile.
+  if (location.pathname + location.search !== shown && leaveGuard?.dirty()) {
+    const target = location.pathname + location.search + location.hash;
+    history.pushState(null, "", shown);
+    leaveGuard.ask(() => navigate(target));
+    return;
+  }
+  notify();
+});
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
@@ -51,6 +84,10 @@ export const noteHref = (path: string) => hrefOf({ page: "memory", path });
 
 export function navigate(href: string, options: { replace?: boolean } = {}): void {
   if (href === location.pathname + location.search) return;
+  if (leaveGuard?.dirty()) {
+    leaveGuard.ask(() => navigate(href, options));
+    return;
+  }
   if (options.replace) history.replaceState(null, "", href);
   else history.pushState(null, "", href);
   notify();
@@ -63,6 +100,7 @@ export function dropParams(names: readonly string[]): void {
   if (!names.some((name) => url.searchParams.has(name))) return;
   for (const name of names) url.searchParams.delete(name);
   history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+  shown = location.pathname + location.search;
 }
 
 export function useRoute(): Route {

@@ -84,6 +84,20 @@ function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) 
   const t = useT();
   const [adding, setAdding] = useState(false);
   const [value, setValue] = useState("");
+  // Removing a protection asks in the app's own dialog, as Revoke and Delete do.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const remove = async () => {
+    if (!removing) return;
+    setBusy(true);
+    await save(
+      { protectedPaths: settings.protectedPaths.filter((p) => p !== removing), blockSensitive: settings.blockSensitive },
+      t("app.settings.protected.removed", { path: removing }),
+    );
+    setBusy(false);
+    setRemoving(null);
+  };
 
   const add = async () => {
     const path = value.trim();
@@ -106,15 +120,7 @@ function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) 
               type="button"
               className="chip-remove"
               aria-label={t("app.settings.protected.remove", { path })}
-              onClick={() => {
-                const warning =
-                  path === "context.md" ? t("app.settings.protected.removeContext") : t("app.settings.protected.removeOther", { path });
-                if (!window.confirm(warning)) return;
-                void save(
-                  { protectedPaths: settings.protectedPaths.filter((p) => p !== path), blockSensitive: settings.blockSensitive },
-                  t("app.settings.protected.removed", { path }),
-                );
-              }}
+              onClick={() => setRemoving(path)}
             >
               <X size={13} />
             </button>
@@ -148,6 +154,23 @@ function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) 
         )}
       </div>
       <p className="muted small">{t("app.settings.protected.folderHint")}</p>
+      <Dialog
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        title={t("app.settings.protected.removeTitle", { path: removing ?? "" })}
+        footer={
+          <>
+            <Button kind="ghost" onClick={() => setRemoving(null)}>
+              {t("app.common.cancel")}
+            </Button>
+            <Button kind="danger" busy={busy} onClick={() => void remove()}>
+              {t("app.settings.protected.removeConfirm")}
+            </Button>
+          </>
+        }
+      >
+        <p>{removing === "context.md" ? t("app.settings.protected.removeContext") : t("app.settings.protected.removeOther")}</p>
+      </Dialog>
     </section>
   );
 }

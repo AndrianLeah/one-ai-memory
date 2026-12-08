@@ -1,7 +1,7 @@
 /** Proposals: lines suggested by assistants (to add, change or remove), waiting for the owner's decision. */
 
 import { Check, X } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { invalidate, type PendingProposal, type ProposalKind, type Proposals, request, type RuleGroup, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
 import { useSensitiveGuard } from "../components/sensitive.tsx";
@@ -91,6 +91,7 @@ export function ProposalsPage() {
                 </div>
               ))}
           </section>
+          {data && (
           <div className="stat-row">
             <div className="stat stat-accent">
               <span className="stat-value">{approvedThisMonth}</span>
@@ -101,6 +102,7 @@ export function ProposalsPage() {
               <span className="stat-label">{t("app.proposals.discardedIn", { month })}</span>
             </div>
           </div>
+          )}
         </aside>
       </div>
     </div>
@@ -181,8 +183,13 @@ function PendingList({ pending, proposalsFile }: { pending: PendingProposal[]; p
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(pending[0]?.id ?? null);
   const [discarding, setDiscarding] = useState<PendingProposal | null>(null);
+  // Focus moves to the proposal that opens after the owner acts (Open, or deciding the one before),
+  // not on arrival: its keyboard shortcuts work while focus is inside it.
+  const [focusOpen, setFocusOpen] = useState(false);
   useEffect(() => {
-    if (!pending.some((p) => p.id === openId)) setOpenId(pending[0]?.id ?? null);
+    if (pending.some((p) => p.id === openId)) return;
+    setOpenId(pending[0]?.id ?? null);
+    if (openId !== null) setFocusOpen(true);
   }, [pending, openId]);
 
   if (pending.length === 0) {
@@ -197,9 +204,24 @@ function PendingList({ pending, proposalsFile }: { pending: PendingProposal[]; p
     <>
       {pending.map((proposal) =>
         proposal.id === openId ? (
-          <ProposalCard key={proposal.id} proposal={proposal} proposalsFile={proposalsFile} onDiscard={() => setDiscarding(proposal)} paused={discarding !== null} />
+          <ProposalCard
+            key={proposal.id}
+            proposal={proposal}
+            proposalsFile={proposalsFile}
+            onDiscard={() => setDiscarding(proposal)}
+            paused={discarding !== null}
+            focus={focusOpen}
+          />
         ) : (
-          <ProposalRow key={proposal.id} proposal={proposal} onOpen={() => setOpenId(proposal.id)} onDiscard={() => setDiscarding(proposal)} />
+          <ProposalRow
+            key={proposal.id}
+            proposal={proposal}
+            onOpen={() => {
+              setOpenId(proposal.id);
+              setFocusOpen(true);
+            }}
+            onDiscard={() => setDiscarding(proposal)}
+          />
         ),
       )}
       <DiscardDialog proposal={discarding} proposalsFile={proposalsFile} onClose={() => setDiscarding(null)} />
@@ -308,13 +330,21 @@ function ProposalCard({
   proposalsFile,
   onDiscard,
   paused,
+  focus,
 }: {
   proposal: PendingProposal;
   proposalsFile: string;
   onDiscard: () => void;
   paused: boolean;
+  /** Take the focus when it appears: the owner opened it, or decided the one before. */
+  focus: boolean;
 }) {
   const t = useT();
+  const card = useRef<HTMLElement>(null);
+  const headId = useId();
+  useEffect(() => {
+    if (focus) card.current?.focus({ preventScroll: true });
+  }, [focus]);
   const [kind, setKind] = useState<ProposalKind>(proposal.kind);
   const [match, setMatch] = useState(proposal.match);
   const [group, setGroup] = useState(proposal.group);
@@ -355,20 +385,23 @@ function ProposalCard({
     }
   };
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement;
-      if (paused || editing || busy || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return;
-      if (target.closest("input, textarea, select, [contenteditable]")) return;
-      if (event.key === "a") void approve();
-      if (event.key === "s") {
-        event.preventDefault();
-        onDiscard();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  // One-key shortcuts only while focus is inside this proposal (WCAG 2.1.4): a key pressed
+  // elsewhere on the page, or by speech input, never decides a proposal.
+  const approveKey = t("app.proposals.key.approve");
+  const discardKey = t("app.proposals.key.discard");
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (paused || editing || busy || event.ctrlKey || event.metaKey || event.altKey || document.querySelector("dialog[open]")) return;
+    if (target.closest("input, textarea, select, [contenteditable]")) return;
+    const key = event.key.toLowerCase();
+    if (key === approveKey) {
+      event.preventDefault();
+      void approve();
+    } else if (key === discardKey) {
+      event.preventDefault();
+      onDiscard();
+    }
+  };
 
   const added = (
     <li className="preview-added">
@@ -382,8 +415,8 @@ function ProposalCard({
   );
 
   return (
-    <article className="card proposal-card">
-      <header className="proposal-head">
+    <article ref={card} className="card proposal-card" tabIndex={-1} aria-labelledby={headId} onKeyDown={onKeyDown}>
+      <header className="proposal-head" id={headId}>
         <AssistantBadge name={proposal.author} size={32} />
         <span>
           <strong>{proposal.author}</strong> <span className="muted">{actionOf(kind, proposal.target)}</span>
@@ -471,7 +504,9 @@ function ProposalCard({
         </details>
       )}
       <footer className="proposal-foot">
-        <span className="muted small shortcut-hint">{withNodes(t("app.proposals.shortcuts"), { approve: <Kbd>A</Kbd>, discard: <Kbd>S</Kbd> })}</span>
+        <span className="muted small shortcut-hint">
+          {withNodes(t("app.proposals.shortcuts"), { approve: <Kbd>{approveKey.toUpperCase()}</Kbd>, discard: <Kbd>{discardKey.toUpperCase()}</Kbd> })}
+        </span>
         <div className="proposal-buttons">
           <Button kind="ghost" onClick={onDiscard} disabled={busy}>
             {t("app.proposals.discard")}
@@ -494,11 +529,15 @@ function ProposalCard({
 function ProposalRow({ proposal, onOpen, onDiscard }: { proposal: PendingProposal; onOpen: () => void; onDiscard: () => void }) {
   const t = useT();
   const gone = proposal.kind !== "add" && !proposal.match;
+  // The buttons say only "Discard" and "Open": the rule they act on describes them.
+  const quoteId = useId();
   return (
-    <article className="card proposal-row">
+    <article className="card proposal-row" aria-labelledby={quoteId}>
       <AssistantBadge name={proposal.author} size={32} />
       <div className="proposal-row-text">
-        <p className={`proposal-row-quote${proposal.kind === "remove" ? " proposal-quote-removed" : ""}`}>“{proposal.rule}”</p>
+        <p id={quoteId} className={`proposal-row-quote${proposal.kind === "remove" ? " proposal-quote-removed" : ""}`}>
+          “{proposal.rule}”
+        </p>
         <p className={`small ${gone ? "warning-text" : "muted"}`}>
           {proposal.author} · {proposal.kind === "add" ? proposalDate(proposal.date) : `${actionOf(proposal.kind, proposal.target)} · ${proposalDate(proposal.date)}`}
           {gone
@@ -506,10 +545,10 @@ function ProposalRow({ proposal, onOpen, onDiscard }: { proposal: PendingProposa
             : proposal.when && ` · ${t("app.markdown.when", { value: proposal.when })}`}
         </p>
       </div>
-      <Button kind="ghost" onClick={onDiscard}>
+      <Button kind="ghost" onClick={onDiscard} aria-describedby={quoteId}>
         {t("app.proposals.discard")}
       </Button>
-      <Button kind="secondary" onClick={onOpen}>
+      <Button kind="secondary" onClick={onOpen} aria-describedby={quoteId}>
         {t("app.proposals.open")}
       </Button>
     </article>
