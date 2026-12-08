@@ -150,13 +150,13 @@ async function semanticFor(env: WebEnv, options: WebOptions): Promise<Semantic |
   return semanticSearch ? { ...options.semantic, kv: env.OAUTH_KV as unknown as SemanticKV } : null;
 }
 
-/** After a request that read or changed the memory: a step of the search index, after the response. */
+/** After a request that read or changed the memory: a step of the search index when it is due, after the response. */
 async function followIndex(env: WebEnv, options: WebOptions, track: StoreTrack): Promise<void> {
   const store = track.store;
   if (!store || !(track.changed || store.used)) return;
   const semantic = await semanticFor(env, options);
   if (!semantic) return;
-  const step = refreshAfter(semantic, () => store.snapshot(), track.changed);
+  const step = refreshAfter(semantic, () => store.snapshot());
   if (options.waitUntil) options.waitUntil(step);
   else await step;
 }

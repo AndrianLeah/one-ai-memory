@@ -66,7 +66,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/store.ts` | Reads the whole memory at the latest commit with one tarball download, caches it in KV per commit, writes through the Contents API with version checks. File dates and authors come from GraphQL (200 files per request), cached per commit |
 | `src/tar.ts`, `src/bytes.ts` | The reader for GitHub's tarballs, and byte helpers (UTF-8, base64, git blob ids) |
 | `src/search.ts` | Accent- and case-insensitive keyword search, without English and Italian stopwords |
-| `src/semantic.ts`, `src/search.wasm` | Search by meaning: notes cut into passages, vectors from Workers AI (bge-m3) in one binary KV value, refreshed a step at a time after changes, searched by sign bits then int8 dot products. The 307-byte WebAssembly module is written byte by byte by `scripts/search-wasm.mjs` (no toolchain; a test checks the committed file): plain JavaScript loops are too slow in a fresh isolate for the free plan's 10 ms of CPU |
+| `src/semantic.ts`, `src/search.wasm` | Search by meaning: notes cut into passages, vectors from Workers AI (bge-m3) in one binary KV value, refreshed a step at a time once the memory has been unchanged for two minutes, searched by sign bits then int8 dot products. The 307-byte WebAssembly module is written byte by byte by `scripts/search-wasm.mjs` (no toolchain; a test checks the committed file): plain JavaScript loops are too slow in a fresh isolate for the free plan's 10 ms of CPU |
 | `src/health.ts` | What the Today view reads: each project's status and next steps, the memory's health checks, links between notes, archived notes, imported memories |
 | `src/guard.ts` | Checks on paths, sizes and sensitive data |
 | `src/i18n.ts` | The server's texts (consent page, errors, commits) |
@@ -79,10 +79,10 @@ you, in the browser ───────── session ──▶ Worker / and /
 
 ## Limits
 
-The memory is meant for a few thousand Markdown files (search by meaning is measured up to 2,000 passages, 2 to 4 ms of CPU per search). On the Workers free plan the practical limit is KV writes (1,000 a day), far above personal use; Workers AI's free allowance (10,000 neurons a day) embeds a memory of 60 KB for about 16. KV writes come from:
+The memory is meant for a few thousand Markdown files (search by meaning is measured up to 2,000 passages, 2 to 4 ms of CPU per search). On the Workers free plan the practical limit is KV writes (1,000 a day), enough for a few hundred saves a day from several assistants; Workers AI's free allowance (10,000 neurons a day) embeds a memory of 60 KB for about 16. KV writes come from:
 
 - the memory cache: one per new commit (including commits made on GitHub), plus one for file dates when the library opens;
-- search by meaning: two per step of its index (after a change, or while Settings fills it), and none when it is off;
+- search by meaning: two per step of its index, which runs once the memory has been unchanged for two minutes (a burst of saves costs one step) or while Settings fills it, and none when it is off;
 - the GitHub App token: about once an hour at most;
 - last use and chats: at most once every 10 minutes per active connection, plus at most two per chat (when it first loads the memory, when it first saves);
 - the OAuth library: when an assistant connects and when it renews its token (about hourly while in use);
