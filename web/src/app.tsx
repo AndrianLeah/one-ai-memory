@@ -1,12 +1,12 @@
 /** The frame around every page: top bar, navigation, search, account, the notices about new versions. */
 
 import { LogOut, Moon, Search, Settings2, Sun } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type ApiError, type MemoryIndex, request, type Session, type SetupStatus, useApi, whenSignedOut } from "./api.ts";
 import { type MessageKey, tn, useLang, useT } from "./i18n/index.ts";
 import squirrelSmall from "./assets/squirrel-small.webp";
 import { SearchDialog } from "./components/search.tsx";
-import { ErrorNote, IconButton, Kbd, Loading, Toasts, withNodes } from "./components/ui.tsx";
+import { ErrorNote, IconButton, Kbd, Loading, Toasts, useDismiss, withNodes } from "./components/ui.tsx";
 import { SecurityBanner, updateAvailable, useInstallationReturn, useUpdatedToast } from "./components/updates.tsx";
 import { ActivityPage } from "./pages/activity.tsx";
 import { ConnectPage } from "./pages/connect.tsx";
@@ -241,22 +241,7 @@ function AccountMenu({ session }: { session: Session }) {
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
-        setOpen(false);
-        button.current?.focus(); // the panel's button goes away with it: keep the focus here
-      } else if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
+  useDismiss(open, useCallback(() => setOpen(false), []), root, button);
 
   const logout = async () => {
     await request("POST", "/api/logout").catch(() => undefined);

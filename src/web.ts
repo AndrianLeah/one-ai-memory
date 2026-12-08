@@ -63,6 +63,7 @@ import { type AppKV, type CommitAuthor, type CommitInfo, ConflictError, GitHubSt
 import { LAYOUTS, memoryLangOf, proposalsFileOf } from "./templates.ts";
 import { CONTEXT_FILE, CONTEXT_LIMIT, INDEX_LIMIT, isProtected, memoryContextText } from "./tools.ts";
 import { runUpdate } from "./update.ts";
+import { createToken, listTokens, MAX_TOKENS, regenerateToken, revokeToken } from "./tokens.ts";
 import { chatsOver, forgetUsage, readUsage } from "./usage.ts";
 import { versionState } from "./version.ts";
 
@@ -453,22 +454,22 @@ async function api(
     }
 
     case "GET /api/connections": {
-      const grants = await listGrants(env, session.githubId);
+      const owned = await connectionsOf(env, session);
       const connections = await Promise.all(
-        grants.map(async (grant) => {
-          const meta = (grant.metadata ?? {}) as Record<string, unknown>;
-          const usage = text(meta.connectionId) ? await readUsage(env.OAUTH_KV, text(meta.connectionId)) : null;
-          const renamed = await readName(env.OAUTH_KV, text(meta.connectionId));
-          const access = await readAccess(env.OAUTH_KV, text(meta.connectionId) || undefined);
-          const granted = grant.scope.includes(SCOPE_WRITE);
+        owned.map(async (connection) => {
+          const connectionId = connection.connectionId || undefined;
+          const usage = connectionId ? await readUsage(env.OAUTH_KV, connectionId) : null;
+          const renamed = await readName(env.OAUTH_KV, connectionId);
+          const access = await readAccess(env.OAUTH_KV, connectionId);
           return {
-            id: grant.id,
-            label: renamed || text(meta.label) || "AI",
-            clientName: text(meta.clientName),
-            canWrite: granted,
-            mode: effectiveMode(granted, access),
+            id: connection.id,
+            kind: connection.kind,
+            label: renamed || connection.label || "AI",
+            clientName: connection.clientName,
+            canWrite: connection.granted,
+            mode: effectiveMode(connection.granted, access),
             folders: access?.folders ?? null,
-            createdAt: new Date(grant.createdAt * 1000).toISOString(),
+            createdAt: connection.createdAt,
             lastUsed: usage?.last ?? null,
             activity: activity(usage?.days),
             chats: chatsOver(usage?.chats, ACTIVITY_DAYS),
@@ -480,39 +481,59 @@ async function api(
       return json({ mcpUrl: `${rt.baseUrl}/mcp`, connections });
     }
 
+    // A token for a cloud agent (src/tokens.ts): the only time it leaves the server.
+    case "POST /api/connections/tokens": {
+      const body = await readJson(request);
+      const label = oneLine(text(body.label), MAX_NAME);
+      if (!label) throw new HttpError(400, "connectionNameEmpty");
+      const created = await createToken(env.OAUTH_KV, { githubId: session.githubId, login: session.login }, label);
+      if (!created) throw new HttpError(400, "tooManyTokens", { max: String(MAX_TOKENS) });
+      return json({ id: created.connectionId, label, token: created.token });
+    }
+
+    // A new token for a token connection whose agent lost its own: the old one stops working,
+    // the connection (name, access, history) stays. Shown once, like a new token.
+    case "POST /api/connections/regenerate": {
+      const body = await readJson(request);
+      const connection = await connectionOf(env, session, text(body.id));
+      if (connection?.kind !== "token") throw new HttpError(404, "connectionGone");
+      const token = await regenerateToken(env.OAUTH_KV, connection.connectionId);
+      if (!token) throw new HttpError(404, "connectionGone");
+      return json({ id: connection.id, token });
+    }
+
     case "POST /api/connections/revoke": {
       const body = await readJson(request);
-      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
-      if (!grant) throw new HttpError(404, "connectionGone");
-      await env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId);
-      const connectionId = text((grant.metadata as Record<string, unknown> | undefined)?.connectionId);
+      const connection = await connectionOf(env, session, text(body.id));
+      if (!connection) throw new HttpError(404, "connectionGone");
+      await connection.revoke();
+      const { connectionId } = connection;
       if (connectionId) {
         await Promise.all([forgetUsage(env.OAUTH_KV, connectionId), forgetName(env.OAUTH_KV, connectionId), forgetAccess(env.OAUTH_KV, connectionId)]);
       }
-      return json({ revoked: grant.id });
+      return json({ revoked: connection.id });
     }
 
     // A new name for a connection: shown here and written into its next commits.
     case "POST /api/connections/rename": {
       const body = await readJson(request);
-      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
-      const connectionId = text((grant?.metadata as Record<string, unknown> | undefined)?.connectionId);
-      if (!grant || !connectionId) throw new HttpError(404, "connectionGone");
+      const connection = await connectionOf(env, session, text(body.id));
+      if (!connection?.connectionId) throw new HttpError(404, "connectionGone");
       const label = oneLine(text(body.label), MAX_NAME);
       if (!label) throw new HttpError(400, "connectionNameEmpty");
-      await saveName(env.OAUTH_KV, connectionId, label);
-      return json({ id: grant.id, label });
+      await saveName(env.OAUTH_KV, connection.connectionId, label);
+      return json({ id: connection.id, label });
     }
 
     /** What a connection may do and which notes it sees: never more than its consent granted. */
     case "POST /api/connections/access": {
       const body = await readJson(request);
-      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === text(body.id));
-      const connectionId = text((grant?.metadata as Record<string, unknown> | undefined)?.connectionId);
-      if (!grant || !connectionId) throw new HttpError(404, "connectionGone");
+      const connection = await connectionOf(env, session, text(body.id));
+      const connectionId = connection?.connectionId;
+      if (!connection || !connectionId) throw new HttpError(404, "connectionGone");
       const mode = parseMode(body.mode);
       if (!mode) throw new HttpError(400, "invalidRequest");
-      if (mode !== "read" && !grant.scope.includes(SCOPE_WRITE)) throw new HttpError(400, "connectAgain");
+      if (mode !== "read" && !connection.granted) throw new HttpError(400, "connectAgain");
       let folders: string[] | null;
       try {
         folders = parseFolders(body.folders);
@@ -520,15 +541,14 @@ async function api(
         throw new HttpError(400, "invalidRequest");
       }
       await saveAccess(env.OAUTH_KV, connectionId, { mode, folders });
-      return json({ id: grant.id, mode, folders });
+      return json({ id: connection.id, mode, folders });
     }
 
     /** The text a connection receives from memory_context: as it would now, or with the access being chosen (mode, folders). */
     case "GET /api/connections/preview": {
-      const grant = (await listGrants(env, session.githubId)).find((g) => g.id === query.get("id"));
-      const meta = (grant?.metadata ?? {}) as Record<string, unknown>;
-      if (!grant) throw new HttpError(404, "connectionGone");
-      const connectionId = text(meta.connectionId) || undefined;
+      const connection = await connectionOf(env, session, query.get("id") ?? "");
+      if (!connection) throw new HttpError(404, "connectionGone");
+      const connectionId = connection.connectionId || undefined;
       const [access, renamed, settings] = await Promise.all([
         readAccess(env.OAUTH_KV, connectionId),
         readName(env.OAUTH_KV, connectionId),
@@ -544,13 +564,13 @@ async function api(
           throw new HttpError(400, "invalidRequest");
         }
       }
-      const mode = effectiveMode(grant.scope.includes(SCOPE_WRITE), draft);
+      const mode = effectiveMode(connection.granted, draft);
       const layout = LAYOUTS[await memoryLang()];
       const preview = await memoryContextText(await getStore(), {
         githubId: session.githubId,
         login: session.login,
-        label: renamed || text(meta.label) || "AI",
-        clientName: text(meta.clientName),
+        label: renamed || connection.label || "AI",
+        clientName: connection.clientName,
         canWrite: mode !== "read",
         proposeOnly: mode === "propose",
         folders: draft?.folders ?? null,
@@ -1008,6 +1028,60 @@ async function api(
     }
   }
   return json({ error: t(lang, "notFound") }, 404);
+}
+
+/** A connection the owner manages: an OAuth grant, or a token for a cloud agent (src/tokens.ts). */
+interface OwnedConnection {
+  kind: "oauth" | "token";
+  id: string;
+  /** Where its name, access and usage are kept; "" for a grant from before connection ids. */
+  connectionId: string;
+  label: string;
+  clientName: string;
+  /** Whether it was granted writing: by its consent, or by the owner who created the token. */
+  granted: boolean;
+  createdAt: string;
+  revoke: () => Promise<void>;
+}
+
+/** Grants first, then tokens: the session owner's only. */
+async function connectionsOf(env: WebEnv, session: WebSession): Promise<OwnedConnection[]> {
+  const [grants, tokens] = await Promise.all([listGrants(env, session.githubId), listTokens(env.OAUTH_KV)]);
+  return [
+    ...grants.map((grant): OwnedConnection => {
+      const meta = (grant.metadata ?? {}) as Record<string, unknown>;
+      return {
+        kind: "oauth",
+        id: grant.id,
+        connectionId: text(meta.connectionId),
+        label: text(meta.label),
+        clientName: text(meta.clientName),
+        granted: grant.scope.includes(SCOPE_WRITE),
+        createdAt: new Date(grant.createdAt * 1000).toISOString(),
+        revoke: () => env.OAUTH_PROVIDER.revokeGrant(grant.id, session.githubId),
+      };
+    }),
+    ...tokens
+      .filter((token) => token.githubId === session.githubId)
+      .map(
+        (token): OwnedConnection => ({
+          kind: "token",
+          id: token.connectionId,
+          connectionId: token.connectionId,
+          label: token.label,
+          clientName: "Token",
+          granted: true,
+          createdAt: token.createdAt,
+          revoke: async () => {
+            await revokeToken(env.OAUTH_KV, token.connectionId);
+          },
+        }),
+      ),
+  ];
+}
+
+async function connectionOf(env: WebEnv, session: WebSession, id: string): Promise<OwnedConnection | null> {
+  return (await connectionsOf(env, session)).find((connection) => connection.id === id) ?? null;
 }
 
 async function listGrants(env: WebEnv, userId: string) {

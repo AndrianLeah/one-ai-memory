@@ -2,8 +2,8 @@
 
 import "../styles/connect.css";
 import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";
-import { type CSSProperties, type MouseEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import { type Session, useApi } from "../api.ts";
+import { type CSSProperties, type FormEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
+import { invalidate, request, type Session, useApi } from "../api.ts";
 import {
   type Block,
   type Client,
@@ -17,6 +17,7 @@ import {
   isClientId,
   type Step,
   type Text,
+  TOKEN_VARIABLE,
 } from "../clients.ts";
 import { Button, ErrorNote, Loading, toast, withNodes } from "../components/ui.tsx";
 import { useT } from "../i18n/index.ts";
@@ -245,7 +246,66 @@ function GuideBlock({ block }: { block: Block }) {
           <Snippet value={block.url} />
         </div>
       );
+    case "token":
+      return <TokenBlock />;
   }
+}
+
+/** A token for a cloud agent (src/tokens.ts): a name, then the token, shown once. */
+function TokenBlock() {
+  const t = useT();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    const label = name.trim();
+    if (!label || busy) return;
+    setBusy(true);
+    try {
+      const created = await request<{ token: string }>("POST", "/api/connections/tokens", { label });
+      setToken(created.token);
+      invalidate("/api/connections");
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (token) {
+    return (
+      <div className="client-action client-paste">
+        <div className="client-action-text">
+          <h3>{t("connect.cloud.createdTitle")}</h3>
+          <p>{withNodes(t("connect.cloud.createdText"), { variable: <code>{TOKEN_VARIABLE}</code> })}</p>
+        </div>
+        <Snippet value={token} primary />
+      </div>
+    );
+  }
+  return (
+    <form className="client-action client-paste client-token" onSubmit={create}>
+      <div className="client-action-text">
+        <h3>{t("connect.cloud.createTitle")}</h3>
+        <p>{t("connect.cloud.createText")}</p>
+      </div>
+      <div className="client-token-row">
+        <input
+          className="input"
+          aria-label={t("connect.cloud.nameLabel")}
+          placeholder={t("connect.cloud.namePlaceholder")}
+          value={name}
+          maxLength={40}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Button kind="primary" type="submit" busy={busy} disabled={!name.trim()}>
+          {t("connect.cloud.create")}
+        </Button>
+      </div>
+    </form>
+  );
 }
 
 function StepItem({ n, step }: { n: number; step: Step }) {

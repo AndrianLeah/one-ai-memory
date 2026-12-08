@@ -359,6 +359,16 @@ export const appEn: Record<keyof typeof appIt, string> = {
   "app.connections.revoked": "{name} disconnected",
   "app.connections.revokeTitle": "Revoke {name}?",
   "app.connections.revokeText": "The assistant loses access to the memory right away. To reconnect it, you'll have to give consent and sign in with GitHub again.",
+  "app.connections.revokeTokenText": "The token stops working within a minute. To connect the agent again, create a new token.",
+  "app.connections.token": "Token",
+  "app.connections.more": "More actions",
+  "app.connections.regenerateToken": "Regenerate the token",
+  "app.connections.regenerate": "Regenerate",
+  "app.connections.regenerateTitle": "Regenerate the token for {name}?",
+  "app.connections.regenerateText": "The current token stops working within a minute. You see the new one only once: put it in the agent in place of the old one. The name, access and history stay.",
+  "app.connections.newTokenTitle": "New token for {name}",
+  "app.connections.newTokenText": "You only see it now. In the agent, put it in the variable {variable}, in place of the old one.",
+  "app.connections.regenerateDone": "Done",
 
   // ---- settings ----
   "app.settings.lede": "How the memory protects itself, where it lives, how it looks and which version runs.",

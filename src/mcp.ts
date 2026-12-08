@@ -15,6 +15,7 @@ import { refreshAfter, type Semantic, type SemanticDeps, type SemanticKV } from 
 import { loadSettings } from "./settings.ts";
 import { GitHubStore, type StoreOptions } from "./store.ts";
 import { LAYOUTS, memoryLangOf } from "./templates.ts";
+import { findToken, TOKEN_PREFIX } from "./tokens.ts";
 import { registerMemoryTools, SERVER_INSTRUCTIONS } from "./tools.ts";
 import { recordUse } from "./usage.ts";
 import { VERSION } from "./version.ts";
@@ -37,6 +38,32 @@ export interface McpOptions {
   waitUntil?: (promise: Promise<unknown>) => void;
   /** Search by meaning: the Worker's entry passes it when the Worker has Workers AI. */
   semantic?: SemanticDeps;
+}
+
+/** The token in `Authorization: Bearer oam_…` (any case, spaces trimmed); null for anything else, which OAuth handles. */
+export function bearerToken(request: Request): string | null {
+  const match = /^bearer\s+(\S+)$/i.exec(request.headers.get("Authorization")?.trim() ?? "");
+  return match?.[1]?.startsWith(TOKEN_PREFIX) ? match[1] : null;
+}
+
+/**
+ * /mcp for a token connection (src/tokens.ts): null when the request carries no
+ * token, so the OAuth provider answers it as before. Whatever its method, a
+ * request with a token never reaches the provider, which would start an OAuth
+ * flow in apps that connect with a header.
+ */
+export async function handleTokenMcp(request: Request, env: McpEnv, options: McpOptions = {}): Promise<Response | null> {
+  const token = bearerToken(request);
+  if (!token) return null;
+  const record = env.OAUTH_KV ? await findToken(env.OAUTH_KV, token) : null;
+  if (!record) {
+    // For the agent, which reads it: no WWW-Authenticate, nothing about OAuth.
+    const message =
+      "This One AI Memory token no longer works: it was revoked, or it went unused for 90 days. Ask the memory's owner to create a new one in Connections.";
+    return Response.json({ jsonrpc: "2.0", error: { code: -32001, message }, id: null }, { status: 401 });
+  }
+  const props: AuthProps = { githubId: record.githubId, login: record.login, label: record.label, clientName: "Token", connectionId: record.connectionId };
+  return handleMcp(request, env, { props, scope: [SCOPE_READ, SCOPE_WRITE] }, options);
 }
 
 export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, options: McpOptions = {}): Promise<Response> {

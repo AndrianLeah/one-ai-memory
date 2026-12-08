@@ -47,6 +47,7 @@ const it = {
   changedSince: "Un file di questa modifica è cambiato dopo: annullala a mano, o ripristina una versione dalla cronologia della nota.",
   connectionGone: "Questa connessione non esiste più.",
   connectionNameEmpty: "Scrivi un nome per la connessione.",
+  tooManyTokens: "Hai già {max} token: revocane uno per crearne un altro.",
   notReady: "La memoria non è ancora pronta: completa l'installazione.",
   githubRefused:
     "GitHub non dà più accesso alla memoria: l'app GitHub potrebbe essere stata sospesa, disinstallata o eliminata. Controlla su github.com/settings/installations.",
@@ -140,6 +141,7 @@ const en: Messages = {
   changedSince: "A file of this change changed afterwards: undo it by hand, or restore a version from the note's history.",
   connectionGone: "This connection no longer exists.",
   connectionNameEmpty: "Type a name for the connection.",
+  tooManyTokens: "You already have {max} tokens: revoke one to create another.",
   notReady: "The memory is not ready yet: finish the setup.",
   githubRefused:
     "GitHub no longer gives access to the memory: the GitHub App may have been suspended, uninstalled or deleted. Check github.com/settings/installations.",

@@ -96,6 +96,7 @@ const anyMatch = (text: string, pattern: RegExp, valid: (match: string) => boole
 const SENSITIVE: ReadonlyArray<readonly [string, (text: string) => boolean]> = [
   ["a private key", (t) => /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(t)],
   ["a GitHub token", (t) => /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/.test(t)],
+  ["a One AI Memory token", (t) => /\boam_[A-Za-z0-9_-]{40,}/.test(t)],
   ["an OpenAI/Anthropic-style API key", (t) => /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/.test(t)],
   ["an AWS access key", (t) => /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/.test(t)],
   ["a Google API key", (t) => /\bAIza[0-9A-Za-z_-]{35}\b/.test(t)],

@@ -20,7 +20,7 @@
 
 import type { Env } from "../../src/env.ts";
 import { type MessageKey, pickLang, t } from "../../src/i18n.ts";
-import { handleMcp } from "../../src/mcp.ts";
+import { bearerToken, handleMcp, handleTokenMcp } from "../../src/mcp.ts";
 import { handleSetup, isSetupRoute } from "../../src/setup.ts";
 import { compareVersions, parseVersion, VERSION, VERSION_URL, type VersionState } from "../../src/version.ts";
 import { createSession, handleWeb, isWebRoute, json, type WebEnv } from "../../src/web.ts";
@@ -190,6 +190,15 @@ function seed(): void {
       createdAt: Math.floor((Date.now() - 20 * DAY) / 1000),
     };
   });
+  // A cloud agent's token connection. Its token was shown once and is gone, so the
+  // demo can't call with it; a token created in the demo works on /mcp.
+  const tokenId = "conn-t1";
+  const tokenCreated = at(9 * DAY);
+  void kv.put("token:v1:demo", JSON.stringify({ connectionId: tokenId, label: "Codex cloud", githubId: "42", login: "andrea", createdAt: tokenCreated, renewedAt: at(HOUR) }));
+  void kv.put("tokens:v1", JSON.stringify([{ connectionId: tokenId, hash: "demo", createdAt: tokenCreated }]));
+  const tokenDays = Object.fromEntries([8, 6, 5, 3, 2, 1, 0].map((ago, i) => [new Date(Date.now() - ago * DAY).toISOString().slice(0, 10), [1, 2, 1, 3, 2, 1, 2][i]]));
+  const tokenChats = { [new Date(Date.now() - 8 * DAY).toISOString().slice(0, 10)]: { chats: 9, loaded: 9, first: 9, saved: 6 } };
+  void kv.put(`usage:v1:${tokenId}`, JSON.stringify({ last: at(HOUR), days: tokenDays, chats: tokenChats, lastLoaded: at(HOUR) }));
 }
 
 export default {
@@ -225,6 +234,10 @@ export default {
     }
     if (isSetupRoute(url.pathname)) return handleSetup(request, demoEnv, { fetch: github.fetch });
     if (isWebRoute(request)) return handleWeb(request, demoEnv, { fetch: github.fetch, semantic });
+    if (url.pathname === "/mcp" && bearerToken(request)) {
+      const answer = await handleTokenMcp(request, demoEnv, { fetch: github.fetch, semantic });
+      if (answer) return answer;
+    }
     if (url.pathname === "/mcp") {
       return handleMcp(
         request,

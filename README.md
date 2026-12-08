@@ -82,6 +82,10 @@ In the web interface, **Connections → Connect an assistant** shows the quickes
 - **ChatGPT**: on the web only. Read and write on Business, Enterprise and Edu; read only on Pro.
 - **Also** Claude Code, Codex, Cursor, VS Code and Copilot CLI, Gemini CLI, Antigravity, LM Studio, Grok Build, and any other app that can connect to MCP servers on the web (Zed, Warp, Raycast, Devin…), at your server's address followed by `/mcp`.
 
+**Claude Code** also has a plugin: it reads the memory at the start of every session and, after a commit, stops once to save what it learned, with no line to add to your settings. The Claude Code guide in Connections gives the two commands to install it.
+
+**Cloud agents** that work without a browser, such as Codex cloud tasks and Antigravity's remote agents, connect with a token instead. Create one in Connections → Connect an assistant → Cloud agents, put it in the agent's environment, and add the block the guide gives you to the project's AGENTS.md. Each token is a connection like the others: you choose what it may do and which folders it sees, see when it was last used, and can revoke it. If an agent loses its token, Regenerate gives the same connection a new one.
+
 In apps that offer ready-made commands (Claude among them), assistants that can write get three: **Wrap up the session** saves where the project stands, the next steps, the decisions and the lessons; **Start a project** creates its note; **Tidy the memory** merges duplicates and removes what is no longer true, asking before deleting anything. Apps that let you attach files to a chat can attach any note.
 
 ![Connect an assistant, with the instructions for one app open](docs/screenshots/connect.webp)

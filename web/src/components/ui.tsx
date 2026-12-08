@@ -1,6 +1,6 @@
 /** Small building blocks shared by every page. */
 
-import { type ButtonHTMLAttributes, Fragment, type KeyboardEvent, type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { type ButtonHTMLAttributes, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
 import { useT } from "../i18n/index.ts";
 
@@ -18,6 +18,29 @@ export function Button({
       {children}
     </button>
   );
+}
+
+/**
+ * Closes an open disclosure (a small menu under a button) on a click outside `root` or
+ * on Escape, which puts the focus back on its button: the panel's own buttons go away with it.
+ */
+export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, button: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    if (!open) return;
+    const onEvent = (event: MouseEvent | globalThis.KeyboardEvent) => {
+      if (event instanceof globalThis.KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        close();
+        button.current?.focus();
+      } else if (!root.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener("mousedown", onEvent);
+    document.addEventListener("keydown", onEvent);
+    return () => {
+      document.removeEventListener("mousedown", onEvent);
+      document.removeEventListener("keydown", onEvent);
+    };
+  }, [open, close, root, button]);
 }
 
 export function IconButton({ label, children, className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {

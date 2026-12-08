@@ -210,6 +210,8 @@ export interface Proposals {
 
 export interface Connection {
   id: string;
+  /** An app connected with OAuth, or a token the owner created for a cloud agent. */
+  kind: "oauth" | "token";
   label: string;
   clientName: string;
   /** What its consent granted: writing, or reading only. */

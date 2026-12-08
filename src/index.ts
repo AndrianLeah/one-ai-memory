@@ -1,7 +1,7 @@
 /**
  * One AI Memory: one shared memory for all your AI assistants.
  *
- *   /mcp                         the MCP endpoint (OAuth-protected)
+ *   /mcp                         the MCP endpoint: OAuth, or a token for cloud agents (src/tokens.ts)
  *   /authorize, /callback        connecting an assistant: consent and GitHub sign-in (src/auth.ts)
  *   /oauth/token, /oauth/register, /.well-known/*   served by the OAuth library
  *   /api/setup, /setup/*         the setup wizard (src/setup.ts)
@@ -14,7 +14,7 @@ import { OAuthProvider, type OAuthResourceAuth } from "@cloudflare/workers-oauth
 import { authHandler } from "./auth.ts";
 import { loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
-import { handleMcp } from "./mcp.ts";
+import { bearerToken, handleMcp, handleTokenMcp } from "./mcp.ts";
 import searchModule from "./search.wasm";
 import { engineOf, type SearchEngine, type SemanticDeps, workersAiEmbed } from "./semantic.ts";
 import { handleSetup, isSetupRoute } from "./setup.ts";
@@ -79,6 +79,11 @@ function getProvider(base: string): OAuthProvider<Env> {
 
 export default {
   async fetch(request, env, ctx) {
+    // A cloud agent's token (Bearer oam_…) never reaches the OAuth provider.
+    if (new URL(request.url).pathname === "/mcp" && bearerToken(request)) {
+      const answer = await handleTokenMcp(request, env, { waitUntil: (p) => ctx.waitUntil(p), semantic: semanticOf(env) });
+      if (answer) return answer;
+    }
     const { baseUrl } = await loadRuntime(env, request.url);
     return getProvider(baseUrl).fetch(request, env, ctx);
   },

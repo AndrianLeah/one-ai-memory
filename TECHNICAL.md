@@ -42,10 +42,36 @@ How it works inside, for those who want to know. The [README](README.md) covers 
 - **One user.** Only the GitHub account named at deploy time can set up, sign in or connect assistants. It's checked by numeric ID, so renaming the account changes nothing.
 - **Minimal access to GitHub.** A private GitHub App installed on the memory repository only (and, for one-click updates, your copy of the project), using one-hour tokens that can read and write one repository's files and nothing else. Public repositories are refused as the memory, and your copy of the project is never used as one. The app's key and a cache of your notes live in your Cloudflare KV, so keep that account safe.
 - **Standard OAuth.** Cloudflare's official library, with PKCE; tokens are stored only as hashes. Unused connections expire after 90 days, web sessions after 30.
+- **Tokens for cloud agents, one per connection.** See below: shown once, stored only as hashes, with the same access, folders and history as any connection.
 - **Sensitive data refused.** Passwords, API keys, tokens, private keys, card numbers, IBANs and Italian tax codes are blocked, using checksums to avoid false alarms. You can allow a single write on purpose, and the commit records it. Free-form personal data (health, details about others) can't be detected, so the rules forbid it instead, and the filter doesn't clean what is already in the git history.
 - **Search by meaning stays in your account.** With it on, the text of your notes goes to Workers AI, in your own Cloudflare account, to be turned into vectors; nothing goes to a third party.
 - **A locked-down interface.** A strict session cookie, and notes never run code: no raw HTML, a strict Content Security Policy.
 - **Checked paths, few dependencies.** Only `.md` files up to 200 KB, no hidden folders. Every dependency is pinned to an exact version.
+
+## Tokens for cloud agents
+
+Agents that run without a browser (Codex cloud tasks, Antigravity's remote agents) can't sign in with OAuth. The owner creates a token for each one in Connections → Connect an assistant → Cloud agents:
+
+- **The token** is `oam_` followed by 32 random bytes in base64url. It's shown once; KV keeps only its SHA-256, with the connection's id, its name and the owner who created it (`src/tokens.ts`). The sensitive-data check recognises the `oam_` shape, so a token isn't saved into the memory by mistake.
+- **A connection like the others.** Its name, access (write, propose or read), folders and usage are kept under its connection id, exactly as for an OAuth connection, so Rename, Access, Preview and Revoke work the same. By default it reads and saves directly, like an OAuth connection approved with writing.
+- **On `/mcp`**, a request whose `Authorization` is `Bearer oam_…` takes the token path before the OAuth provider, whatever its method; anything else goes to OAuth as before. An unknown, revoked or expired token gets a 401 whose message tells the agent to ask for a new one, with no `WWW-Authenticate` header, so no app starts an OAuth flow.
+- **Lifetime.** A token lasts while it's used at least once every 90 days, like an OAuth connection: its KV record expires after 90 days, renewed at most once a day while in use. Revoking deletes it; KV may keep answering for up to a minute at other locations. At most 20 tokens at once.
+- **Regenerate.** An agent that lost its token gets a new one for the same connection (the card's … menu → Regenerate the token): the old token stops working like a revoked one, and the name, access, folders and history stay, since they're kept by the connection id. The new token is shown once, like the first.
+- **What the agent can do with it.** Anyone who reads the token can use it until it's revoked: in Codex cloud it has to be an environment variable (secrets are removed before the agent phase), readable by the agent and by what it runs. Give each token only the access its work needs.
+
+The AGENTS.md block calls the memory with one `curl` per tool call; stateless MCP needs no handshake, as long as `Accept` lists both types:
+
+```sh
+curl -sS https://<your-worker>.workers.dev/mcp \
+  -H "Authorization: Bearer $ONE_AI_MEMORY_TOKEN" \
+  -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  --data-binary @- <<'JSON'
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"memory_context","arguments":{}}}
+JSON
+```
+
+Apps that can load a remote MCP server with a custom header can use the token there instead: `Authorization: Bearer <token>`.
 
 ## Install from a terminal
 

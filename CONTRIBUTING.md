@@ -51,7 +51,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 
 | Path | What it does |
 |---|---|
-| `src/index.ts` | OAuth setup and routing: `/mcp` (OAuth-protected) → `mcp.ts`; `/oauth/*`, `/.well-known/*` → the OAuth library; `/api/setup`, `/setup/*` → `setup.ts`; `/authorize`, `/callback` → `auth.ts` (web sign-ins come back to `/callback` too, told apart by a cookie); `/login`, `/api/*` → `web.ts`; anything else → the interface's files |
+| `src/index.ts` | OAuth setup and routing: `/mcp` (OAuth, or a cloud agent's token) → `mcp.ts`; `/oauth/*`, `/.well-known/*` → the OAuth library; `/api/setup`, `/setup/*` → `setup.ts`; `/authorize`, `/callback` → `auth.ts` (web sign-ins come back to `/callback` too, told apart by a cookie); `/login`, `/api/*` → `web.ts`; anything else → the interface's files |
 | `src/env.ts` | The Worker's bindings and variables, and the connection scopes |
 | `src/config.ts` | Where the configuration comes from (guided setup in KV, or manual secrets) and the reuse of GitHub App tokens |
 | `src/githubapp.ts` | The GitHub App created from its manifest, RS256 JWT signing, installation tokens |
@@ -62,6 +62,7 @@ you, in the browser ───────── session ──▶ Worker / and /
 | `src/web.ts` | The web session and the interface's API (notes, search, history, proposals, connections, settings) |
 | `src/proposals.ts` | Reads proposals and files approved rules in the right section, in both languages |
 | `src/settings.ts`, `src/usage.ts`, `src/names.ts`, `src/access.ts` | Settings in KV, and each connection's last use and chats (whether they load the memory and save to it), name and access (what it may do, which folders it sees: never more than its consent) |
+| `src/tokens.ts` | Tokens for cloud agents: created in Connections, shown once, kept only as their hash with a connection id (so names, access and usage work as for OAuth connections), renewed while used, revoked from Connections |
 | `src/store.ts` | Reads the whole memory at the latest commit with one tarball download, caches it in KV per commit, writes through the Contents API with version checks. File dates and authors come from GraphQL (200 files per request), cached per commit |
 | `src/tar.ts`, `src/bytes.ts` | The reader for GitHub's tarballs, and byte helpers (UTF-8, base64, git blob ids) |
 | `src/search.ts` | Accent- and case-insensitive keyword search, without English and Italian stopwords |
@@ -85,6 +86,7 @@ The memory is meant for a few thousand Markdown files (search by meaning is meas
 - the GitHub App token: about once an hour at most;
 - last use and chats: at most once every 10 minutes per active connection, plus at most two per chat (when it first loads the memory, when it first saves);
 - the OAuth library: when an assistant connects and when it renews its token (about hourly while in use);
+- tokens for cloud agents: two when one is created or revoked, and at most one a day per token in use (its 90 days start over);
 - the web interface: two per sign-in, one per settings save, a few during setup.
 
 ## Releasing

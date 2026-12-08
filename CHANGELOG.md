@@ -23,7 +23,15 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- A plugin for Claude Code: it reads your memory at the start of every session, keeps its rules when the conversation is compacted, and after a commit stops once to save what it learned. Connections → Connect an assistant → Claude Code gives the two commands to install it, and the message to paste into Claude Code now installs it too.
+- Cloud agents can connect: agents that work without a browser, like Codex cloud and Antigravity's remote agents, connect with a token you create in Connections → Connect an assistant → Cloud agents. The guide gives the block to add to the project's AGENTS.md. Each token is a connection like the others, with its own name, access, history and Revoke button; if an agent loses its token, Regenerate gives the same connection a new one.
+- Connections is tidier: each card shows Access, and Rename and Revoke are in a … menu beside it.
+
 ### Italiano
+
+- Un plugin per Claude Code: legge la tua memoria all'inizio di ogni sessione, ne tiene le regole quando la conversazione viene compattata, e dopo un commit si ferma una volta per salvare quello che ha imparato. Connessioni → Collega un assistente → Claude Code dà i due comandi per installarlo, e il messaggio da incollare in Claude Code ora lo installa a sua volta.
+- Anche gli agenti nel cloud si collegano: quelli che lavorano senza browser, come Codex cloud e gli agenti remoti di Antigravity, usano un token che crei in Connessioni → Collega un assistente → Agenti nel cloud. La guida dà il blocco da aggiungere ad AGENTS.md nel progetto. Ogni token è una connessione come le altre, con il suo nome, il suo accesso, la sua storia e il pulsante Revoca; se un agente perde il token, Rigenera dà un token nuovo alla stessa connessione.
+- Connessioni è più ordinata: ogni scheda mostra Accesso, e Rinomina e Revoca sono in un menu … lì accanto.
 
 ## 0.7.1 - 2026-12-08
 
