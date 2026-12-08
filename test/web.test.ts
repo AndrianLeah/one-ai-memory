@@ -6,13 +6,13 @@
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, it } from "node:test";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp } from "../src/mcp.ts";
 import { findItem, formatRule, insertLine, insertRule, parseProposals, removeItem, rulesOf, sectionsOf, similarRule } from "../src/proposals.ts";
-import { engineOf, type SemanticDeps } from "../src/semantic.ts";
+import { engineOf, QUIET_MS, type SemanticDeps } from "../src/semantic.ts";
 import { createSession, handleWeb, isWebRoute, type WebEnv } from "../src/web.ts";
 import { FakeGitHub, FakeKV, fakeEmbedder } from "./helpers.ts";
 
@@ -769,10 +769,18 @@ describe("search by meaning", () => {
     const ready = await web("GET", "/api/semantic");
     assert.deepEqual([ready.data.state, ready.data.indexed], ["ready", ready.data.total]);
 
-    // A note written by an assistant enters the index after the response.
-    const written = await mcpCall("memory_write", { path: "note/garage.md", content: "# Garage\n\nCar tyres, brakes.\n", reason: "Garage" });
-    assert.equal(written.isError, false, written.text);
-    assert.equal((await web("GET", "/api/semantic")).data.state, "ready");
+    // A note written by an assistant enters the index once the memory has been quiet for two minutes.
+    mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    try {
+      const written = await mcpCall("memory_write", { path: "note/garage.md", content: "# Garage\n\nCar tyres, brakes.\n", reason: "Garage" });
+      assert.equal(written.isError, false, written.text);
+      assert.equal((await web("GET", "/api/semantic")).data.state, "filling");
+      mock.timers.tick(QUIET_MS);
+      await web("GET", "/api/semantic"); // reads the memory: its step runs after the response
+      assert.equal((await web("GET", "/api/semantic")).data.state, "ready");
+    } finally {
+      mock.timers.reset();
+    }
 
     const typing = await web("GET", "/api/search?q=automobile");
     assert.deepEqual([typing.data.mode, typing.data.hits.length], ["keyword", 0]);

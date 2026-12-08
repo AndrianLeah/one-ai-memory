@@ -14,8 +14,11 @@ import {
   hybridSearch,
   isBehind,
   loadIndex,
+  loadState,
   passagesOf,
+  QUIET_MS,
   quantize,
+  refreshAfter,
   refreshIndex,
   type Semantic,
 } from "../src/semantic.ts";
@@ -202,6 +205,50 @@ describe("the index", () => {
     const result = await hybridSearch(semantic, contents, "tuner", keyword, { allow: () => true, limit: 5 });
     assert.equal(result.mode, "keyword");
     assert.equal(result.hits[0]?.path, "projects/string-tuner.md");
+  });
+});
+
+describe("following the memory", () => {
+  const T0 = Date.parse("2026-12-08T10:00:00Z");
+  /** One request's step: its snapshot, saved `savedAt` seconds after T0, read `now` seconds after T0. */
+  const follow = (semantic: Semantic, commit: string, files: Record<string, string>, savedAt: number, now: number) =>
+    refreshAfter(semantic, async () => ({ ...snapshot(commit, files), at: new Date(T0 + savedAt * 1000).toISOString() }), T0 + now * 1000);
+  const garage = (n: number) => ({ ...NOTES, "notes/garage.md": `# Garage\n\nCar tyres and brakes, check ${n}.\n` });
+
+  it("waits until the memory has been quiet for two minutes, so a burst of saves costs one step", async () => {
+    assert.equal(QUIET_MS, 120_000);
+    const { kv, semantic } = setup();
+    // No index yet: the first step runs at once.
+    await follow(semantic, "c1", NOTES, 0, 0);
+    assert.equal((await loadState(kv))?.commit, "c1");
+
+    // Three saves seconds apart, and requests in between: no step, no write.
+    const puts = kv.puts;
+    await follow(semantic, "c2", garage(2), 10, 10);
+    await follow(semantic, "c3", garage(3), 15, 16);
+    await follow(semantic, "c4", garage(4), 20, 20);
+    await follow(semantic, "c4", garage(4), 20, 20 + 119);
+    assert.equal(kv.puts, puts);
+    assert.equal(await isBehind(kv, snapshot("c4", garage(4))), true);
+
+    // The first request two minutes after the last save brings it up to date: one step, two writes.
+    await follow(semantic, "c4", garage(4), 20, 20 + 120);
+    assert.equal(kv.puts, puts + 2);
+    assert.equal(await isBehind(kv, snapshot("c4", garage(4))), false);
+    await follow(semantic, "c4", garage(4), 20, 20 + 600);
+    assert.equal(kv.puts, puts + 2);
+  });
+
+  it("keeps filling without waiting, and doesn't wait for a snapshot that has no date", async () => {
+    const { kv, semantic } = setup();
+    await refreshIndex(semantic, snapshot("c1", NOTES), 3);
+    assert.equal((await loadState(kv))?.complete, false);
+    // Same commit, still filling: the next step runs at once, however recent the save.
+    await follow(semantic, "c1", NOTES, 0, 1);
+    assert.equal((await loadState(kv))?.complete, true);
+    // Cached by an earlier version, a snapshot carries no date: it counts as quiet.
+    await refreshAfter(semantic, async () => snapshot("c2", garage(2)), T0);
+    assert.equal(await isBehind(kv, snapshot("c2", garage(2))), false);
   });
 });
 
