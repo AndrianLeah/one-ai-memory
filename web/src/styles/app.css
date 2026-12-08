@@ -2221,11 +2221,17 @@ pre,
   opacity: 0.3;
 }
 
-.connection-foot > .small {
+/* The last use, then its chats and, when some skipped the rules, the way to fix it. */
+.connection-use,
+.connection-chats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
   color: var(--text-secondary);
 }
 
-.connection-foot > .small .muted {
+.connection-use .muted {
   color: inherit;
 }
 
@@ -2983,7 +2989,7 @@ pre,
 
   .connection-head > :first-child,
   .bars,
-  .connection-foot > .small,
+  .connection-use,
   .connection-actions {
     grid-row: 1 / span 2;
   }
@@ -2997,11 +3003,20 @@ pre,
     grid-column: 2;
   }
 
+  /* The name and what it may do stay together when the last use takes more lines. */
+  .connection-name {
+    align-self: end;
+  }
+
+  .connection-card .tag {
+    align-self: start;
+  }
+
   .bars {
     grid-column: 3;
   }
 
-  .connection-foot > .small {
+  .connection-use {
     grid-column: 4;
   }
 
@@ -3148,6 +3163,7 @@ pre,
   .connection-actions {
     grid-column: 2 / -1;
     grid-row: auto;
+    align-self: auto;
   }
 
   .bars {
@@ -3155,15 +3171,25 @@ pre,
     grid-row: 3;
   }
 
-  .connection-foot > .small {
+  /* The last use beside the bars, its chats on a line of their own below. */
+  .connection-use {
+    display: contents;
+  }
+
+  .connection-use > .small:first-child {
     grid-column: 3;
     grid-row: 3;
     align-self: end;
     margin-left: var(--space-2);
   }
 
-  .connection-actions {
+  .connection-chats {
+    grid-column: 2 / -1;
     grid-row: 4;
+  }
+
+  .connection-actions {
+    grid-row: 5;
     margin-left: calc(var(--space-3) * -1);
   }
 

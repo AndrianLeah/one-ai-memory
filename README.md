@@ -93,7 +93,7 @@ Open your server's address in any browser, phone included, and sign in with GitH
 - **Memory**: opens on Today: what waits for you, where each project stands and its next steps, and the memory's health (how much of it every chat loads, and what to tidy). Browse, read, edit, create, rename, move, archive and delete notes; rules show as cards you can edit one by one, next steps can be ticked on the page, each note lists the notes that mention it, and lessons read as a list; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
 - **Proposals**: approve, reword or discard what the assistants propose: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant. **Import** turns the memories of another assistant (ChatGPT's list, for example) into proposals.
 - **Activity**: every change, by you and your assistants, with what it changed line by line; undo one, or bring a note back as it was.
-- **Connections**: each connected assistant, what it may do, when it was last used and two weeks of activity. Choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or disconnect it.
+- **Connections**: each connected assistant, what it may do, when it was last used and two weeks of activity, with how many of its chats read your rules and saved something. Choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or disconnect it.
 - **Settings**: protected files, the sensitive-data check, search by meaning, theme and language, and the version (with one-click updates).
 
 <table>
