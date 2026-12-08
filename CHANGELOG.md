@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Search by meaning now updates its index once your memory has been unchanged for two minutes, not after every save. Assistants save several notes seconds apart, so a busy day uses about 40% fewer Cloudflare KV writes, further from the free plan's 1,000 a day. A note you just saved is found by its words at once and by its meaning a couple of minutes later.
+
 ### Italiano
+
+- La ricerca per significato ora aggiorna il suo indice quando la memoria resta invariata per due minuti, non dopo ogni salvataggio. Gli assistenti salvano più note a pochi secondi l'una dall'altra, quindi una giornata intensa usa circa il 40% di scritture KV di Cloudflare in meno, più lontano dal limite di 1.000 al giorno del piano gratuito. Una nota appena salvata si trova subito per parole e, un paio di minuti dopo, anche per significato.
 
 ## 0.7.1 - 2026-12-08
 

@@ -113,7 +113,7 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     }
     // The search index follows the memory, after the response.
     if (semantic && (changed || store.used)) {
-      const step = refreshAfter(semantic, () => store.snapshot(), changed);
+      const step = refreshAfter(semantic, () => store.snapshot());
       if (options.waitUntil) options.waitUntil(step);
       else await step;
     }
