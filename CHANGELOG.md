@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.8.0 - 2026-12-08
+
+### English
+
 - A plugin for Claude Code: it reads your memory at the start of every session, keeps its rules when the conversation is compacted, and after a commit stops once to save what it learned. Connections → Connect an assistant → Claude Code gives the two commands to install it, and the message to paste into Claude Code now installs it too.
 - Cloud agents can connect: agents that work without a browser, like Codex cloud and Antigravity's remote agents, connect with a token you create in Connections → Connect an assistant → Cloud agents. The guide gives the block to add to the project's AGENTS.md. Each token is a connection like the others, with its own name, access, history and Revoke button; if an agent loses its token, Regenerate gives the same connection a new one.
 - Connections is tidier: each card shows Access, and Rename and Revoke are in a … menu beside it.
