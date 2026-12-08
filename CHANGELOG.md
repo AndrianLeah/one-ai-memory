@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.7.0 - 2026-12-08
+
+### English
+
 - Unsaved changes are no longer lost: leaving a note or a rule you are editing, by a link, Back, Cancel or closing the tab, asks first.
 - The one-key shortcuts for a proposal (A to approve; D to discard in English, S in Italian) now work only inside the proposal you opened, so a key pressed elsewhere no longer changes your rules.
 - On phones, Settings is a button next to the theme switch, with the new-version dot, instead of hiding past the edge of the menu; waiting proposals put their buttons under the text.
