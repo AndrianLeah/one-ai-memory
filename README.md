@@ -50,7 +50,7 @@ You need a **GitHub account** and a **Cloudflare account** (the free plan is eno
 
 The button opens Cloudflare's form. You only do three things there:
 
-1. At the top, under **Git account**, press **New GitHub connection** and allow Cloudflare on GitHub. This is needed only the first time: afterwards your GitHub account is already selected.
+1. At the top, under **Git account**, choose your GitHub account. The first time it isn't there yet: press **New GitHub connection** and allow Cloudflare on GitHub. Cloudflare then opens a page that asks you to select a repository: don't pick one; press the Deploy button above again and choose your account.
 2. Type your GitHub username in **OWNER_GITHUB_LOGIN**. Only that account can set up and open the memory.
 3. Press **Deploy**.
 
