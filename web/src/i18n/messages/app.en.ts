@@ -52,6 +52,8 @@ export const appEn: Record<keyof typeof appIt, string> = {
   "app.markdown.why": "Why: {value}",
   "app.markdown.imageBlocked": "External image not loaded",
   "app.markdown.imageBlockedAlt": "External image not loaded: {alt}",
+  "app.markdown.copyCode": "Copy code",
+  "app.markdown.copied": "Copied",
   "app.rule.edit": "Edit the rule",
   "app.rule.add": "Add a rule",
   "app.rule.text": "Rule",
