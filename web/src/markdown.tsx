@@ -9,6 +9,7 @@ import { Check, Copy, Pencil, Plus } from "lucide-react";
 import { type ComponentProps, createContext, createElement, memo, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { toast } from "./components/ui.tsx";
 import { t, useT } from "./i18n/index.ts";
 import { noteHref, onLinkClick } from "./router.ts";
 import { shortDate } from "./time.ts";
@@ -375,11 +376,13 @@ function CodeBlock({ node: _node, children, ...rest }: ComponentProps<"pre"> & {
       await navigator.clipboard.writeText(text);
       setCopiedAt(Date.now());
     } catch {
+      // As on the Connect page: the code is selected, and the toast says to copy it by hand.
       const range = document.createRange();
       range.selectNodeContents(el);
       const sel = window.getSelection();
       sel?.removeAllRanges();
       sel?.addRange(range);
+      toast(t("connect.copyFailed"), "danger");
     }
   }
 
@@ -401,6 +404,10 @@ function CodeBlock({ node: _node, children, ...rest }: ComponentProps<"pre"> & {
       >
         {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
       </button>
+      {/* A changed aria-label isn't announced: screen readers hear "Copied" from here. */}
+      <span className="sr-only" aria-live="polite">
+        {copied ? t("app.markdown.copied") : ""}
+      </span>
     </div>
   );
 }
