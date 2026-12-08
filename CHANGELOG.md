@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.7.1 - 2026-12-08
+
+### English
+
 - The install guide, in the README and on the website, now explains the first GitHub connection: Cloudflare doesn't bring you back to its form afterwards, so press the Deploy button again and choose your account.
 
 ### Italiano
