@@ -14,7 +14,7 @@ import { OAuthProvider, type OAuthResourceAuth } from "@cloudflare/workers-oauth
 import { authHandler } from "./auth.ts";
 import { loadRuntime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
-import { bearerToken, handleMcp, handleTokenMcp } from "./mcp.ts";
+import { handleMcp, handleTokenMcp, tokenRequest } from "./mcp.ts";
 import searchModule from "./search.wasm";
 import { engineOf, type SearchEngine, type SemanticDeps, workersAiEmbed } from "./semantic.ts";
 import { handleSetup, isSetupRoute } from "./setup.ts";
@@ -80,7 +80,7 @@ function getProvider(base: string): OAuthProvider<Env> {
 export default {
   async fetch(request, env, ctx) {
     // A cloud agent's token (Bearer oam_…) never reaches the OAuth provider.
-    if (new URL(request.url).pathname === "/mcp" && bearerToken(request)) {
+    if (tokenRequest(request)) {
       const answer = await handleTokenMcp(request, env, { waitUntil: (p) => ctx.waitUntil(p), semantic: semanticOf(env) });
       if (answer) return answer;
     }

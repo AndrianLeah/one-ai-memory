@@ -15,7 +15,7 @@ import { refreshAfter, type Semantic, type SemanticDeps, type SemanticKV } from 
 import { loadSettings } from "./settings.ts";
 import { GitHubStore, type StoreOptions } from "./store.ts";
 import { LAYOUTS, memoryLangOf } from "./templates.ts";
-import { findToken, TOKEN_PREFIX } from "./tokens.ts";
+import { findToken, renewToken, TOKEN_PREFIX } from "./tokens.ts";
 import { registerMemoryTools, SERVER_INSTRUCTIONS } from "./tools.ts";
 import { recordUse } from "./usage.ts";
 import { VERSION } from "./version.ts";
@@ -40,10 +40,17 @@ export interface McpOptions {
   semantic?: SemanticDeps;
 }
 
-/** The token in `Authorization: Bearer oam_…` (any case, spaces trimmed); null for anything else, which OAuth handles. */
+/** The token in `Authorization: Bearer oam_…` (any case, spaces and quotes around it trimmed); null for anything else, which OAuth handles. */
 export function bearerToken(request: Request): string | null {
   const match = /^bearer\s+(\S+)$/i.exec(request.headers.get("Authorization")?.trim() ?? "");
-  return match?.[1]?.startsWith(TOKEN_PREFIX) ? match[1] : null;
+  const value = match?.[1]?.replace(/^(["'])(.*)\1$/, "$2");
+  return value?.startsWith(TOKEN_PREFIX) ? value : null;
+}
+
+/** A cloud agent's token on /mcp or anything under it (the OAuth provider's API route): the token path, never OAuth. */
+export function tokenRequest(request: Request): string | null {
+  const { pathname } = new URL(request.url);
+  return pathname === "/mcp" || pathname.startsWith("/mcp/") ? bearerToken(request) : null;
 }
 
 /**
@@ -55,15 +62,23 @@ export function bearerToken(request: Request): string | null {
 export async function handleTokenMcp(request: Request, env: McpEnv, options: McpOptions = {}): Promise<Response | null> {
   const token = bearerToken(request);
   if (!token) return null;
-  const record = env.OAUTH_KV ? await findToken(env.OAUTH_KV, token) : null;
-  if (!record) {
+  const kv = env.OAUTH_KV;
+  const record = kv ? await findToken(kv, token) : null;
+  if (!kv || !record) {
     // For the agent, which reads it: no WWW-Authenticate, nothing about OAuth.
     const message =
-      "This One AI Memory token no longer works: it was revoked, or it went unused for 90 days. Ask the memory's owner to create a new one in Connections.";
+      "This One AI Memory token isn't valid: check it was copied whole. If it was, it no longer works: it was revoked, or it went unused for 90 days. Ask the memory's owner for a new one in Connections.";
     return Response.json({ jsonrpc: "2.0", error: { code: -32001, message }, id: null }, { status: 401 });
   }
   const props: AuthProps = { githubId: record.githubId, login: record.login, label: record.label, clientName: "Token", connectionId: record.connectionId };
-  return handleMcp(request, env, { props, scope: [SCOPE_READ, SCOPE_WRITE] }, options);
+  const response = await handleMcp(request, env, { props, scope: [SCOPE_READ, SCOPE_WRITE] }, options);
+  // Refused (another owner now): no renewal, so the token runs out instead of living on.
+  if (response.status !== 403) {
+    const renewal = renewToken(kv, token, record);
+    if (options.waitUntil) options.waitUntil(renewal);
+    else await renewal;
+  }
+  return response;
 }
 
 export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, options: McpOptions = {}): Promise<Response> {

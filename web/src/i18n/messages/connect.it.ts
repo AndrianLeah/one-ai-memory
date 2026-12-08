@@ -130,6 +130,7 @@ export const connectIt = {
   "connect.cloud.create": "Crea il token",
   "connect.cloud.createdTitle": "Token creato: copialo adesso",
   "connect.cloud.createdText": "Lo vedi solo ora. Nell'agente va nella variabile {variable} (passo 1).",
+  "connect.cloud.createAnother": "Crea un altro token",
   "connect.cloud.step1": "Metti il token nell'ambiente dell'agente",
   "connect.cloud.step1Text": "Crea la variabile {variable} con il token come valore. Una variabile, non un segreto: Codex cloud toglie i segreti prima che l'agente parta.",
   "connect.cloud.step2": "Lascia raggiungere il tuo server",

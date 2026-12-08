@@ -86,7 +86,7 @@ The memory is meant for a few thousand Markdown files (search by meaning is meas
 - the GitHub App token: about once an hour at most;
 - last use and chats: at most once every 10 minutes per active connection, plus at most two per chat (when it first loads the memory, when it first saves);
 - the OAuth library: when an assistant connects and when it renews its token (about hourly while in use);
-- tokens for cloud agents: two when one is created or revoked, and at most one a day per token in use (its 90 days start over);
+- tokens for cloud agents: two when one is created, two when one is regenerated, one when one is revoked (plus deletes), and at most one a day per token in use (its 90 days start over);
 - the web interface: two per sign-in, one per settings save, a few during setup.
 
 ## Releasing

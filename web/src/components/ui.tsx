@@ -21,13 +21,14 @@ export function Button({
 }
 
 /**
- * Closes an open disclosure (a small menu under a button) on a click outside `root` or
- * on Escape, which puts the focus back on its button: the panel's own buttons go away with it.
+ * Closes an open disclosure (a small menu under a button) on a click outside `root`, when
+ * the focus moves outside it (Tab), or on Escape, which puts the focus back on its button:
+ * the panel's own buttons go away with it.
  */
 export function useDismiss(open: boolean, close: () => void, root: RefObject<HTMLElement | null>, button: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     if (!open) return;
-    const onEvent = (event: MouseEvent | globalThis.KeyboardEvent) => {
+    const onEvent = (event: MouseEvent | FocusEvent | globalThis.KeyboardEvent) => {
       if (event instanceof globalThis.KeyboardEvent) {
         if (event.key !== "Escape") return;
         close();
@@ -35,9 +36,11 @@ export function useDismiss(open: boolean, close: () => void, root: RefObject<HTM
       } else if (!root.current?.contains(event.target as Node)) close();
     };
     document.addEventListener("mousedown", onEvent);
+    document.addEventListener("focusin", onEvent);
     document.addEventListener("keydown", onEvent);
     return () => {
       document.removeEventListener("mousedown", onEvent);
+      document.removeEventListener("focusin", onEvent);
       document.removeEventListener("keydown", onEvent);
     };
   }, [open, close, root, button]);

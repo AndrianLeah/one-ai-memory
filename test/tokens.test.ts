@@ -6,9 +6,9 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { saveAccess } from "../src/access.ts";
-import { bearerToken, handleTokenMcp, type McpEnv } from "../src/mcp.ts";
+import { bearerToken, handleTokenMcp, type McpEnv, tokenRequest } from "../src/mcp.ts";
 import { saveName } from "../src/names.ts";
-import { createToken, findToken, hashToken, isToken, listTokens, MAX_TOKENS, regenerateToken, revokeToken, TOKEN_TTL_SECONDS } from "../src/tokens.ts";
+import { createToken, findToken, hashToken, isToken, listTokens, MAX_TOKENS, regenerateToken, renewToken, revokeToken, TOKEN_TTL_SECONDS } from "../src/tokens.ts";
 import { FakeGitHub, FakeKV } from "./helpers.ts";
 
 const NOW = Date.parse("2026-12-08T12:00:00Z");
@@ -45,24 +45,24 @@ describe("token storage", () => {
     assert.equal(record.renewedAt, record.createdAt);
   });
 
-  it("finds a token, and renews it at most once a day", async () => {
+  it("finds a token without writing, and renews it at most once a day", async () => {
     const created = (await createToken(kv, OWNER, "Codex cloud", NOW))!;
-    const found = await findToken(kv, created.token, NOW + HOUR);
-    assert.equal(found?.connectionId, created.connectionId);
     const puts = kv.puts;
-    await findToken(kv, created.token, NOW + 2 * HOUR);
+    const found = (await findToken(kv, created.token))!;
+    assert.equal(found.connectionId, created.connectionId);
+    assert.equal(kv.puts, puts, "finding never writes");
+    await renewToken(kv, created.token, found, NOW + 2 * HOUR);
     assert.equal(kv.puts, puts, "no write within a day");
-    const renewed = await findToken(kv, created.token, NOW + 25 * HOUR);
+    await renewToken(kv, created.token, found, NOW + 25 * HOUR);
     assert.equal(kv.puts, puts + 1, "one renewal after a day");
-    assert.equal(renewed?.renewedAt, new Date(NOW + 25 * HOUR).toISOString());
     const key = `token:v1:${await hashToken(created.token)}`;
     assert.equal(kv.ttls.get(key), TOKEN_TTL_SECONDS);
-    assert.equal(((await kv.get(key, "json")) as { renewedAt: string }).renewedAt, renewed?.renewedAt);
+    assert.equal(((await kv.get(key, "json")) as { renewedAt: string }).renewedAt, new Date(NOW + 25 * HOUR).toISOString());
   });
 
   it("refuses unknown and malformed tokens", async () => {
     await createToken(kv, OWNER, "Codex cloud", NOW);
-    assert.equal(await findToken(kv, `oam_${"x".repeat(43)}`, NOW), null);
+    assert.equal(await findToken(kv, `oam_${"x".repeat(43)}`), null);
     let reads = 0;
     const counting = Object.assign(Object.create(kv) as FakeKV, {
       get: (key: string, type: "json") => {
@@ -70,8 +70,8 @@ describe("token storage", () => {
         return kv.get(key, type);
       },
     });
-    assert.equal(await findToken(counting, "ghp_abc", NOW), null);
-    assert.equal(await findToken(counting, "oam_short", NOW), null);
+    assert.equal(await findToken(counting, "ghp_abc"), null);
+    assert.equal(await findToken(counting, "oam_short"), null);
     assert.equal(reads, 0, "a malformed token costs no KV read");
     assert.equal(isToken("oam_short"), false);
   });
@@ -85,14 +85,14 @@ describe("token storage", () => {
     const staleKv = Object.assign(Object.create(kv) as FakeKV, {
       get: (k: string, type: "json") => (k === key ? Promise.resolve(JSON.parse(stale)) : kv.get(k, type)),
     });
-    assert.equal(await findToken(staleKv, created.token, NOW + 25 * HOUR), null);
+    assert.equal(await findToken(staleKv, created.token), null);
     assert.equal(kv.data.has(key), false, "the renewal did not write it back");
   });
 
   it("refuses a token missing from the list (two writers raced), so it can't work unseen", async () => {
     const created = (await createToken(kv, OWNER, "Codex cloud", NOW))!;
     await kv.put("tokens:v1", "[]");
-    assert.equal(await findToken(kv, created.token, NOW + HOUR), null);
+    assert.equal(await findToken(kv, created.token), null);
   });
 
   it("keeps answering when the renewal write fails (KV's daily writes used up)", async () => {
@@ -100,8 +100,23 @@ describe("token storage", () => {
     const full = Object.assign(Object.create(kv) as FakeKV, {
       put: () => Promise.reject(new Error("KV put() limit exceeded for the day.")),
     });
-    const found = await findToken(full, created.token, NOW + 25 * HOUR);
-    assert.equal(found?.connectionId, created.connectionId);
+    const found = (await findToken(full, created.token))!;
+    assert.equal(found.connectionId, created.connectionId);
+    await renewToken(full, created.token, found, NOW + 25 * HOUR); // does not throw
+  });
+
+  it("counts each owner's tokens on their own (after a change of owner)", async () => {
+    for (let i = 0; i < MAX_TOKENS; i++) await createToken(kv, OWNER, `Agent ${i}`, NOW + i);
+    assert.equal(await createToken(kv, OWNER, "One too many", NOW + 100), null);
+    assert.ok(await createToken(kv, { githubId: "7", login: "new-owner" }, "Codex cloud", NOW + 200));
+  });
+
+  it("never leaves a token working unseen when two are created at the same moment", async () => {
+    const [a, b] = await Promise.all([createToken(kv, OWNER, "First", NOW), createToken(kv, OWNER, "Second", NOW)]);
+    const listed = new Set((await listTokens(kv)).map((t) => t.connectionId));
+    for (const created of [a!, b!]) {
+      assert.equal((await findToken(kv, created.token)) !== null, listed.has(created.connectionId));
+    }
   });
 
   it("lists live tokens and skips expired ones without writing", async () => {
@@ -133,8 +148,8 @@ describe("token storage", () => {
     assert.ok(fresh);
     assert.match(fresh, /^oam_[A-Za-z0-9_-]{43}$/);
     assert.notEqual(fresh, old.token);
-    assert.equal(await findToken(kv, old.token, NOW + 3 * HOUR), null);
-    const record = await findToken(kv, fresh, NOW + 3 * HOUR);
+    assert.equal(await findToken(kv, old.token), null);
+    const record = await findToken(kv, fresh);
     assert.deepEqual(
       [record?.connectionId, record?.label, record?.githubId, record?.createdAt, record?.renewedAt],
       [old.connectionId, "Codex cloud", "42", new Date(NOW).toISOString(), new Date(NOW + 3 * HOUR).toISOString()],
@@ -153,7 +168,7 @@ describe("token storage", () => {
     assert.equal(await revokeToken(kv, a.connectionId), true);
     assert.deepEqual(await kv.get("tokens:v1", "json"), []);
     assert.equal(kv.data.has(`token:v1:${await hashToken(a.token)}`), false);
-    assert.equal(await findToken(kv, a.token, NOW), null);
+    assert.equal(await findToken(kv, a.token), null);
     assert.equal(await revokeToken(kv, a.connectionId), false);
     assert.equal(await revokeToken(kv, b.connectionId), false, "an expired token is gone already");
   });
@@ -229,7 +244,7 @@ describe("/mcp with a token", () => {
     const unknown = await agentCall(tool("memory_context"), { authorization: `Bearer oam_${"x".repeat(43)}` });
     assert.equal(unknown?.status, 401);
     assert.equal(unknown?.headers.get("WWW-Authenticate"), null);
-    assert.match(JSON.stringify(await unknown!.json()), /no longer works/);
+    assert.match(JSON.stringify(await unknown!.json()), /copied whole[\s\S]*no longer works|no longer works[\s\S]*copied whole/);
     assert.equal((await agentCall(tool("memory_context"), { authorization: "Bearer oam_short" }))?.status, 401);
 
     env.ALLOWED_GITHUB_USER_ID = "7";
@@ -246,6 +261,34 @@ describe("/mcp with a token", () => {
     assert.equal(await agentCall(tool("memory_context"), { authorization: "Bearer " }), null);
     assert.equal(await agentCall(tool("memory_context"), { authorization: `Basic ${token}` }), null);
     assert.equal(bearerToken(new Request("https://memory.test/mcp")), null);
+  });
+
+  it("takes a token pasted in quotes", async () => {
+    const quoted = await agentCall(tool("memory_context"), { authorization: `Bearer "${token}"` });
+    assert.match((await resultText(quoted)).text, /"Codex cloud" \(Token\)/);
+  });
+
+  it("sends /mcp and anything under it to the token path, nothing else", () => {
+    const at = (path: string) => new Request(`https://memory.test${path}`, { method: "POST", headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(tokenRequest(at("/mcp")), token);
+    assert.equal(tokenRequest(at("/mcp/")), token);
+    assert.equal(tokenRequest(at("/mcp/sse")), token);
+    assert.equal(tokenRequest(at("/mcpx")), null);
+    assert.equal(tokenRequest(at("/api/notes")), null);
+    assert.equal(tokenRequest(new Request("https://memory.test/mcp", { method: "POST" })), null);
+  });
+
+  it("renews a token only after a call the owner check let through", async () => {
+    const old = Date.now() - 25 * HOUR;
+    const due = (await createToken(kv, { githubId: "42", login: "me" }, "Codex cloud", old))!;
+    const key = `token:v1:${await hashToken(due.token)}`;
+    const renewedAt = () => (kv.data.get(key) ? (JSON.parse(kv.data.get(key)!) as { renewedAt: string }).renewedAt : null);
+    env.ALLOWED_GITHUB_USER_ID = "7";
+    assert.equal((await agentCall(tool("memory_context"), { authorization: `Bearer ${due.token}` }))?.status, 403);
+    assert.equal(renewedAt(), new Date(old).toISOString(), "a refused call does not keep the token alive");
+    env.ALLOWED_GITHUB_USER_ID = "42";
+    assert.equal((await agentCall(tool("memory_context"), { authorization: `Bearer ${due.token}` }))?.status, 200);
+    assert.ok(Date.parse(renewedAt()!) > old, "an allowed call renews it");
   });
 
   it("takes a token pasted with extra spaces, and any method", async () => {

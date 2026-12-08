@@ -702,6 +702,12 @@ describe("token connections", () => {
     assert.equal((await web("POST", "/api/connections/regenerate", { id: created.id }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
   });
 
+  it("keeps a token's name to one line of 40 characters, like a rename", async () => {
+    const created = await web("POST", "/api/connections/tokens", { label: `  ${"x".repeat(60)}\nCodex  ` });
+    assert.equal(created.status, 200);
+    assert.equal(created.data.label, `${"x".repeat(39)}…`);
+  });
+
   it("forgets an expired token", async () => {
     const created = (await web("POST", "/api/connections/tokens", { label: "Codex cloud" })).data;
     assert.equal((await web("GET", "/api/connections")).data.connections.length, 1);

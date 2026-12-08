@@ -254,6 +254,7 @@ function GuideBlock({ block }: { block: Block }) {
 /** A token for a cloud agent (src/tokens.ts): a name, then the token, shown once. */
 function TokenBlock() {
   const t = useT();
+  const textId = useId();
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState<string | null>(null);
@@ -282,6 +283,16 @@ function TokenBlock() {
           <p>{withNodes(t("connect.cloud.createdText"), { variable: <code>{TOKEN_VARIABLE}</code> })}</p>
         </div>
         <Snippet value={token} primary />
+        <Button
+          kind="ghost"
+          className="client-token-again"
+          onClick={() => {
+            setToken(null);
+            setName("");
+          }}
+        >
+          {t("connect.cloud.createAnother")}
+        </Button>
       </div>
     );
   }
@@ -289,12 +300,13 @@ function TokenBlock() {
     <form className="client-action client-paste client-token" onSubmit={create}>
       <div className="client-action-text">
         <h3>{t("connect.cloud.createTitle")}</h3>
-        <p>{t("connect.cloud.createText")}</p>
+        <p id={textId}>{t("connect.cloud.createText")}</p>
       </div>
       <div className="client-token-row">
         <input
           className="input"
           aria-label={t("connect.cloud.nameLabel")}
+          aria-describedby={textId}
           placeholder={t("connect.cloud.namePlaceholder")}
           value={name}
           maxLength={40}

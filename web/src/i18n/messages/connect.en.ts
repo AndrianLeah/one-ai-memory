@@ -132,6 +132,7 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.cloud.create": "Create the token",
   "connect.cloud.createdTitle": "Token created: copy it now",
   "connect.cloud.createdText": "You only see it now. In the agent it goes in the variable {variable} (step 1).",
+  "connect.cloud.createAnother": "Create another token",
   "connect.cloud.step1": "Put the token in the agent's environment",
   "connect.cloud.step1Text": "Create the variable {variable} with the token as its value. A variable, not a secret: Codex cloud removes secrets before the agent starts.",
   "connect.cloud.step2": "Let it reach your server",

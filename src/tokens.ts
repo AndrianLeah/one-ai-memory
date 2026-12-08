@@ -45,7 +45,7 @@ export async function hashToken(token: string): Promise<string> {
   return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** null when the owner already has MAX_TOKENS tokens. */
+/** null when the owner already has MAX_TOKENS tokens (a previous owner's don't count). */
 export async function createToken(
   kv: AppKV,
   owner: { githubId: string; login: string },
@@ -53,7 +53,7 @@ export async function createToken(
   now = Date.now(),
 ): Promise<{ token: string; connectionId: string } | null> {
   const live = await liveTokens(kv);
-  if (live.length >= MAX_TOKENS) return null;
+  if (live.filter(({ record }) => record.githubId === owner.githubId).length >= MAX_TOKENS) return null;
   const token = newToken();
   const hash = await hashToken(token);
   const at = new Date(now).toISOString();
@@ -63,8 +63,8 @@ export async function createToken(
   return { token, connectionId: record.connectionId };
 }
 
-/** The token's record, or null for a malformed, unknown, revoked or expired token. */
-export async function findToken(kv: CacheKV, token: string, now = Date.now()): Promise<TokenRecord | null> {
+/** The token's record, or null for a malformed, unknown, revoked or expired token. Never writes. */
+export async function findToken(kv: CacheKV, token: string): Promise<TokenRecord | null> {
   if (!isToken(token)) return null;
   const hash = await hashToken(token);
   const [value, list] = await Promise.all([kv.get(recordKey(hash), "json"), kv.get(LIST_KEY, "json")]);
@@ -74,16 +74,23 @@ export async function findToken(kv: CacheKV, token: string, now = Date.now()): P
   // works, so no token works unseen, and a renewal never brings a revoked one back.
   const listed = Array.isArray(list) && list.some((entry) => (entry as Partial<TokenEntry> | null)?.hash === hash);
   if (!record || !listed) return null;
-  if (now - Date.parse(record.renewedAt) >= RENEW_AFTER_MS) {
-    record.renewedAt = new Date(now).toISOString();
-    try {
-      await kv.put(recordKey(hash), JSON.stringify(record), { expirationTtl: TOKEN_TTL_SECONDS });
-    } catch (error) {
-      // Like the usage record: the token still works, and the next call renews it.
-      console.warn("Could not renew a token's 90 days", error);
-    }
-  }
   return record;
+}
+
+/**
+ * Starts a used token's 90 days over, at most once a day: called after a call the owner
+ * check let through, so a token refused for another owner runs out. Best-effort, like the
+ * usage record: a failed write (KV's daily writes used up) leaves it for a later call.
+ */
+export async function renewToken(kv: CacheKV, token: string, record: TokenRecord, now = Date.now()): Promise<void> {
+  if (now - Date.parse(record.renewedAt) < RENEW_AFTER_MS) return;
+  try {
+    await kv.put(recordKey(await hashToken(token)), JSON.stringify({ ...record, renewedAt: new Date(now).toISOString() }), {
+      expirationTtl: TOKEN_TTL_SECONDS,
+    });
+  } catch (error) {
+    console.warn("Could not renew a token's 90 days", error);
+  }
 }
 
 /** The tokens that still work, oldest first. Never writes: expired entries leave the list on the next create or revoke. */

@@ -20,7 +20,7 @@
 
 import type { Env } from "../../src/env.ts";
 import { type MessageKey, pickLang, t } from "../../src/i18n.ts";
-import { bearerToken, handleMcp, handleTokenMcp } from "../../src/mcp.ts";
+import { handleMcp, handleTokenMcp, tokenRequest } from "../../src/mcp.ts";
 import { handleSetup, isSetupRoute } from "../../src/setup.ts";
 import { compareVersions, parseVersion, VERSION, VERSION_URL, type VersionState } from "../../src/version.ts";
 import { createSession, handleWeb, isWebRoute, json, type WebEnv } from "../../src/web.ts";
@@ -234,7 +234,7 @@ export default {
     }
     if (isSetupRoute(url.pathname)) return handleSetup(request, demoEnv, { fetch: github.fetch });
     if (isWebRoute(request)) return handleWeb(request, demoEnv, { fetch: github.fetch, semantic });
-    if (url.pathname === "/mcp" && bearerToken(request)) {
+    if (tokenRequest(request)) {
       const answer = await handleTokenMcp(request, demoEnv, { fetch: github.fetch, semantic });
       if (answer) return answer;
     }

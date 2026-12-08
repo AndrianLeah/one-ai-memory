@@ -312,6 +312,7 @@ function RegenerateDialog({ open, onClose, connection }: { open: boolean; onClos
   const [token, setToken] = useState<string | null>(null);
 
   const close = () => {
+    if (busy) return; // the request can't be called back: let it finish and show its token
     setToken(null);
     onClose();
   };
@@ -338,7 +339,7 @@ function RegenerateDialog({ open, onClose, connection }: { open: boolean; onClos
           <Button onClick={close}>{t("app.connections.regenerateDone")}</Button>
         ) : (
           <>
-            <Button kind="ghost" onClick={close}>
+            <Button kind="ghost" disabled={busy} onClick={close}>
               {t("app.common.cancel")}
             </Button>
             <Button kind="primary" busy={busy} onClick={() => void regenerate()}>
