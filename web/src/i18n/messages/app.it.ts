@@ -357,6 +357,16 @@ export const appIt = {
   "app.connections.revoked": "{name} scollegato",
   "app.connections.revokeTitle": "Revocare {name}?",
   "app.connections.revokeText": "L'assistente perde subito l'accesso alla memoria. Per ricollegarlo dovrà rifare il consenso e il login con GitHub.",
+  "app.connections.revokeTokenText": "Il token smette di funzionare entro un minuto. Per ricollegare l'agente, crea un nuovo token.",
+  "app.connections.token": "Token",
+  "app.connections.more": "Altre azioni",
+  "app.connections.regenerateToken": "Rigenera il token",
+  "app.connections.regenerate": "Rigenera",
+  "app.connections.regenerateTitle": "Rigenerare il token di {name}?",
+  "app.connections.regenerateText": "Il token attuale smette di funzionare entro un minuto. Quello nuovo lo vedi una volta sola: mettilo nell'agente al posto del vecchio. Nome, accesso e storia restano.",
+  "app.connections.newTokenTitle": "Nuovo token per {name}",
+  "app.connections.newTokenText": "Lo vedi solo ora. Nell'agente mettilo nella variabile {variable}, al posto del vecchio.",
+  "app.connections.regenerateDone": "Fatto",
 
   // ---- settings ----
   "app.settings.lede": "Come la memoria si protegge, dove vive, come si presenta e quale versione è in uso.",

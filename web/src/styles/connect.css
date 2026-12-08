@@ -178,6 +178,31 @@
   flex: none;
 }
 
+/* A cloud agent's token: its name and the Create button side by side, phones included. */
+.client-token {
+  gap: var(--space-3);
+}
+
+.client-token-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.client-token-row .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.client-token-row .btn {
+  flex: none;
+}
+
+/* After a token is shown: a quiet way to make the next one. */
+.btn.client-token-again {
+  align-self: flex-start;
+}
+
 /* Numbered steps: the number in the serif italic, in the accent ink, in the margin. */
 .client-steps {
   display: flex;

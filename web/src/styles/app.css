@@ -2240,6 +2240,33 @@ pre,
   align-items: center;
 }
 
+/* The card's other actions (rename, regenerate, revoke) behind "…", in the account menu. */
+.connection-more {
+  position: relative;
+}
+
+.connection-more-btn {
+  display: inline-grid;
+  place-items: center;
+  width: var(--size-control-small);
+  height: var(--size-control-small);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.connection-more-btn:hover,
+.connection-more-btn[aria-expanded="true"] {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.menu .menu-danger {
+  color: var(--danger);
+}
+
 /* Another assistant: an invitation on the same sheet, the apps and the button on its right. */
 .connect-card {
   display: grid;
@@ -3164,6 +3191,12 @@ pre,
     grid-column: 2 / -1;
     grid-row: auto;
     align-self: auto;
+  }
+
+  /* The actions start on the left here: the menu opens to the right of "…", inside the screen. */
+  .connection-more .menu {
+    right: auto;
+    left: 0;
   }
 
   .bars {

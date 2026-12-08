@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { AuthProps } from "../src/env.ts";
-import { handleMcp } from "../src/mcp.ts";
+import { handleMcp, handleTokenMcp } from "../src/mcp.ts";
+import { hashToken, MAX_TOKENS } from "../src/tokens.ts";
 import { findItem, formatRule, insertLine, insertRule, parseProposals, removeItem, rulesOf, sectionsOf, similarRule } from "../src/proposals.ts";
 import { engineOf, QUIET_MS, type SemanticDeps } from "../src/semantic.ts";
 import { createSession, handleWeb, isWebRoute, type WebEnv } from "../src/web.ts";
@@ -617,6 +618,102 @@ Answer concisely: the answer first, then the details.
     const me = await web("GET", "/api/session");
     assert.equal(me.status, 200);
     assert.deepEqual([me.data.login, me.data.memoryLang], ["me", "en"]);
+  });
+});
+
+describe("token connections", () => {
+  /** A cloud agent's call, as the AGENTS.md block sends it. */
+  async function tokenCall(token: string) {
+    const request = new Request(`${BASE}/mcp`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "memory_context", arguments: {} } }),
+    });
+    return (await handleTokenMcp(request, env, { fetch: github.fetch }))?.status;
+  }
+  const keysOf = (connectionId: string) => [...kv.data.keys()].filter((key) => key.endsWith(`:${connectionId}`));
+
+  it("creates a token connection, lists it like the others and revokes it", async () => {
+    grants.push({ id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude lavoro", clientName: "Claude", connectionId: "conn-1" }, createdAt: 1_764_700_000 });
+    const created = await web("POST", "/api/connections/tokens", { label: "  Codex\ncloud  " });
+    assert.equal(created.status, 200);
+    assert.equal(created.data.label, "Codex cloud");
+    assert.match(created.data.token, /^oam_[A-Za-z0-9_-]{43}$/);
+    const id = created.data.id as string;
+
+    const list = (await web("GET", "/api/connections")).data.connections as Array<Record<string, unknown>>;
+    const token = list.find((c) => c.id === id)!;
+    assert.deepEqual([token.kind, token.label, token.clientName, token.canWrite, token.mode, token.folders], ["token", "Codex cloud", "Token", true, "write", null]);
+    assert.equal(list.find((c) => c.id === "g1")!.kind, "oauth");
+    assert.equal(JSON.stringify(list).includes(created.data.token), false, "the token is shown only once");
+
+    assert.equal(await tokenCall(created.data.token), 200);
+    assert.equal((await web("POST", "/api/connections/rename", { id, label: "Codex blog" })).status, 200);
+    assert.equal((await web("POST", "/api/connections/access", { id, mode: "propose", folders: null })).status, 200);
+    assert.deepEqual(keysOf(id).sort(), [`connection-access:v1:${id}`, `connection-name:v1:${id}`, `usage:v1:${id}`]);
+
+    assert.equal((await web("POST", "/api/connections/revoke", { id })).status, 200);
+    assert.equal(await tokenCall(created.data.token), 401);
+    assert.deepEqual(keysOf(id), []);
+    assert.equal((await web("GET", "/api/connections")).data.connections.some((c: { id: string }) => c.id === id), false);
+    assert.equal((await web("POST", "/api/connections/revoke", { id })).status, 404);
+    assert.deepEqual(grants.map((g) => g.id), ["g1"], "OAuth grants untouched");
+  });
+
+  it("renames a token connection, sets its access both ways and previews it", async () => {
+    const { id } = (await web("POST", "/api/connections/tokens", { label: "Codex cloud" })).data;
+    assert.equal((await web("POST", "/api/connections/rename", { id, label: "Codex blog" })).status, 200);
+    assert.equal((await web("GET", "/api/connections")).data.connections[0].label, "Codex blog");
+    const lowered = await web("POST", "/api/connections/access", { id, mode: "read", folders: ["progetti"] });
+    assert.deepEqual([lowered.status, lowered.data.mode, lowered.data.folders], [200, "read", ["progetti/"]]);
+    assert.match((await web("GET", `/api/connections/preview?id=${id}`)).data.text, /"Codex blog" \(Token\) · read only/);
+    const raised = await web("POST", "/api/connections/access", { id, mode: "write", folders: null });
+    assert.deepEqual([raised.status, raised.data.mode], [200, "write"], "the owner granted it, so the owner can raise it");
+  });
+
+  it(`refuses an empty name, the ${MAX_TOKENS + 1}st token and other sites`, async () => {
+    assert.equal((await web("POST", "/api/connections/tokens", { label: "   " })).status, 400);
+    assert.equal((await web("POST", "/api/connections/tokens", { label: "Codex" }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+    for (let i = 0; i < MAX_TOKENS; i++) assert.equal((await web("POST", "/api/connections/tokens", { label: `Agent ${i}` })).status, 200);
+    const refused = await web("POST", "/api/connections/tokens", { label: "One too many" });
+    assert.deepEqual([refused.status, refused.data.code], [400, "tooManyTokens"]);
+    assert.match(refused.data.error, /20 token/);
+  });
+
+  it("regenerates a token connection's token, keeping its name, access and history", async () => {
+    grants.push({ id: "g1", clientId: "c1", userId: "42", scope: ["memory:read", "memory:write"], metadata: { label: "Claude lavoro", clientName: "Claude", connectionId: "conn-1" }, createdAt: 1_764_700_000 });
+    const created = (await web("POST", "/api/connections/tokens", { label: "Codex cloud" })).data;
+    await web("POST", "/api/connections/access", { id: created.id, mode: "propose", folders: null });
+    assert.equal(await tokenCall(created.token), 200);
+
+    const regenerated = await web("POST", "/api/connections/regenerate", { id: created.id });
+    assert.equal(regenerated.status, 200);
+    assert.equal(regenerated.data.id, created.id);
+    assert.match(regenerated.data.token, /^oam_[A-Za-z0-9_-]{43}$/);
+    assert.notEqual(regenerated.data.token, created.token);
+    assert.equal(await tokenCall(created.token), 401, "the old token stops working");
+    assert.equal(await tokenCall(regenerated.data.token), 200);
+
+    const token = (await web("GET", "/api/connections")).data.connections.find((c: { id: string }) => c.id === created.id);
+    assert.deepEqual([token.label, token.mode], ["Codex cloud", "propose"]);
+    assert.ok(token.lastUsed, "its history stays");
+    assert.equal((await web("POST", "/api/connections/regenerate", { id: "g1" })).status, 404, "OAuth connections have no token to regenerate");
+    assert.equal((await web("POST", "/api/connections/regenerate", { id: "nope" })).status, 404);
+    assert.equal((await web("POST", "/api/connections/regenerate", { id: created.id }, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+  });
+
+  it("keeps a token's name to one line of 40 characters, like a rename", async () => {
+    const created = await web("POST", "/api/connections/tokens", { label: `  ${"x".repeat(60)}\nCodex  ` });
+    assert.equal(created.status, 200);
+    assert.equal(created.data.label, `${"x".repeat(39)}…`);
+  });
+
+  it("forgets an expired token", async () => {
+    const created = (await web("POST", "/api/connections/tokens", { label: "Codex cloud" })).data;
+    assert.equal((await web("GET", "/api/connections")).data.connections.length, 1);
+    kv.data.delete(`token:v1:${await hashToken(created.token)}`); // KV dropped it after 90 days unused
+    assert.equal((await web("GET", "/api/connections")).data.connections.length, 0);
+    assert.equal((await web("POST", "/api/connections/revoke", { id: created.id })).status, 404);
   });
 });
 

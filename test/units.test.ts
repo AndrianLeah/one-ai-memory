@@ -8,6 +8,9 @@ import { parseTar, readTarGz } from "../src/tar.ts";
 import { calledTools } from "../src/mcp.ts";
 import { stripJsonc } from "../src/update.ts";
 import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
+import { agentsMd, type Translate } from "../web/src/clients.ts";
+import { connectEn } from "../web/src/i18n/messages/connect.en.ts";
+import { connectIt } from "../web/src/i18n/messages/connect.it.ts";
 import { buildTar, gzip } from "./helpers.ts";
 
 describe("bytes", () => {
@@ -46,6 +49,11 @@ describe("findSecret", () => {
     assert.equal(findSecret("AKIAABCDEFGHIJKLMNOP"), "an AWS access key");
     assert.equal(findSecret("-----BEGIN OPENSSH PRIVATE KEY-----"), "a private key");
     assert.equal(findSecret("password: hunter22x"), "a password");
+  });
+
+  it("spots a One AI Memory token, not its prefix alone", () => {
+    assert.equal(findSecret(`export ONE_AI_MEMORY_TOKEN=oam_${"Ab3-_".repeat(9)}`), "a One AI Memory token");
+    assert.equal(findSecret("Tokens start with the oam_ prefix."), null);
   });
   it("leaves ordinary notes alone", () => {
     assert.equal(findSecret("La password è nel password manager (Bitwarden)."), null);
@@ -209,4 +217,28 @@ describe("connection usage and chats", () => {
     assert.deepEqual(await calledTools(post(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }))), []);
     assert.deepEqual(await calledTools(post("not json")), []);
   });
+});
+
+describe("the AGENTS.md block for cloud agents", () => {
+  /** The interface's t() over one dictionary (the real one needs a browser). */
+  const translator = (dictionary: Record<string, string>) =>
+    ((key: string, values: Record<string, string | number> = {}) =>
+      (dictionary[key] ?? key).replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match))) as unknown as Translate;
+
+  for (const [lang, dictionary] of [["en", connectEn], ["it", connectIt]] as const) {
+    it(`calls the memory with one curl, in ${lang}`, () => {
+      const text = agentsMd("https://m.test/mcp", translator(dictionary));
+      assert.doesNotMatch(text, /connect\.cloud\./, "every text is translated");
+      assert.match(text, /ONE_AI_MEMORY_TOKEN/);
+      assert.match(text, /curl -sS https:\/\/m\.test\/mcp \\\n/);
+      assert.match(text, /-H "Authorization: Bearer \$ONE_AI_MEMORY_TOKEN"/);
+      assert.match(text, /-H "Content-Type: application\/json"/);
+      assert.match(text, /-H "Accept: application\/json, text\/event-stream"/);
+      assert.match(text, /--data-binary @- <<'JSON'\n/);
+      const lines = text.split("\n");
+      assert.equal(lines.at(-1), "JSON");
+      const call = JSON.parse(lines.at(-2)!);
+      assert.deepEqual([call.method, call.params.name, call.params.arguments], ["tools/call", "memory_context", {}]);
+    });
+  }
 });

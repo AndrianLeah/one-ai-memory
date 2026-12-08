@@ -83,10 +83,13 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.claudeCode.sub": "In the terminal",
   "connect.claudeCode.desc": "One command, and the connection works in all your projects.",
   "connect.claudeCode.delegate":
-    "Add the remote MCP server “memory” at {url} to your user configuration: run {command}. Then remind me to type /mcp and pick memory to sign in with GitHub.",
+    "Add the remote MCP server “memory” at {url} to your user configuration: run {command}. Then install the One AI Memory plugin: run {marketplace} and {install}. Finally remind me to type /mcp and pick memory to sign in with GitHub, and to reopen Claude Code.",
   "connect.claudeCode.then":
     "Then type {cmd} in Claude Code and pick memory. Your browser opens: give the connection a name, such as “Claude Code”, press “Allow” and sign in with GitHub.",
   "connect.claudeCode.note": "Already connected Claude with the account you use in Claude Code? Then Claude Code finds the connection by itself.",
+  "connect.claudeCode.plugin": "Then add the plugin, so Claude Code reads the memory by itself",
+  "connect.claudeCode.pluginAfter":
+    "At the start of every session Claude Code reads your rules and the project of the folder you're in, and after a commit it stops once to save what it learned. With the plugin you don't need the line in your preferences. It needs Node.js.",
 
   // ---- Codex ----
   "connect.codex.sub": "Terminal, editor and ChatGPT app",
@@ -117,6 +120,34 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.chatgpt.step4Text": "Then install the plugin.",
   "connect.chatgpt.notePlans": "Full read and write access needs a Business, Enterprise or Edu plan: on Pro, ChatGPT can only read.",
   "connect.chatgpt.noteWeb": "It works on the web only, not in the mobile app.",
+
+  // ---- Cloud agents (a token instead of OAuth) ----
+  "connect.cloud.name": "Cloud agents",
+  "connect.cloud.sub": "Codex cloud, Antigravity and more",
+  "connect.cloud.desc": "For agents that work without a browser, like Codex cloud and Antigravity's remote agents: they connect with a token you create here.",
+  "connect.cloud.createTitle": "Create a token",
+  "connect.cloud.createText": "Name it after the agent or the project: you'll see the name in Connections and in the changes it saves.",
+  "connect.cloud.nameLabel": "Token name",
+  "connect.cloud.namePlaceholder": "For example: Codex cloud · blog",
+  "connect.cloud.create": "Create the token",
+  "connect.cloud.createdTitle": "Token created: copy it now",
+  "connect.cloud.createdText": "You only see it now. In the agent it goes in the variable {variable} (step 1).",
+  "connect.cloud.createAnother": "Create another token",
+  "connect.cloud.step1": "Put the token in the agent's environment",
+  "connect.cloud.step1Text": "Create the variable {variable} with the token as its value. A variable, not a secret: Codex cloud removes secrets before the agent starts.",
+  "connect.cloud.step2": "Let it reach your server",
+  "connect.cloud.step2Text": "Turn on the agent's internet access, at least for {host}, POST requests included.",
+  "connect.cloud.agentsLabel": "Then add this to AGENTS.md, in the project's folder",
+  "connect.cloud.noteLead": "The token opens your memory to whoever reads it.",
+  "connect.cloud.note":
+    "In the agent, the agent and whatever it runs can read it: give it only the access it needs (Access, in Connections) and revoke it if in doubt. An app that loads MCP servers with a header can use it instead of curl: {header} followed by the token.",
+  "connect.cloud.md.title": "Shared memory (One AI Memory)",
+  "connect.cloud.md.when": "Only when the variable {variable} is set.",
+  "connect.cloud.md.start": "At the start of every task, call memory_context (with \"project\" if you know it) and follow the rules it returns.",
+  "connect.cloud.md.during": "When you need past context, use memory_search and memory_read.",
+  "connect.cloud.md.end": "Before you finish, save what you learned, as those rules say.",
+  "connect.cloud.md.tools": "tools/list lists every tool.",
+  "connect.cloud.md.call": "Each call is one command; change name and arguments:",
 
   // ---- another app ----
   "connect.other.name": "Another app",

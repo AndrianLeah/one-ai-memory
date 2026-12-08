@@ -67,8 +67,29 @@ describe("local demo", () => {
     const { connections } = await get("/api/connections", cookie);
     assert.deepEqual(
       connections.map((c: { label: string }) => c.label).sort(),
-      ["ChatGPT", "Claude Code", "Claude personal", "Claude work", "Gemini CLI"],
+      ["ChatGPT", "Claude Code", "Claude personal", "Claude work", "Codex cloud", "Gemini CLI"],
     );
+    assert.equal(connections.find((c: { label: string }) => c.label === "Codex cloud").kind, "token");
+
+    // A token created in the demo works on its /mcp, as a cloud agent's curl would call it.
+    const created = await demo.fetch(
+      new Request(`${BASE}/api/connections/tokens`, {
+        method: "POST",
+        headers: { Cookie: cookie, "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" },
+        body: JSON.stringify({ label: "Antigravity" }),
+      }),
+      noAssets,
+    );
+    const { token } = (await created.json()) as { token: string };
+    const call = await demo.fetch(
+      new Request(`${BASE}/mcp`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "memory_context", arguments: {} } }),
+      }),
+      noAssets,
+    );
+    assert.match(JSON.stringify(await call.json()), /This connection: \\"Antigravity\\" \(Token\)/);
   });
 
   it("previews the setup wizard in English", async () => {

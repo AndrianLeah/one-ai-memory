@@ -1,14 +1,15 @@
 /** Connections: every assistant that can use the memory, its permissions, its recent use. */
 
-import { ArrowRight } from "lucide-react";
-import { type CSSProperties, type FormEvent, useEffect, useId, useState } from "react";
+import { ArrowRight, Ellipsis } from "lucide-react";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type Change, type Connection, type Connections, invalidate, type MemoryIndex, request, useApi } from "../api.ts";
 import { type Assistant, AssistantBadge, assistantOf } from "../assistants.tsx";
-import type { ClientId } from "../clients.ts";
-import { Button, Dialog, ErrorNote, Loading, Tag, toast } from "../components/ui.tsx";
+import { type ClientId, TOKEN_VARIABLE } from "../clients.ts";
+import { Button, Dialog, ErrorNote, Loading, Tag, toast, useDismiss, withNodes } from "../components/ui.tsx";
 import { getLang, type MessageKey, t, tn, useT } from "../i18n/index.ts";
 import { hrefOf, onLinkClick } from "../router.ts";
 import { ago, shortDate } from "../time.ts";
+import { Snippet } from "./connect.tsx";
 
 /** A few of the apps the connect page knows, shown on the invitation card. */
 const SAMPLE_APPS = ["Claude", "ChatGPT", "Codex", "Gemini"];
@@ -92,14 +93,17 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
   const [name, setName] = useState(connection.label);
   const nameId = useId();
   const hintId = useId();
-  // Every card has the same three buttons: the connection's name describes them.
+  // Every card has the same controls (a token's menu has Regenerate too): the connection's name describes them.
   const labelId = useId();
   const color = assistantOf(connection.label, connection.clientName).color;
   const max = Math.max(1, ...connection.activity);
-  const client = connection.clientName && connection.clientName !== connection.label ? connection.clientName : null;
+  // A token has no app of its own: "Token" stands where an OAuth connection names its app.
+  const client =
+    connection.kind === "token" ? t("app.connections.token") : connection.clientName && connection.clientName !== connection.label ? connection.clientName : null;
   const connected = t("app.connections.connectedOn", { date: shortDate(connection.createdAt) });
 
   const revoke = async () => {
@@ -175,12 +179,13 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           <Button kind="ghost" onClick={() => setAccessOpen(true)} aria-describedby={labelId}>
             {t("app.connections.access")}
           </Button>
-          <Button kind="ghost" onClick={openRename} aria-describedby={labelId}>
-            {t("app.connections.rename")}
-          </Button>
-          <Button kind="ghost" className="btn-danger-text" onClick={() => setRevoking(true)} aria-describedby={labelId}>
-            {t("app.connections.revoke")}
-          </Button>
+          <MoreActions
+            connection={connection}
+            labelId={labelId}
+            onRename={openRename}
+            onRegenerate={() => setRegenerating(true)}
+            onRevoke={() => setRevoking(true)}
+          />
         </span>
       </footer>
       <Dialog
@@ -232,10 +237,127 @@ function ConnectionCard({ connection }: { connection: Connection }) {
           </>
         }
       >
-        <p>{t("app.connections.revokeText")}</p>
+        <p>{t(connection.kind === "token" ? "app.connections.revokeTokenText" : "app.connections.revokeText")}</p>
       </Dialog>
       <AccessDialog open={accessOpen} onClose={() => setAccessOpen(false)} connection={connection} />
+      {connection.kind === "token" && <RegenerateDialog open={regenerating} onClose={() => setRegenerating(false)} connection={connection} />}
     </section>
+  );
+}
+
+/** Rename, Regenerate (tokens only) and Revoke behind "…", in the account menu's style: a disclosure, not an ARIA menu. */
+function MoreActions({
+  connection,
+  labelId,
+  onRename,
+  onRegenerate,
+  onRevoke,
+}: {
+  connection: Connection;
+  labelId: string;
+  onRename: () => void;
+  onRegenerate: () => void;
+  onRevoke: () => void;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+  useDismiss(open, useCallback(() => setOpen(false), []), root, button);
+  // The picked item goes away with the menu: focus "…" first, so the dialog it opens gives the focus back there.
+  const pick = (action: () => void) => () => {
+    button.current?.focus();
+    setOpen(false);
+    action();
+  };
+  return (
+    <div className="connection-more" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="connection-more-btn"
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-label={t("app.connections.more")}
+        aria-describedby={labelId}
+        title={t("app.connections.more")}
+        onClick={() => setOpen(!open)}
+      >
+        <Ellipsis size={16} aria-hidden />
+      </button>
+      {open && (
+        <div className="menu" id={panelId}>
+          <button type="button" onClick={pick(onRename)}>
+            {t("app.connections.rename")}
+          </button>
+          {connection.kind === "token" && (
+            <button type="button" onClick={pick(onRegenerate)}>
+              {t("app.connections.regenerateToken")}
+            </button>
+          )}
+          <button type="button" className="menu-danger" onClick={pick(onRevoke)}>
+            {t("app.connections.revoke")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A new token for a token connection whose agent lost its own: confirm, then show it once. */
+function RegenerateDialog({ open, onClose, connection }: { open: boolean; onClose: () => void; connection: Connection }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState<string | null>(null);
+
+  const close = () => {
+    if (busy) return; // the request can't be called back: let it finish and show its token
+    setToken(null);
+    onClose();
+  };
+
+  const regenerate = async () => {
+    setBusy(true);
+    try {
+      const result = await request<{ token: string }>("POST", "/api/connections/regenerate", { id: connection.id });
+      setToken(result.token);
+    } catch (e) {
+      toast((e as Error).message, "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title={t(token ? "app.connections.newTokenTitle" : "app.connections.regenerateTitle", { name: connection.label })}
+      footer={
+        token ? (
+          <Button onClick={close}>{t("app.connections.regenerateDone")}</Button>
+        ) : (
+          <>
+            <Button kind="ghost" disabled={busy} onClick={close}>
+              {t("app.common.cancel")}
+            </Button>
+            <Button kind="primary" busy={busy} onClick={() => void regenerate()}>
+              {t("app.connections.regenerate")}
+            </Button>
+          </>
+        )
+      }
+    >
+      {token ? (
+        <>
+          <p>{withNodes(t("app.connections.newTokenText"), { variable: <code>{TOKEN_VARIABLE}</code> })}</p>
+          <Snippet value={token} primary />
+        </>
+      ) : (
+        <p>{t("app.connections.regenerateText")}</p>
+      )}
+    </Dialog>
   );
 }
 
@@ -272,6 +394,7 @@ const GUIDES: Partial<Record<Assistant["kind"], ClientId>> = { code: "claude-cod
 
 /** The connect page's guide for the app behind a connection, when it can tell which. */
 function guideOf(connection: Connection): ClientId | null {
+  if (connection.kind === "token") return "cloud";
   const known = GUIDES[assistantOf(connection.label, connection.clientName).kind];
   if (known) return known;
   const name = `${connection.clientName} ${connection.label}`.toLowerCase();

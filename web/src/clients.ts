@@ -17,10 +17,10 @@ export type Translate = typeof translate;
 /** The server's name in every app's configuration. */
 export const SERVER_NAME = "memory";
 
-export type ClientId = "claude" | "cursor" | "vscode" | "lmstudio" | "claude-code" | "codex" | "gemini" | "chatgpt" | "other";
+export type ClientId = "claude" | "cursor" | "vscode" | "lmstudio" | "claude-code" | "codex" | "gemini" | "chatgpt" | "cloud" | "other";
 
 /** The client's segment in the dictionary keys (connect.<key>.sub, connect.<key>.desc). */
-type ClientKey = "claude" | "cursor" | "vscode" | "lmstudio" | "claudeCode" | "codex" | "gemini" | "chatgpt" | "other";
+type ClientKey = "claude" | "cursor" | "vscode" | "lmstudio" | "claudeCode" | "codex" | "gemini" | "chatgpt" | "cloud" | "other";
 
 export type ClientGroup = "click" | "command" | "steps";
 
@@ -55,7 +55,9 @@ export type Block =
   | { type: "code"; label: Text; snippets: string[]; after?: Text }
   | { type: "note"; lead?: Text; lines: Text[] }
   /** The bare MCP address, for those who prefer to do it by hand. */
-  | { type: "address"; label: string; url: string };
+  | { type: "address"; label: string; url: string }
+  /** Creates a token for a cloud agent (POST /api/connections/tokens) and shows it once. */
+  | { type: "token" };
 
 export interface Client {
   /** Also the URL hash that selects it (#claude, #codex…). */
@@ -94,6 +96,9 @@ export const links = {
 const commands = {
   claudeCode: (url: string) => `claude mcp add --transport http --scope user ${SERVER_NAME} ${url}`,
   claudeCodeLogin: "/mcp",
+  /** The Claude Code plugin (plugins/claude-code), from the marketplace in this project's repository. */
+  claudeCodeMarketplace: "claude plugin marketplace add AndrianLeah/one-ai-memory",
+  claudeCodePlugin: "claude plugin install one-ai-memory@one-ai-memory",
   codex: (url: string) => `codex mcp add ${SERVER_NAME} --url ${url}`,
   codexLogin: `codex mcp login ${SERVER_NAME}`,
   gemini: (url: string) => `gemini mcp add --transport http -s user ${SERVER_NAME} ${url}`,
@@ -125,6 +130,47 @@ const orFile = (t: Translate, path: string) => rich(t("connect.orFile"), { path 
 
 /** The last step of the one-click apps and ChatGPT: consent page, then GitHub. */
 const signInStep = (t: Translate, example: string): Step => ({ title: t("connect.allowStep"), text: t("connect.consent", { example }) });
+
+/** Where a cloud agent keeps its token (the AGENTS.md block reads it from there). */
+export const TOKEN_VARIABLE = "ONE_AI_MEMORY_TOKEN";
+
+/** The server's host, for "allow internet access to …". */
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * The block a cloud agent reads in AGENTS.md: when to call which tool, and one curl
+ * template. Stateless MCP takes a single tools/call with no handshake, as long as
+ * Accept lists both types; the body is a quoted heredoc, so quotes and $ in a note
+ * need no escaping.
+ */
+export function agentsMd(url: string, t: Translate): string {
+  const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "memory_context", arguments: {} } };
+  return [
+    `## ${t("connect.cloud.md.title")}`,
+    "",
+    t("connect.cloud.md.when", { variable: TOKEN_VARIABLE }),
+    `- ${t("connect.cloud.md.start")}`,
+    `- ${t("connect.cloud.md.during")}`,
+    `- ${t("connect.cloud.md.end")}`,
+    `- ${t("connect.cloud.md.tools")}`,
+    "",
+    t("connect.cloud.md.call"),
+    "",
+    `curl -sS ${url} \\`,
+    `  -H "Authorization: Bearer $${TOKEN_VARIABLE}" \\`,
+    `  -H "Content-Type: application/json" \\`,
+    `  -H "Accept: application/json, text/event-stream" \\`,
+    "  --data-binary @- <<'JSON'",
+    JSON.stringify(call),
+    "JSON",
+  ].join("\n");
+}
 
 // ---- the clients ----------------------------------------------------------------------------
 
@@ -233,7 +279,12 @@ export const CLIENTS: readonly Client[] = [
         type: "paste",
         title: t("connect.delegateTitle", { app: "Claude Code" }),
         text: t("connect.delegateText", { app: "Claude Code" }),
-        value: t("connect.claudeCode.delegate", { url, command: commands.claudeCode(url) }),
+        value: t("connect.claudeCode.delegate", {
+          url,
+          command: commands.claudeCode(url),
+          marketplace: commands.claudeCodeMarketplace,
+          install: commands.claudeCodePlugin,
+        }),
         mono: false,
       },
       {
@@ -243,6 +294,12 @@ export const CLIENTS: readonly Client[] = [
         after: rich(t("connect.claudeCode.then"), { cmd: commands.claudeCodeLogin }),
       },
       { type: "note", lines: [t("connect.claudeCode.note")] },
+      {
+        type: "code",
+        label: t("connect.claudeCode.plugin"),
+        snippets: [commands.claudeCodeMarketplace, commands.claudeCodePlugin],
+        after: t("connect.claudeCode.pluginAfter"),
+      },
     ],
   },
   {
@@ -313,6 +370,27 @@ export const CLIENTS: readonly Client[] = [
         ],
       },
       { type: "note", lead: t("connect.chatgpt.notePlans"), lines: [t("connect.chatgpt.noteWeb")] },
+    ],
+  },
+  {
+    id: "cloud",
+    key: "cloud",
+    group: "steps",
+    name: (t) => t("connect.cloud.name"),
+    initials: "~$",
+    color: "var(--surface-sunken)",
+    ink: "var(--text-secondary)",
+    guide: (url, t) => [
+      { type: "token" },
+      {
+        type: "steps",
+        steps: [
+          { title: t("connect.cloud.step1"), text: rich(t("connect.cloud.step1Text"), { variable: TOKEN_VARIABLE }) },
+          { title: t("connect.cloud.step2"), text: rich(t("connect.cloud.step2Text"), { host: hostOf(url) }) },
+        ],
+      },
+      { type: "code", label: t("connect.cloud.agentsLabel"), snippets: [agentsMd(url, t)] },
+      { type: "note", lead: t("connect.cloud.noteLead"), lines: [rich(t("connect.cloud.note"), { header: "Authorization: Bearer" })] },
     ],
   },
   {
