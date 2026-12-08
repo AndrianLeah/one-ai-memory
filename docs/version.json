@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.7.0",
+  "latest": "0.7.1",
   "releases": [
+    {
+      "version": "0.7.1",
+      "date": "2026-12-08",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.7.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.7.1/one-ai-memory-0.7.1.tar.gz",
+      "sha256": "b70c31d86831b108fd2e591328e9e0663ac8662f19eabc51fe099ed2758b5f91",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "The install guide, in the README and on the website, now explains the first GitHub connection: Cloudflare doesn't bring you back to its form afterwards, so press the Deploy button again and choose your account."
+        ],
+        "it": [
+          "La guida all'installazione, nel README e sul sito, ora spiega il primo collegamento a GitHub: dopo, Cloudflare non ti riporta al suo modulo, quindi premi di nuovo il pulsante Deploy e scegli il tuo account."
+        ]
+      }
+    },
     {
       "version": "0.7.0",
       "date": "2026-12-08",
