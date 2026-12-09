@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Searching and loading the memory use less of Cloudflare's CPU, so fewer requests go past the free plan's 10 ms. Your server now remembers between requests what it worked out from your notes (their titles, summaries, sizes and searchable text) until a note changes, and makes snippets only for the results it shows.
+
 ### Italiano
+
+- Cercare e caricare la memoria usa meno CPU di Cloudflare, quindi meno richieste superano i 10 ms del piano gratuito. Il tuo server ora ricorda tra una richiesta e l'altra quello che ricava dalle note (titoli, riassunti, dimensioni e testo da cercare) finché una nota non cambia, e prepara gli estratti solo per i risultati che mostra.
 
 ## 0.9.0 - 2026-12-09
 

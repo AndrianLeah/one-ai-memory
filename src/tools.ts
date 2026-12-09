@@ -13,6 +13,7 @@ import {
   oneLine,
 } from "./guard.ts";
 import { canSee } from "./access.ts";
+import { byteSize } from "./bytes.ts";
 import { healthOf, isArchived, type Issue } from "./health.ts";
 import { decisionOf, reasonOf } from "./proposals.ts";
 import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
@@ -405,7 +406,7 @@ async function run(work: () => Promise<string>): Promise<CallToolResult> {
   }
 }
 
-const kb = (text: string) => `${(new TextEncoder().encode(text).byteLength / 1024).toFixed(1)} KB`;
+const kb = (text: string) => `${(byteSize(text) / 1024).toFixed(1)} KB`;
 const short = (sha: string) => sha.slice(0, 7);
 
 export function registerMemoryTools(server: McpServer, store: GitHubStore, session: Session): void {

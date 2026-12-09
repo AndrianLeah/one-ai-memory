@@ -1,6 +1,7 @@
 /** Accent- and case-insensitive keyword search over the memory files. */
 
 import { MemoryError } from "./guard.ts";
+import { remembered } from "./memo.ts";
 
 export interface SearchHit {
   path: string;
@@ -44,10 +45,20 @@ export function queryTerms(query: string): string[] {
 }
 
 /** First Markdown heading, or else the first non-empty line. */
-export function titleOf(content: string): string {
+export const titleOf = remembered((content: string): string => {
   const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const heading = lines.find((l) => /^#{1,6}\s/.test(l));
   return (heading ?? lines[0] ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
+});
+
+/** `of(text, max)`, remembered per text for each `max` the callers use. */
+function rememberedPerMax<T>(of: (text: string, max: number) => T): (text: string, max: number) => T {
+  const byMax = new Map<number, (text: string) => T>();
+  return (text, max) => {
+    let remember = byMax.get(max);
+    if (!remember) byMax.set(max, (remember = remembered((t) => of(t, max))));
+    return remember(text);
+  };
 }
 
 /**
@@ -66,6 +77,10 @@ const plainLine = (line: string) =>
 
 /** The one line under a note's title that says what it is, when it has one. */
 export function summaryOf(content: string, max = 140): string | null {
+  return summaries(content, max);
+}
+
+const summaries = rememberedPerMax((content: string, max: number): string | null => {
   const lines = content.split(/\r?\n/);
   const title = lines.findIndex((l) => /^#\s/.test(l));
   if (title < 0) return null;
@@ -76,10 +91,14 @@ export function summaryOf(content: string, max = 140): string | null {
     return text ? (text.length > max ? `${text.slice(0, max - 1)}…` : text) : null;
   }
   return null;
-}
+});
 
 /** The first line of a note's Status section ("## Status", "## Stato"), for the library. */
 export function statusOf(content: string, max = 90): string | null {
+  return statuses(content, max);
+}
+
+const statuses = rememberedPerMax((content: string, max: number): string | null => {
   const lines = content.split(/\r?\n/);
   const start = lines.findIndex((l) => /^##\s+(?:status|stato)\b/i.test(l));
   if (start < 0) return null;
@@ -90,7 +109,10 @@ export function statusOf(content: string, max = 90): string | null {
     if (text) return text.length > max ? `${text.slice(0, max - 1)}…` : text;
   }
   return null;
-}
+});
+
+/** A note's folded text and folded title, for searchFiles. */
+const searchable = remembered((content: string) => ({ body: fold(content), title: fold(titleOf(content)) }));
 
 function count(haystack: string, needle: string, cap: number): number {
   let n = 0;
@@ -149,9 +171,8 @@ export function searchFiles(
 
   for (const [path, content] of files) {
     if (options.prefix && !path.startsWith(options.prefix)) continue;
-    const body = fold(content);
+    const { body, title } = searchable(content);
     const foldedPath = fold(path);
-    const title = fold(titleOf(content));
     let score = 0;
     let matched = 0;
     for (const term of terms) {
@@ -168,7 +189,17 @@ export function searchFiles(
     hits.push({ path, score: Math.round(score * 10) / 10, content, body });
   }
 
-  // Snippets only for the notes returned: on a fresh isolate they were most of a search's CPU.
+  // A snippet is made when it is read: search by meaning keeps only a few of these hits,
+  // and shows its own excerpt for most of them. Making all of them cost more CPU than the search.
   hits.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
-  return hits.slice(0, options.limit ?? 10).map((h) => ({ path: h.path, score: h.score, snippet: snippetFor(h.content, h.body, terms, 300) }));
+  return hits.slice(0, options.limit ?? 10).map((h) => {
+    let snippet: string | undefined;
+    return {
+      path: h.path,
+      score: h.score,
+      get snippet() {
+        return (snippet ??= snippetFor(h.content, h.body, terms, 300));
+      },
+    };
+  });
 }

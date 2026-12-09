@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fromBase64, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
 import { findSecret, MemoryError, normalizePath, normalizePrefix, oneLine } from "../src/guard.ts";
+import { remembered } from "../src/memo.ts";
 import { fold, queryTerms, searchFiles, statusOf, stripMarkup, summaryOf, titleOf } from "../src/search.ts";
 import { parseTar, readTarGz } from "../src/tar.ts";
 import { calledTools } from "../src/mcp.ts";
@@ -112,6 +113,37 @@ describe("search", () => {
   it("finds titles", () => {
     assert.equal(titleOf("\n\n## Stato\ntesto"), "Stato");
     assert.equal(titleOf("prima riga\nseconda"), "prima riga");
+  });
+  it("gives each hit its snippet when read, in JSON too", () => {
+    const hits = searchFiles(files, "chitarra");
+    assert.equal(hits.length, 2);
+    assert.match(hits[1]!.snippet, /chitarra/i);
+    assert.equal(hits[1]!.snippet, hits[1]!.snippet);
+    assert.match(JSON.stringify(hits[0]), /"snippet":"[^"]*chitarra/i);
+  });
+});
+
+describe("remembered", () => {
+  it("works a text out once, and forgets the oldest texts past its size", () => {
+    const calls: string[] = [];
+    const length = remembered((text: string) => {
+      calls.push(text);
+      return text.length;
+    }, 10);
+    assert.equal(length("abcd"), 4);
+    assert.equal(length("abcd"), 4);
+    assert.deepEqual(calls, ["abcd"]);
+    length("efghij"); // 10 characters held: both stay
+    length("k"); // 11: "abcd" goes
+    length("abcd");
+    assert.deepEqual(calls, ["abcd", "efghij", "k", "abcd"]);
+  });
+  it("remembers null answers too", () => {
+    let calls = 0;
+    const none = remembered((): string | null => (calls++, null));
+    assert.equal(none("x"), null);
+    assert.equal(none("x"), null);
+    assert.equal(calls, 1);
   });
 });
 
