@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.9.0 - 2026-12-09
+
+### English
+
 - Approving a proposal no longer garbles the line: a line the assistant copied with its "- " goes in as a plain list item, and "When: … Why: …" is added only to rules, not to other lists such as your active projects.
 - Proposals can change, remove or add the rows of a table, such as your memory map, and the line in the section a proposal names comes before a similar one elsewhere.
 - The preview of a proposal follows the section you pick: it adds or drops "When: … Why: …", and approving writes exactly the line it shows.
