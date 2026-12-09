@@ -50,16 +50,17 @@ How it works inside, for those who want to know. The [README](README.md) covers 
 
 ## Tokens for cloud agents
 
-Agents that run without a browser (Codex cloud tasks, Antigravity's remote agents) can't sign in with OAuth. The owner creates a token for each one in Connections → Connect an assistant → Cloud agents:
+Agents that run without a browser (Codex cloud, Antigravity's remote agents, Copilot's cloud agent) can't sign in with OAuth. The owner creates a token for each one in that agent's guide in Connections → Connect an assistant, which then shows the token in the step that hands it to the agent:
 
 - **The token** is `oam_` followed by 32 random bytes in base64url. It's shown once; KV keeps only its SHA-256, with the connection's id, its name and the owner who created it (`src/tokens.ts`). The sensitive-data check recognises the `oam_` shape, so a token isn't saved into the memory by mistake.
 - **A connection like the others.** Its name, access (write, propose or read), folders and usage are kept under its connection id, exactly as for an OAuth connection, so Rename, Access, Preview and Revoke work the same. By default it reads and saves directly, like an OAuth connection approved with writing.
 - **On `/mcp`**, a request whose `Authorization` is `Bearer oam_…` takes the token path before the OAuth provider, whatever its method; anything else goes to OAuth as before. An unknown, revoked or expired token gets a 401 whose message tells the agent to ask for a new one, with no `WWW-Authenticate` header, so no app starts an OAuth flow.
 - **Lifetime.** A token lasts while it's used at least once every 90 days, like an OAuth connection: its KV record expires after 90 days, renewed at most once a day while in use. Revoking deletes it; KV may keep answering for up to a minute at other locations. At most 20 tokens at once.
 - **Regenerate.** An agent that lost its token gets a new one for the same connection (the card's … menu → Regenerate the token): the old token stops working like a revoked one, and the name, access, folders and history stay, since they're kept by the connection id. The new token is shown once, like the first.
-- **What the agent can do with it.** Anyone who reads the token can use it until it's revoked: in Codex cloud it has to be an environment variable (secrets are removed before the agent phase), readable by the agent and by what it runs. Give each token only the access its work needs.
+- **What the agent can do with it.** Anyone who reads the token can use it until it's revoked, the agent and what it runs included. Give each token only the access its work needs.
+- **How each agent gets it.** Codex cloud: an HTTP secret in the environment (Key `ONE_AI_MEMORY_TOKEN`, the server's host under Allowed domains). Antigravity's remote agents: a Bearer network secret for the server's host, which adds the header itself. Copilot's cloud agent: the repository secret `COPILOT_MCP_ONE_AI_MEMORY_TOKEN`, used by an `http` MCP server in the repository's Copilot settings. Any other agent: a network secret if the app has one, else the variable `ONE_AI_MEMORY_TOKEN`.
 
-The AGENTS.md block calls the memory with one `curl` per tool call; stateless MCP needs no handshake, as long as `Accept` lists both types:
+The AGENTS.md block, committed at the root of the repository the agent works on, tells the agent to call the memory with one `curl` per tool call when its tools aren't loaded in the session, and to carry on without it if the call fails; stateless MCP needs no handshake, as long as `Accept` lists both types. For Antigravity the block leaves out the `Authorization` line, since its network secret adds it:
 
 ```sh
 curl -sS https://<your-worker>.workers.dev/mcp \

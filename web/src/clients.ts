@@ -1,8 +1,14 @@
 /**
  * The apps that can use the memory, and how to connect each one ("Connect an assistant"
- * and the setup wizard's last step). Every guide is built from the MCP URL and the
- * interface language: texts come from the t() it receives, so call it again after a
- * language change (components get t from useT(), which re-renders them).
+ * and the setup wizard's last step). They are grouped by assistant (Claude, ChatGPT,
+ * Gemini, GitHub Copilot, other apps); within a group each app is one place you use that
+ * assistant, and its guide opens with tabs for the group's other places. Every guide is one
+ * numbered path of at most four steps, then a live check, then today's alternatives under
+ * "Prefer to do it by hand?", then notes.
+ *
+ * Every guide is built from the MCP URL and the interface language: texts come from the
+ * t() it receives, so call it again after a language change (components get t from useT(),
+ * which re-renders them).
  *
  * The server is called "memory" in the apps' configurations, in every language, and the
  * assistants' messages refer to it by that name. Claude's link names it "One AI Memory"
@@ -17,15 +23,57 @@ export type Translate = typeof translate;
 /** The server's name in every app's configuration. */
 export const SERVER_NAME = "memory";
 
-export type ClientId = "claude" | "cursor" | "vscode" | "lmstudio" | "claude-code" | "codex" | "gemini" | "chatgpt" | "cloud" | "other";
+export type ClientId =
+  | "claude"
+  | "claude-code"
+  | "claude-code-web"
+  | "chatgpt"
+  | "codex"
+  | "codex-cloud"
+  | "gemini"
+  | "antigravity-cloud"
+  | "vscode"
+  | "copilot-cli"
+  | "copilot-cloud"
+  | "cursor"
+  | "lmstudio"
+  | "cloud"
+  | "other";
 
 /** The client's segment in the dictionary keys (connect.<key>.sub, connect.<key>.desc). */
-type ClientKey = "claude" | "cursor" | "vscode" | "lmstudio" | "claudeCode" | "codex" | "gemini" | "chatgpt" | "cloud" | "other";
+type ClientKey =
+  | "claude"
+  | "claudeCode"
+  | "claudeCodeWeb"
+  | "chatgpt"
+  | "codex"
+  | "codexCloud"
+  | "gemini"
+  | "antigravityCloud"
+  | "vscode"
+  | "copilotCli"
+  | "copilotCloud"
+  | "cursor"
+  | "lmstudio"
+  | "cloud"
+  | "other";
 
-export type ClientGroup = "click" | "command" | "steps";
+/** The assistant a client belongs to: the picker's groups, and the tabs of a guide. */
+export type ClientGroup = "claude" | "chatgpt" | "gemini" | "copilot" | "other";
 
-/** The groups in the picker, in order. */
-export const GROUPS: readonly ClientGroup[] = ["click", "command", "steps"];
+/** The groups in the picker, in order. "other" has no tabs: its apps aren't one assistant. */
+export const GROUPS: readonly ClientGroup[] = ["claude", "chatgpt", "gemini", "copilot", "other"];
+
+/** How much connecting takes: the tag on each row of the picker. */
+export type Effort = "click" | "command" | "steps";
+
+/**
+ * How the guide's check tells that the connection works (connect.tsx polls /api/connections):
+ * "new", an OAuth connection that wasn't there when the guide opened; "token", the token made
+ * in the guide has called the memory; "used", an OAuth connection that was already there has
+ * called it again (Claude Code on the web uses the Claude connection).
+ */
+export type Check = "new" | "token" | "used";
 
 /** A text whose {placeholders} listed in `code` are shown as inline code. */
 export interface Rich {
@@ -35,41 +83,56 @@ export interface Rich {
 
 export type Text = string | Rich;
 
+/** A box with something to copy: code in the mono face, or a sentence (`prose`). */
+export interface Copy {
+  value: string;
+  prose?: boolean;
+  /** The step's main thing to copy: a primary button. */
+  primary?: boolean;
+  /** What the box shows when the copy holds more (a message followed by a whole section). */
+  shown?: string;
+}
+
 export interface Step {
   title: Text;
   text?: Text;
-  /** A web page to open (new tab). */
-  link?: { label: string; href: string };
-  /** A value to copy, shown under the step. */
-  copy?: string;
+  /** The step's button: opens the app with everything filled in, or its page (new tab for https). */
+  action?: { label: string; href: string };
+  copy?: Copy[];
+  /** The step creates the guide's token (POST /api/connections/tokens), its name filled in. */
+  token?: { name: string };
+  /** What to copy once the guide's token exists; the token is shown only then. */
+  uses?: (token: string) => Copy[];
 }
 
-/** One piece of a client's instructions, rendered in order. */
-export type Block =
-  /** The primary action: a link that opens the app with everything filled in. */
-  | { type: "action"; title: string; text: string; label: string; href: string }
-  /** A text to paste somewhere (a message for the assistant, the address), with a primary copy button. */
-  | { type: "paste"; title: string; text: string; value: string; mono: boolean }
-  | { type: "steps"; steps: Step[] }
-  /** Commands or a configuration file: a label, one copyable block per snippet, an optional line after. */
-  | { type: "code"; label: Text; snippets: string[]; after?: Text }
-  | { type: "note"; lead?: Text; lines: Text[] }
-  /** The bare MCP address, for those who prefer to do it by hand. */
-  | { type: "address"; label: string; url: string }
-  /** Creates a token for a cloud agent (POST /api/connections/tokens) and shows it once. */
-  | { type: "token" };
+/** One alternative under "Prefer to do it by hand?": a label, one box per snippet, an optional line after. */
+export interface Manual {
+  label: Text;
+  snippets: string[];
+  after?: Text;
+}
+
+export interface Guide {
+  steps: Step[];
+  check: Check;
+  manual?: Manual[];
+  note?: { lead?: Text; lines: Text[] };
+}
 
 export interface Client {
-  /** Also the URL hash that selects it (#claude, #codex…). */
+  /** Also the URL hash that selects it (#claude, #codex-cloud…). */
   id: ClientId;
   key: ClientKey;
   group: ClientGroup;
+  effort: Effort;
   name: (t: Translate) => string;
+  /** The app in the check's sentences ("…when {app} connects"), when not its name. */
+  short?: (t: Translate) => string;
   initials: string;
   /** Avatar background and initials color (CSS values from tokens.css). */
   color: string;
   ink: string;
-  guide: (url: string, t: Translate) => Block[];
+  guide: (url: string, t: Translate) => Guide;
 }
 
 // ---- links, commands and files ----------------------------------------------------------
@@ -113,26 +176,29 @@ const files = {
   copilot: "~/.copilot/mcp-config.json",
   lmstudio: "mcp.json",
   codex: "~/.codex/config.toml",
+  codexAgents: "~/.codex/AGENTS.md",
   antigravity: "~/.gemini/config/mcp_config.json",
+  gemini: "~/.gemini/GEMINI.md",
   zed: "settings.json",
 };
+
+/** Where a cloud agent keeps its token (the AGENTS.md block reads it from there). */
+export const TOKEN_VARIABLE = "ONE_AI_MEMORY_TOKEN";
+
+/** The repository secret Copilot's cloud agent hands to MCP servers (its name must start with COPILOT_MCP_). */
+export const COPILOT_SECRET = "COPILOT_MCP_ONE_AI_MEMORY_TOKEN";
 
 const configs = {
   /** The common shape: Cursor, LM Studio and most apps. */
   generic: (url: string) => json({ mcpServers: { [SERVER_NAME]: { url } } }),
   copilot: (url: string) => json({ mcpServers: { [SERVER_NAME]: { type: "http", url } } }),
+  /** Repository Settings › Copilot › MCP servers, for the cloud agent: the token comes from the repository secret. */
+  copilotCloud: (url: string) =>
+    json({ mcpServers: { [SERVER_NAME]: { type: "http", url, headers: { Authorization: `Bearer $${COPILOT_SECRET}` }, tools: ["*"] } } }),
   codex: (url: string) => `[mcp_servers.${SERVER_NAME}]\nurl = ${JSON.stringify(url)}`,
   antigravity: (url: string) => json({ mcpServers: { [SERVER_NAME]: { serverUrl: url } } }),
   zed: (url: string) => `"context_servers": ${json({ [SERVER_NAME]: { url } })}`,
 };
-
-const orFile = (t: Translate, path: string) => rich(t("connect.orFile"), { path });
-
-/** The last step of the one-click apps and ChatGPT: consent page, then GitHub. */
-const signInStep = (t: Translate, example: string): Step => ({ title: t("connect.allowStep"), text: t("connect.consent", { example }) });
-
-/** Where a cloud agent keeps its token (the AGENTS.md block reads it from there). */
-export const TOKEN_VARIABLE = "ONE_AI_MEMORY_TOKEN";
 
 /** The server's host, for "allow internet access to …". */
 function hostOf(url: string): string {
@@ -144,17 +210,18 @@ function hostOf(url: string): string {
 }
 
 /**
- * The block a cloud agent reads in AGENTS.md: when to call which tool, and one curl
- * template. Stateless MCP takes a single tools/call with no handshake, as long as
- * Accept lists both types; the body is a quoted heredoc, so quotes and $ in a note
- * need no escaping.
+ * The block an agent reads in AGENTS.md: when to call which tool, and one curl template
+ * for sessions where the memory's tools aren't loaded (a cloud agent). Stateless MCP takes
+ * a single tools/call with no handshake, as long as Accept lists both types; the body is a
+ * quoted heredoc, so quotes and $ in a note need no escaping. `header`: false for apps whose
+ * network secret adds the Authorization header itself (Antigravity).
  */
-export function agentsMd(url: string, t: Translate): string {
+export function agentsMd(url: string, t: Translate, header = true): string {
   const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "memory_context", arguments: {} } };
   return [
     `## ${t("connect.cloud.md.title")}`,
     "",
-    t("connect.cloud.md.when", { variable: TOKEN_VARIABLE }),
+    t("connect.cloud.md.when"),
     `- ${t("connect.cloud.md.start")}`,
     `- ${t("connect.cloud.md.during")}`,
     `- ${t("connect.cloud.md.end")}`,
@@ -163,7 +230,7 @@ export function agentsMd(url: string, t: Translate): string {
     t("connect.cloud.md.call"),
     "",
     `curl -sS ${url} \\`,
-    `  -H "Authorization: Bearer $${TOKEN_VARIABLE}" \\`,
+    ...(header ? [`  -H "Authorization: Bearer $${TOKEN_VARIABLE}" \\`] : []),
     `  -H "Content-Type: application/json" \\`,
     `  -H "Accept: application/json, text/event-stream" \\`,
     "  --data-binary @- <<'JSON'",
@@ -172,242 +239,408 @@ export function agentsMd(url: string, t: Translate): string {
   ].join("\n");
 }
 
+// ---- the steps every guide shares -------------------------------------------------------
+
+/** Step 1 of the one-click apps: the app opens with the server already filled in. */
+const openStep = (t: Translate, app: string, button: string, label: string, href: string): Step => ({
+  title: t("connect.open", { app }),
+  text: t("connect.openText", { button }),
+  action: { label, href },
+});
+
+/** The consent page, then GitHub. */
+const allowStep = (t: Translate, example: string): Step => ({ title: t("connect.allowStep"), text: t("connect.consent", { example }) });
+
+/** Terminal agents set themselves up from a message. */
+const delegateStep = (t: Translate, app: string, message: string): Step => ({
+  title: t("connect.delegateTitle", { app }),
+  text: t("connect.delegateText", { app }),
+  copy: [{ value: message, prose: true, primary: true }],
+});
+
+/** The optional last step: the custom instruction, pasted where the app keeps it. */
+const prefsStep = (t: Translate, title: Text, text: Text): Step => ({ title, text, copy: [{ value: t("connect.prefs.instruction"), prose: true }] });
+
+const prefsIn = (t: Translate, file: string) => rich(t("connect.prefs.titleIn"), { file });
+
+/** Step 1 of the cloud guides that need a token. */
+const tokenStep = (t: Translate, name: string, text = t("connect.token.text")): Step => ({ title: t("connect.token.title"), text, token: { name } });
+
+/** The last step of the cloud guides: the AGENTS.md block, and the same as a message for the assistant on your computer. */
+function agentsStep(t: Translate, url: string, header: boolean, text: Text = t("connect.agents.text")): Step {
+  const block = agentsMd(url, t, header);
+  return {
+    title: t("connect.agents.title"),
+    text,
+    copy: [{ value: block }, { value: `${t("connect.agents.message")}\n\n${block}`, prose: true, shown: t("connect.agents.messageShown") }],
+  };
+}
+
+const tokenNote = (t: Translate) => ({ lead: t("connect.token.noteLead"), lines: [t("connect.token.note")] });
+
+const orFile = (t: Translate, path: string) => rich(t("connect.orFile"), { path });
+
 // ---- the clients ----------------------------------------------------------------------------
 
 export const CLIENTS: readonly Client[] = [
+  // ---- Claude ----
   {
     id: "claude",
     key: "claude",
-    group: "click",
+    group: "claude",
+    effort: "click",
     name: () => "Claude",
     initials: "Cl",
     color: "var(--ai-claude)",
     ink: "var(--brand-ink)",
-    guide: (url, t) => [
-      { type: "action", title: t("connect.readyIn3"), text: t("connect.claude.actionText"), label: t("connect.addTo", { app: "Claude" }), href: links.claude(url) },
-      {
-        type: "steps",
-        steps: [
-          { title: t("connect.claude.step1"), text: t("connect.prefilledStep") },
-          { title: t("connect.claude.step2"), text: t("connect.claude.step2Text") },
-          { title: t("connect.signIn"), text: t("connect.claude.step3Text") },
-        ],
-      },
-      { type: "note", lead: t("connect.claude.noteAccounts"), lines: [t("connect.claude.noteCode"), t("connect.claude.noteNoForm")] },
-      { type: "address", label: t("connect.manual"), url },
-    ],
-  },
-  {
-    id: "cursor",
-    key: "cursor",
-    group: "click",
-    name: () => "Cursor · Grok Build",
-    initials: "Cu",
-    color: "var(--text-tertiary)",
-    ink: "var(--surface-paper)",
-    guide: (url, t) => [
-      { type: "action", title: t("connect.readyIn2"), text: t("connect.cursor.actionText"), label: t("connect.cursor.action"), href: links.cursor(url) },
-      { type: "steps", steps: [{ title: t("connect.cursor.step1"), text: t("connect.cursor.step1Text") }, signInStep(t, "Cursor")] },
-      {
-        type: "paste",
-        title: t("connect.delegateTitle", { app: "Grok Build" }),
-        text: t("connect.delegateText", { app: "Grok Build" }),
-        value: t("connect.cursor.delegate", { url, command: commands.grok(url) }),
-        mono: false,
-      },
-      { type: "code", label: t("connect.orCommand"), snippets: [commands.grok(url)] },
-      { type: "code", label: orFile(t, files.cursor), snippets: [configs.generic(url)] },
-      { type: "note", lines: [t("connect.cursor.note")] },
-      { type: "address", label: t("connect.manual"), url },
-    ],
-  },
-  {
-    id: "vscode",
-    key: "vscode",
-    group: "click",
-    name: () => "VS Code",
-    initials: "VS",
-    color: "var(--accent)",
-    ink: "var(--on-accent)",
-    guide: (url, t) => [
-      {
-        type: "action",
-        title: t("connect.readyIn2"),
-        text: t("connect.prefilled", { app: "VS Code" }),
-        label: t("connect.addTo", { app: "VS Code" }),
-        href: links.vscode(url),
-      },
-      { type: "steps", steps: [{ title: t("connect.vscode.step1"), text: t("connect.prefilledStep") }, signInStep(t, "VS Code")] },
-      { type: "code", label: t("connect.vscode.cli"), snippets: [commands.copilot(url)] },
-      { type: "code", label: orFile(t, files.copilot), snippets: [configs.copilot(url)] },
-      { type: "note", lines: [t("connect.vscode.note")] },
-      { type: "address", label: t("connect.manual"), url },
-    ],
-  },
-  {
-    id: "lmstudio",
-    key: "lmstudio",
-    group: "click",
-    name: () => "LM Studio",
-    initials: "LM",
-    color: "var(--text-secondary)",
-    ink: "var(--surface-paper)",
-    guide: (url, t) => [
-      {
-        type: "action",
-        title: t("connect.readyIn2"),
-        text: t("connect.prefilled", { app: "LM Studio" }),
-        label: t("connect.addTo", { app: "LM Studio" }),
-        href: links.lmstudio(url),
-      },
-      { type: "steps", steps: [{ title: t("connect.lmstudio.step1"), text: t("connect.prefilledStep") }, signInStep(t, "LM Studio")] },
-      { type: "code", label: orFile(t, files.lmstudio), snippets: [configs.generic(url)] },
-      { type: "note", lines: [t("connect.lmstudio.note")] },
-      { type: "address", label: t("connect.manual"), url },
-    ],
+    guide: (url, t) => ({
+      steps: [
+        openStep(t, "Claude", t("connect.claude.add"), t("connect.addTo", { app: "Claude" }), links.claude(url)),
+        { title: t("connect.claude.step2"), text: t("connect.claude.step2Text") },
+        { title: t("connect.signIn"), text: t("connect.signInText") },
+        prefsStep(t, t("connect.prefs.title"), t("connect.claude.prefs")),
+      ],
+      check: "new",
+      manual: [{ label: t("connect.address"), snippets: [url] }],
+      note: { lead: t("connect.claude.noteAccounts"), lines: [t("connect.claude.noteCode"), t("connect.claude.noteNoForm")] },
+    }),
   },
   {
     id: "claude-code",
     key: "claudeCode",
-    group: "command",
+    group: "claude",
+    effort: "command",
     name: () => "Claude Code",
     initials: "</>",
     color: "var(--ai-code)",
     ink: "var(--brand-ink)",
-    guide: (url, t) => [
-      {
-        type: "paste",
-        title: t("connect.delegateTitle", { app: "Claude Code" }),
-        text: t("connect.delegateText", { app: "Claude Code" }),
-        value: t("connect.claudeCode.delegate", {
-          url,
-          command: commands.claudeCode(url),
-          marketplace: commands.claudeCodeMarketplace,
-          install: commands.claudeCodePlugin,
-        }),
-        mono: false,
-      },
-      {
-        type: "code",
-        label: t("connect.orCommand"),
-        snippets: [commands.claudeCode(url)],
-        after: rich(t("connect.claudeCode.then"), { cmd: commands.claudeCodeLogin }),
-      },
-      { type: "note", lines: [t("connect.claudeCode.note")] },
-      {
-        type: "code",
-        label: t("connect.claudeCode.plugin"),
-        snippets: [commands.claudeCodeMarketplace, commands.claudeCodePlugin],
-        after: t("connect.claudeCode.pluginAfter"),
-      },
-    ],
+    guide: (url, t) => ({
+      steps: [
+        delegateStep(
+          t,
+          "Claude Code",
+          t("connect.claudeCode.delegate", {
+            url,
+            command: commands.claudeCode(url),
+            marketplace: commands.claudeCodeMarketplace,
+            install: commands.claudeCodePlugin,
+          }),
+        ),
+        { title: rich(t("connect.claudeCode.mcp"), { cmd: commands.claudeCodeLogin }), text: t("connect.claudeCode.mcpText") },
+        { title: t("connect.claudeCode.reopen"), text: t("connect.claudeCode.reopenText") },
+      ],
+      check: "new",
+      manual: [
+        { label: t("connect.orCommand"), snippets: [commands.claudeCode(url)], after: rich(t("connect.claudeCode.then"), { cmd: commands.claudeCodeLogin }) },
+        { label: t("connect.claudeCode.plugin"), snippets: [commands.claudeCodeMarketplace, commands.claudeCodePlugin] },
+      ],
+      note: { lead: t("connect.claudeCode.note"), lines: [t("connect.claudeCode.node")] },
+    }),
   },
   {
-    id: "codex",
-    key: "codex",
-    group: "command",
-    name: () => "Codex",
-    initials: "Cx",
-    color: "var(--text-primary)",
-    ink: "var(--surface-paper)",
-    guide: (url, t) => [
-      {
-        type: "paste",
-        title: t("connect.delegateTitle", { app: "Codex" }),
-        text: t("connect.delegateText", { app: "Codex" }),
-        value: t("connect.codex.delegate", { url, command: commands.codex(url), login: commands.codexLogin }),
-        mono: false,
-      },
-      { type: "code", label: t("connect.orCommands"), snippets: [commands.codex(url), commands.codexLogin] },
-      { type: "code", label: orFile(t, files.codex), snippets: [configs.codex(url)] },
-      { type: "note", lines: [t("connect.firstTime", { app: "Codex", example: "Codex" })] },
-    ],
-  },
-  {
-    id: "gemini",
-    key: "gemini",
-    group: "command",
-    name: () => "Gemini CLI · Antigravity",
-    initials: "Ge",
-    color: "var(--ai-gemini)",
+    id: "claude-code-web",
+    key: "claudeCodeWeb",
+    group: "claude",
+    effort: "steps",
+    name: (t) => t("connect.claudeCodeWeb.name"),
+    initials: "</>",
+    color: "var(--ai-code)",
     ink: "var(--brand-ink)",
-    guide: (url, t) => [
-      {
-        type: "paste",
-        title: t("connect.delegateTitle", { app: t("connect.gemini.agent") }),
-        text: t("connect.delegateText", { app: t("connect.gemini.agent") }),
-        value: t("connect.gemini.delegate", { url, command: commands.gemini(url), file: files.antigravity }),
-        mono: false,
-      },
-      {
-        type: "code",
-        label: t("connect.orCommand"),
-        snippets: [commands.gemini(url)],
-        after: rich(t("connect.gemini.then"), { cmd: commands.geminiLogin }),
-      },
-      { type: "code", label: rich(t("connect.gemini.file"), { path: files.antigravity }), snippets: [configs.antigravity(url)] },
-      { type: "note", lines: [t("connect.gemini.note")] },
-    ],
+    guide: (url, t) => ({
+      steps: [
+        {
+          title: t("connect.claudeCodeWeb.step1"),
+          text: t("connect.claudeCodeWeb.step1Text"),
+          action: { label: t("connect.addTo", { app: "Claude" }), href: links.claude(url) },
+        },
+        { title: t("connect.claudeCodeWeb.step2"), text: t("connect.claudeCodeWeb.step2Text") },
+        prefsStep(t, prefsIn(t, "CLAUDE.md"), t("connect.claudeCodeWeb.prefs")),
+      ],
+      check: "used",
+      note: { lines: [t("connect.claudeCodeWeb.note")] },
+    }),
   },
+
+  // ---- ChatGPT ----
   {
     id: "chatgpt",
     key: "chatgpt",
-    group: "steps",
+    group: "chatgpt",
+    effort: "steps",
     name: () => "ChatGPT",
     initials: "GPT",
     color: "var(--ai-chatgpt)",
     ink: "var(--brand-ink)",
-    guide: (url, t) => [
-      { type: "action", title: t("connect.readyIn5"), text: t("connect.chatgpt.actionText"), label: t("connect.chatgpt.action"), href: links.chatgpt },
-      {
-        type: "steps",
-        steps: [
-          { title: t("connect.chatgpt.step1"), link: { label: "chatgpt.com/plugins", href: links.chatgpt } },
-          { title: t("connect.chatgpt.step2") },
-          { title: t("connect.chatgpt.step3"), text: t("connect.chatgpt.step3Text"), copy: url },
-          { title: t("connect.chatgpt.step4"), text: t("connect.chatgpt.step4Text") },
-          signInStep(t, "ChatGPT"),
-        ],
-      },
-      { type: "note", lead: t("connect.chatgpt.notePlans"), lines: [t("connect.chatgpt.noteWeb")] },
-    ],
+    guide: (url, t) => ({
+      steps: [
+        { title: t("connect.chatgpt.step1"), text: t("connect.chatgpt.step1Text"), action: { label: t("connect.chatgpt.action"), href: links.chatgpt } },
+        { title: t("connect.chatgpt.step2"), text: t("connect.chatgpt.step2Text"), copy: [{ value: url }] },
+        { title: t("connect.chatgpt.step3"), text: t("connect.chatgpt.step3Text") },
+        prefsStep(t, t("connect.prefs.title"), t("connect.chatgpt.prefs")),
+      ],
+      check: "new",
+      note: { lead: t("connect.chatgpt.notePlans"), lines: [t("connect.chatgpt.noteWeb")] },
+    }),
+  },
+  {
+    id: "codex",
+    key: "codex",
+    group: "chatgpt",
+    effort: "command",
+    name: () => "Codex",
+    initials: "Cx",
+    color: "var(--text-primary)",
+    ink: "var(--surface-paper)",
+    guide: (url, t) => ({
+      steps: [
+        delegateStep(t, "Codex", t("connect.codex.delegate", { url, command: commands.codex(url), login: commands.codexLogin })),
+        { title: t("connect.signIn"), text: t("connect.browserSignIn", { app: "Codex", example: "Codex" }) },
+        prefsStep(t, prefsIn(t, "AGENTS.md"), rich(t("connect.codex.prefs"), { file: files.codexAgents })),
+      ],
+      check: "new",
+      manual: [
+        { label: t("connect.orCommands"), snippets: [commands.codex(url), commands.codexLogin] },
+        { label: orFile(t, files.codex), snippets: [configs.codex(url)] },
+      ],
+    }),
+  },
+  {
+    id: "codex-cloud",
+    key: "codexCloud",
+    group: "chatgpt",
+    effort: "steps",
+    name: () => "Codex cloud",
+    initials: "Cx",
+    color: "var(--text-primary)",
+    ink: "var(--surface-paper)",
+    guide: (url, t) => ({
+      steps: [
+        tokenStep(t, "Codex cloud"),
+        {
+          title: t("connect.codexCloud.step2"),
+          text: rich(t("connect.codexCloud.step2Text"), { variable: TOKEN_VARIABLE, host: hostOf(url) }),
+          uses: (token) => [{ value: TOKEN_VARIABLE }, { value: token, primary: true }],
+        },
+        agentsStep(t, url, true),
+      ],
+      check: "token",
+      note: tokenNote(t),
+    }),
+  },
+
+  // ---- Gemini ----
+  {
+    id: "gemini",
+    key: "gemini",
+    group: "gemini",
+    effort: "command",
+    name: () => "Gemini CLI · Antigravity",
+    short: (t) => t("connect.gemini.agent"),
+    initials: "Ge",
+    color: "var(--ai-gemini)",
+    ink: "var(--brand-ink)",
+    guide: (url, t) => ({
+      steps: [
+        delegateStep(t, t("connect.gemini.agent"), t("connect.gemini.delegate", { url, command: commands.gemini(url), file: files.antigravity })),
+        { title: t("connect.signIn"), text: rich(t("connect.gemini.signIn"), { cmd: commands.geminiLogin }) },
+        prefsStep(t, prefsIn(t, "GEMINI.md"), rich(t("connect.gemini.prefs"), { file: files.gemini })),
+      ],
+      check: "new",
+      manual: [
+        { label: t("connect.orCommand"), snippets: [commands.gemini(url)], after: rich(t("connect.gemini.then"), { cmd: commands.geminiLogin }) },
+        { label: rich(t("connect.gemini.file"), { path: files.antigravity }), snippets: [configs.antigravity(url)] },
+      ],
+      note: { lines: [t("connect.gemini.note")] },
+    }),
+  },
+  {
+    id: "antigravity-cloud",
+    key: "antigravityCloud",
+    group: "gemini",
+    effort: "steps",
+    name: (t) => t("connect.antigravityCloud.name"),
+    short: () => "Antigravity",
+    initials: "Ge",
+    color: "var(--ai-gemini)",
+    ink: "var(--brand-ink)",
+    guide: (url, t) => ({
+      steps: [
+        tokenStep(t, "Antigravity"),
+        {
+          title: t("connect.antigravityCloud.step2"),
+          text: rich(t("connect.antigravityCloud.step2Text"), { host: hostOf(url) }),
+          uses: (token) => [{ value: hostOf(url) }, { value: token, primary: true }],
+        },
+        agentsStep(t, url, false),
+      ],
+      check: "token",
+      note: tokenNote(t),
+    }),
+  },
+
+  // ---- GitHub Copilot ----
+  {
+    id: "vscode",
+    key: "vscode",
+    group: "copilot",
+    effort: "click",
+    name: () => "VS Code",
+    initials: "VS",
+    color: "var(--accent)",
+    ink: "var(--on-accent)",
+    guide: (url, t) => ({
+      steps: [
+        openStep(t, "VS Code", "Install", t("connect.addTo", { app: "VS Code" }), links.vscode(url)),
+        allowStep(t, "VS Code"),
+        prefsStep(t, t("connect.copilot.prefsTitle"), t("connect.copilot.prefs")),
+      ],
+      check: "new",
+      manual: [{ label: t("connect.address"), snippets: [url] }],
+      note: { lines: [t("connect.vscode.note")] },
+    }),
+  },
+  {
+    id: "copilot-cli",
+    key: "copilotCli",
+    group: "copilot",
+    effort: "command",
+    name: () => "Copilot CLI",
+    initials: "Co",
+    color: "var(--accent)",
+    ink: "var(--on-accent)",
+    guide: (url, t) => ({
+      steps: [
+        delegateStep(t, "Copilot CLI", t("connect.copilotCli.delegate", { url, command: commands.copilot(url) })),
+        { title: t("connect.signIn"), text: t("connect.browserSignIn", { app: "Copilot CLI", example: "Copilot CLI" }) },
+        prefsStep(t, t("connect.copilot.prefsTitle"), t("connect.copilot.prefs")),
+      ],
+      check: "new",
+      manual: [
+        { label: t("connect.orCommand"), snippets: [commands.copilot(url)] },
+        { label: orFile(t, files.copilot), snippets: [configs.copilot(url)] },
+      ],
+      note: { lines: [t("connect.vscode.note")] },
+    }),
+  },
+  {
+    id: "copilot-cloud",
+    key: "copilotCloud",
+    group: "copilot",
+    effort: "steps",
+    name: () => "Copilot cloud agent",
+    short: () => "Copilot",
+    initials: "Co",
+    color: "var(--accent)",
+    ink: "var(--on-accent)",
+    guide: (url, t) => ({
+      steps: [
+        tokenStep(t, "Copilot cloud agent"),
+        {
+          title: t("connect.copilotCloud.step2"),
+          text: rich(t("connect.copilotCloud.step2Text"), { secret: COPILOT_SECRET }),
+          uses: (token) => [{ value: COPILOT_SECRET }, { value: token, primary: true }],
+        },
+        { title: t("connect.copilotCloud.step3"), text: t("connect.copilotCloud.step3Text"), copy: [{ value: configs.copilotCloud(url) }] },
+        agentsStep(t, url, true),
+      ],
+      check: "token",
+      note: tokenNote(t),
+    }),
+  },
+
+  // ---- other apps ----
+  {
+    id: "cursor",
+    key: "cursor",
+    group: "other",
+    effort: "click",
+    name: () => "Cursor · Grok Build",
+    short: (t) => t("connect.cursor.editor"),
+    initials: "Cu",
+    color: "var(--text-tertiary)",
+    ink: "var(--surface-paper)",
+    guide: (url, t) => ({
+      steps: [
+        openStep(t, t("connect.cursor.editor"), "Install", t("connect.cursor.action"), links.cursor(url)),
+        allowStep(t, "Cursor"),
+        prefsStep(t, t("connect.cursor.prefsTitle"), t("connect.cursor.prefs")),
+      ],
+      check: "new",
+      manual: [
+        { label: t("connect.cursor.grok"), snippets: [commands.grok(url)] },
+        { label: orFile(t, files.cursor), snippets: [configs.generic(url)] },
+      ],
+      note: { lines: [t("connect.cursor.note")] },
+    }),
+  },
+  {
+    id: "lmstudio",
+    key: "lmstudio",
+    group: "other",
+    effort: "click",
+    name: () => "LM Studio",
+    initials: "LM",
+    color: "var(--text-secondary)",
+    ink: "var(--surface-paper)",
+    guide: (url, t) => ({
+      steps: [
+        openStep(t, "LM Studio", "Install", t("connect.addTo", { app: "LM Studio" }), links.lmstudio(url)),
+        allowStep(t, "LM Studio"),
+        prefsStep(t, t("connect.lmstudio.prefsTitle"), t("connect.lmstudio.prefs")),
+      ],
+      check: "new",
+      manual: [{ label: orFile(t, files.lmstudio), snippets: [configs.generic(url)] }],
+      note: { lines: [t("connect.lmstudio.note")] },
+    }),
   },
   {
     id: "cloud",
     key: "cloud",
-    group: "steps",
+    group: "other",
+    effort: "steps",
     name: (t) => t("connect.cloud.name"),
+    short: (t) => t("connect.cloud.agent"),
     initials: "~$",
     color: "var(--surface-sunken)",
     ink: "var(--text-secondary)",
-    guide: (url, t) => [
-      { type: "token" },
-      {
-        type: "steps",
-        steps: [
-          { title: t("connect.cloud.step1"), text: rich(t("connect.cloud.step1Text"), { variable: TOKEN_VARIABLE }) },
-          { title: t("connect.cloud.step2"), text: rich(t("connect.cloud.step2Text"), { host: hostOf(url) }) },
-        ],
-      },
-      { type: "code", label: t("connect.cloud.agentsLabel"), snippets: [agentsMd(url, t)] },
-      { type: "note", lead: t("connect.cloud.noteLead"), lines: [rich(t("connect.cloud.note"), { header: "Authorization: Bearer" })] },
-    ],
+    guide: (url, t) => ({
+      steps: [
+        tokenStep(t, t("connect.cloud.tokenName"), t("connect.cloud.tokenText")),
+        {
+          title: t("connect.cloud.step2"),
+          text: rich(t("connect.cloud.step2Text"), { host: hostOf(url), variable: TOKEN_VARIABLE }),
+          uses: (token) => [{ value: TOKEN_VARIABLE }, { value: token, primary: true }],
+        },
+        agentsStep(t, url, true, rich(t("connect.cloud.agentsText"), { header: "Authorization: Bearer" })),
+      ],
+      check: "token",
+      note: tokenNote(t),
+    }),
   },
   {
     id: "other",
     key: "other",
-    group: "steps",
+    group: "other",
+    effort: "steps",
     name: (t) => t("connect.other.name"),
+    short: (t) => t("connect.other.app"),
     initials: "+",
     color: "var(--surface-sunken)",
     ink: "var(--text-secondary)",
-    guide: (url, t) => [
-      { type: "paste", title: t("connect.other.cardTitle"), text: t("connect.other.cardText"), value: url, mono: true },
-      { type: "code", label: t("connect.other.json"), snippets: [configs.generic(url)] },
-      { type: "code", label: t("connect.other.devin"), snippets: [commands.devin(url)] },
-      { type: "code", label: rich(t("connect.other.zed"), { path: files.zed }), snippets: [configs.zed(url)] },
-      { type: "note", lead: t("connect.other.noteFirst"), lines: [t("connect.other.noteOauth")] },
-    ],
+    guide: (url, t) => ({
+      steps: [
+        { title: t("connect.other.step1"), text: t("connect.other.step1Text"), copy: [{ value: url, primary: true }] },
+        { title: t("connect.allowStep"), text: t("connect.other.step2Text") },
+        prefsStep(t, t("connect.prefs.title"), t("connect.other.prefs")),
+      ],
+      check: "new",
+      manual: [
+        { label: t("connect.other.json"), snippets: [configs.generic(url)] },
+        { label: t("connect.other.devin"), snippets: [commands.devin(url)] },
+        { label: rich(t("connect.other.zed"), { path: files.zed }), snippets: [configs.zed(url)] },
+      ],
+      note: { lines: [t("connect.other.noteOauth")] },
+    }),
   },
 ];
 
@@ -421,7 +654,14 @@ export function clientById(id: ClientId): Client {
   return CLIENTS.find((client) => client.id === id) ?? CLIENTS[0]!;
 }
 
-/** The short line under the name in the picker. */
+/** The places of the same assistant: the guide's tabs (none for "other apps", or a group of one). */
+export function placesOf(client: Client): readonly Client[] {
+  if (client.group === "other") return [];
+  const family = CLIENTS.filter((c) => c.group === client.group);
+  return family.length > 1 ? family : [];
+}
+
+/** The short line under the name in the picker: where it runs. Also the guide's tab label. */
 export const clientSubtitle = (client: Client, t: Translate) => t(`connect.${client.key}.sub`);
 
 /** One sentence under the name in the instructions. */

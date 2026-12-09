@@ -8,7 +8,7 @@ import { parseTar, readTarGz } from "../src/tar.ts";
 import { calledTools } from "../src/mcp.ts";
 import { stripJsonc } from "../src/update.ts";
 import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
-import { agentsMd, type Translate } from "../web/src/clients.ts";
+import { agentsMd, CLIENTS, clientById, GROUPS, isClientId, placesOf, type Translate } from "../web/src/clients.ts";
 import { connectEn } from "../web/src/i18n/messages/connect.en.ts";
 import { connectIt } from "../web/src/i18n/messages/connect.it.ts";
 import { buildTar, gzip } from "./helpers.ts";
@@ -240,5 +240,48 @@ describe("the AGENTS.md block for cloud agents", () => {
       const call = JSON.parse(lines.at(-2)!);
       assert.deepEqual([call.method, call.params.name, call.params.arguments], ["tools/call", "memory_context", {}]);
     });
+
+    it(`leaves the header out where the app's network secret adds it, in ${lang}`, () => {
+      const text = agentsMd("https://m.test/mcp", translator(dictionary), false);
+      assert.doesNotMatch(text, /Authorization/);
+      assert.match(text, /curl -sS https:\/\/m\.test\/mcp \\\n  -H "Content-Type: application\/json" \\\n/);
+      assert.equal(text.split("\n").at(-1), "JSON");
+    });
   }
+});
+
+describe("the guides in Connect an assistant", () => {
+  const t = ((key: string, values: Record<string, string | number> = {}) =>
+    ((connectEn as Record<string, string>)[key] ?? key).replace(/\{(\w+)\}/g, (match, name: string) =>
+      name in values ? String(values[name]) : match,
+    )) as unknown as Translate;
+  const texts = (value: string | { text: string } | undefined) => (typeof value === "object" ? value.text : (value ?? ""));
+
+  for (const client of CLIENTS) {
+    it(`${client.id}: at most four steps, every text translated`, () => {
+      const guide = client.guide("https://m.test/mcp", t);
+      assert.ok(guide.steps.length >= 1 && guide.steps.length <= 4, `${guide.steps.length} steps`);
+      const all = [
+        client.name(t),
+        ...guide.steps.flatMap((step) => [texts(step.title), texts(step.text), step.action?.label ?? "", ...(step.copy ?? []).map((copy) => copy.shown ?? copy.value)]),
+        ...(guide.manual ?? []).flatMap((manual) => [texts(manual.label), texts(manual.after)]),
+        ...(guide.note ? [texts(guide.note.lead), ...guide.note.lines.map(texts)] : []),
+      ];
+      for (const text of all) assert.doesNotMatch(text, /connect\./, `untranslated: ${text}`);
+      // A token is created in the guide that uses it, and shown only in the step after.
+      assert.equal(guide.steps.some((step) => step.token), guide.check === "token");
+      assert.equal(guide.steps.some((step) => step.uses), guide.check === "token");
+    });
+  }
+
+  it("groups every app under an assistant, with tabs only within one", () => {
+    assert.deepEqual(new Set(CLIENTS.map((client) => client.group)), new Set(GROUPS));
+    assert.deepEqual(
+      placesOf(clientById("codex-cloud")).map((client) => client.id),
+      ["chatgpt", "codex", "codex-cloud"],
+    );
+    assert.deepEqual(placesOf(clientById("cursor")), []);
+    // The old address for cloud agents still opens a guide.
+    assert.ok(isClientId("cloud"));
+  });
 });

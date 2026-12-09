@@ -76,7 +76,7 @@ Prefer the terminal, or a setup without the guided steps? See [Technical details
 
 ## Connect your assistants
 
-In the web interface, **Connections → Connect an assistant** shows the quickest way to connect each app, plus an optional line for its settings so the assistant loads the memory at the start of every chat. The first time, a page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
+In the web interface, **Connections → Connect an assistant** lists the apps by assistant (Claude, ChatGPT, Gemini, GitHub Copilot, other apps) and where you use them. Each guide is a few steps, often with an optional line for the app's settings so the assistant loads the memory at the start of every chat, and it tells you when the connection works. The first time, a page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
 
 - **Claude** (web, desktop, phone): once per account; Claude Code on the same account picks it up.
 - **ChatGPT**: on the web only. Read and write on Business, Enterprise and Edu; read only on Pro.
@@ -84,7 +84,7 @@ In the web interface, **Connections → Connect an assistant** shows the quickes
 
 **Claude Code** also has a plugin: it reads the memory at the start of every session and, after a commit, stops once to save what it learned, with no line to add to your settings. The Claude Code guide in Connections gives the two commands to install it.
 
-**Cloud agents** that work without a browser, such as Codex cloud tasks and Antigravity's remote agents, connect with a token instead. Create one in Connections → Connect an assistant → Cloud agents, put it in the agent's environment, and add the block the guide gives you to the project's AGENTS.md. Each token is a connection like the others: you choose what it may do and which folders it sees, see when it was last used, and can revoke it. If an agent loses its token, Regenerate gives the same connection a new one.
+**Cloud agents** that work without a browser, such as Codex cloud, Antigravity's remote agents and Copilot's cloud agent, connect with a token instead. Each has its own guide in Connect an assistant: create the token there, give it to the agent in the way that app asks for (an environment secret, a network secret, a repository secret), then add the block the guide gives you to AGENTS.md at the root of the repository the agent works on, and commit and push it. Claude Code on the web needs no token: it uses your Claude connection. Each token is a connection like the others: you choose what it may do and which folders it sees, see when it was last used, and can revoke it. If an agent loses its token, Regenerate gives the same connection a new one.
 
 In apps that offer ready-made commands (Claude among them), assistants that can write get three: **Wrap up the session** saves where the project stands, the next steps, the decisions and the lessons; **Start a project** creates its note; **Tidy the memory** merges duplicates and removes what is no longer true, asking before deleting anything. Apps that let you attach files to a chat can attach any note.
 
