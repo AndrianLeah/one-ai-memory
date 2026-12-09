@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Approving a proposal no longer garbles the line: a line the assistant copied with its "- " or as a table row goes in as a plain list item, and "When: … Why: …" is added only to rules, not to other lists such as your active projects.
+
 ### Italiano
+
+- Approvare una proposta non rovina più la riga: una riga che l'assistente ha copiato con il suo "- " o come riga di tabella entra come semplice voce di elenco, e "Quando: … Perché: …" si aggiunge solo alle regole, non ad altri elenchi come i tuoi progetti attivi.
 
 ## 0.8.0 - 2026-12-08
 

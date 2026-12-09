@@ -396,6 +396,33 @@ describe("proposals that change, remove or place a line", () => {
     );
   });
 
+  it("files a line copied with its list marker or as a table row without garbling it, and adds When/Why only to rules", async () => {
+    github.externalEdit("context.md", GROUPED);
+    github.externalEdit(
+      "proposte.md",
+      "# Proposte di regole\n\n### 2026-12-09 · Claude\n\n- Regola: - [Plant Care](progetti/plant-care.md): app per le piante.\n- Sezione: Progetti attivi\n" +
+        "- Quando: ogni conversazione\n- Perché: manca dall'elenco\n\n### 2026-12-09 · Codex\n\n- Regola: | Niente emoji | mai |\n- Sezione: Risposte\n- Perché: distraggono\n\n" +
+        "### 2026-12-09 · ChatGPT\n\n- Regola: - Sii breve\n- Sostituisce: - Sii conciso.\n- Quando: sempre\n",
+    );
+    const { data } = await web("GET", "/api/proposals");
+    const [project, table, change] = data.pending;
+    assert.deepEqual([project.rule, project.line], ["[Plant Care](progetti/plant-care.md): app per le piante.", "[Plant Care](progetti/plant-care.md): app per le piante."]);
+    assert.deepEqual([table.rule, table.line], ["Niente emoji · mai", "Niente emoji · mai. Perché: distraggono."]);
+    assert.deepEqual([change.replaces, change.line, change.match?.n], ["Sii conciso.", "Sii breve. Quando: sempre.", 2]);
+
+    for (const p of [project, table]) assert.equal((await web("POST", "/api/proposals/approve", { id: p.id })).status, 200);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: change.id, replaces: change.match.text })).status, 200);
+    assert.equal(
+      github.text("context.md"),
+      GROUPED.replace("- Sii conciso.\n", "- Sii breve. Quando: sempre.\n- Niente emoji · mai. Perché: distraggono.\n").replace(
+        "- String Tuner\n",
+        "- String Tuner\n- [Plant Care](progetti/plant-care.md): app per le piante.\n",
+      ),
+    );
+    assert.equal(formatRule({ rule: "- Usa pnpm", when: "sempre", why: null }, "it", false), "Usa pnpm");
+    assert.equal(insertLine(GROUPED, "context.md", "- Niente emoji.", "Risposte"), GROUPED.replace("- Sii conciso.\n", "- Sii conciso.\n- Niente emoji.\n"));
+  });
+
   it("refuses to change a line that is gone, and can add it as a new rule instead", async () => {
     github.externalEdit("proposte.md", "# Proposte di regole\n\n### 2026-12-04 · ChatGPT\n\n- Regola: Usa gli spazi\n- Sostituisce: Usa le tab\n");
     const { data } = await web("GET", "/api/proposals");

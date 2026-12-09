@@ -109,6 +109,21 @@ async function hash(text: string): Promise<string> {
 
 const unquote = (value: string) => value.replace(/^[`"'“«]+|[`"'”»]+$/g, "").trim();
 
+/** A line without the list markers it was copied with ("- ", "1. "): the note adds its own. */
+const unmarked = (text: string) => text.trim().replace(/^(?:(?:[-*+]|\d+\.)\s+)+/, "");
+
+/** A line as a list item's text: no list marker, and a table row's cells joined ("| a | b |" → "a · b"). */
+export function plainLine(text: string): string {
+  const line = unmarked(text);
+  if (!/^\|.*\|$/.test(line)) return line;
+  return line
+    .slice(1, -1)
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /** Splits proposte.md into its entries (each starts with a "### " heading). */
 async function entries(content: string): Promise<Entry[]> {
   const lines = content.split("\n");
@@ -142,7 +157,7 @@ async function entries(content: string): Promise<Entry[]> {
     for (const bodyLine of bodyLines) {
       const match = FIELD.exec(bodyLine);
       const key = match && KEYS[match[1]!.trim().toLowerCase()];
-      if (key && !fields[key]) fields[key] = unquote(match[2]!);
+      if (key && !fields[key]) fields[key] = key === "rule" || key === "replaces" || key === "remove" ? plainLine(unquote(match[2]!)) : unquote(match[2]!);
     }
     const body = bodyLines.join("\n").trim();
     const firstLine = body.split("\n").map((l) => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").trim()).find(Boolean) ?? "";
@@ -183,10 +198,14 @@ export async function removeProposal(content: string, id: string): Promise<{ con
 
 const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 
-/** One rule line, in the format of context.md: "What to do. Quando: … Perché: …" (or When / Why). */
-export function formatRule(proposal: Pick<Proposal, "rule" | "when" | "why">, lang: Lang = "it"): string {
+/**
+ * One rule line, in the format of context.md: "What to do. Quando: … Perché: …" (or When / Why).
+ * Outside the rules (a project list, next steps) the line is the text alone, as written.
+ */
+export function formatRule(proposal: Pick<Proposal, "rule" | "when" | "why">, lang: Lang = "it", rules = true): string {
+  if (!rules) return unmarked(proposal.rule);
   const [when, why] = lang === "en" ? ["When", "Why"] : ["Quando", "Perché"];
-  let line = sentence(proposal.rule.trim());
+  let line = sentence(unmarked(proposal.rule));
   if (proposal.when) line += ` ${when}: ${sentence(proposal.when.trim())}`;
   if (proposal.why) line += ` ${why}: ${sentence(proposal.why.trim())}`;
   return line;
@@ -230,7 +249,7 @@ export function rulesOf(content: string, path: string): string[] {
 
 /** Adds a rule at the end of the file's rules section, creating the section if needed. */
 export function insertRule(content: string, path: string, rule: string, lang: Lang = "it"): string {
-  const item = `- ${rule.trim()}`;
+  const item = `- ${unmarked(rule)}`;
   const lines = content.replace(/\s+$/, "").split("\n");
   const section = findSection(lines, path);
   if (!section) {
@@ -417,7 +436,7 @@ export function insertLine(content: string, path: string, line: string, group: s
   const section = group ? sectionByName(sectionsOf(content), group) : null;
   if (!section) return insertRule(content, path, line, lang);
   const lines = content.replace(/\s+$/, "").split("\n");
-  const item = `- ${line.trim()}`;
+  const item = `- ${unmarked(line)}`;
   const last = section.items[section.items.length - 1];
   if (last) {
     lines.splice(last.end, 0, item);
@@ -434,7 +453,7 @@ export function insertLine(content: string, path: string, line: string, group: s
 export function replaceItem(content: string, item: Item, line: string): string {
   const lines = content.split("\n");
   const marker = MARKER.exec(lines[item.start] ?? "")?.[1] ?? "- ";
-  lines.splice(item.start, item.end - item.start, `${marker}${line.trim()}`);
+  lines.splice(item.start, item.end - item.start, `${marker}${unmarked(line)}`);
   return lines.join("\n");
 }
 
