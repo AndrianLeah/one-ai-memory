@@ -29,6 +29,7 @@ import {
   formatRule,
   groupsOf,
   insertLine,
+  linesOf,
   type Proposal,
   type ProposalKind,
   parseProposals,
@@ -943,14 +944,18 @@ async function api(
           const content = files[target]?.content ?? "";
           const sections = sectionsOf(content);
           // A change or removal shows the line it touches; an addition, the group it goes in.
-          const match = proposal.replaces ? findItem(content, proposal.replaces) : null;
+          const match = proposal.replaces ? findItem(content, proposal.replaces, proposal.group) : null;
           const named = proposal.group ? sectionByName(sections, proposal.group) : null;
+          // When / Why only for a line that lands among the rules; the owner may pick another section.
+          const lines = { rules: formatRule(proposal, memLang, true), other: formatRule(proposal, memLang, false) };
+          const rules = proposal.kind === "add" ? (named?.rules ?? true) : match ? match.n !== null : true;
           return {
             ...proposal,
             target,
             section: rulesSectionTitle(target, memLang),
-            line: formatRule(proposal, memLang),
-            groups: groupsOf(content),
+            line: rules ? lines.rules : lines.other,
+            lines,
+            groups: groupsOf(content, proposal.group),
             group: named?.path ?? defaultGroup(content),
             match: match && { path: match.path, n: match.n, text: match.text },
             similar: proposal.kind === "add" ? similarRule(content, proposal.rule) : null,
@@ -973,22 +978,29 @@ async function api(
       if (target === pFile) throw new HttpError(400, "ruleInProposals");
       // The owner may turn an addition into a change ("change rule 4 instead"), or a change into an addition.
       const kind: ProposalKind = body.kind === "add" || body.kind === "change" || body.kind === "remove" ? body.kind : found.proposal.kind;
-      const line = oneLine(text(body.rule) || formatRule(found.proposal, memLang), 600);
-      if (kind !== "remove" && line.length < 3) throw new HttpError(400, "ruleEmpty");
-      const trailer = kind === "remove" ? undefined : await sensitiveTrailer([line], body.allowSensitive);
       const current = await store.read(target);
       const content = current?.content ?? "";
+      const group = text(body.group) || found.proposal.group;
+      // The line the owner saw in the preview, exactly; else the one the proposal names.
+      const wanted = text(body.replaces);
+      const item =
+        kind === "add"
+          ? null
+          : wanted
+            ? sectionsOf(content).flatMap(linesOf).find((i) => i.text === wanted)
+            : findItem(content, found.proposal.replaces ?? "", found.proposal.group);
+      if (kind !== "add" && !item) throw new HttpError(409, "ruleGone");
+      // When / Why only for a line that lands among the rules.
+      const rules = item ? item.n !== null : ((group ? sectionByName(sectionsOf(content), group) : null)?.rules ?? true);
+      const line = oneLine(text(body.rule) || formatRule(found.proposal, memLang, rules), 600);
+      if (kind !== "remove" && line.length < 3) throw new HttpError(400, "ruleEmpty");
+      const trailer = kind === "remove" ? undefined : await sensitiveTrailer([line], body.allowSensitive);
       let next: string;
       let subject: string;
       if (kind === "add") {
-        next = insertLine(content, target, line, text(body.group) || found.proposal.group, memLang);
+        next = insertLine(content, target, line, group, memLang);
         subject = `${t(memLang, "newRule")}: ${oneLine(line, 80)}`;
       } else {
-        // The line the owner saw in the preview, exactly; else the one the proposal names.
-        const wanted = text(body.replaces);
-        const item = wanted
-          ? sectionsOf(content).flatMap((s) => s.items).find((i) => i.text === wanted)
-          : findItem(content, found.proposal.replaces ?? "");
         if (!item) throw new HttpError(409, "ruleGone");
         next = kind === "change" ? replaceItem(content, item, line) : removeItem(content, item);
         subject = `${t(memLang, kind === "change" ? "ruleChanged" : "ruleRemoved")}: ${oneLine(kind === "change" ? line : item.text, 80)}`;

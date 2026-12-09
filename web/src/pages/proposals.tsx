@@ -349,12 +349,15 @@ function ProposalCard({
   const [match, setMatch] = useState(proposal.match);
   const [group, setGroup] = useState(proposal.group);
   const [editing, setEditing] = useState(false);
-  const [line, setLine] = useState(proposal.line);
+  /** The owner's own wording, once they edit the line; until then it follows the section. */
+  const [edited, setEdited] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const guard = useSensitiveGuard();
 
   const gone = kind !== "add" && !match;
   const shown: RuleGroup | undefined = proposal.groups.find((g) => g.path === (kind === "add" ? group : match?.path));
+  // With When / Why among the rules, the text alone in any other list or table.
+  const line = edited ?? (shown ? proposal.lines[shown.rules ? "rules" : "other"] : proposal.line);
   const canApprove = !busy && !gone && (kind === "remove" || line.trim().length >= 3);
 
   const approve = async () => {
@@ -365,7 +368,8 @@ function ProposalCard({
         request("POST", "/api/proposals/approve", {
           id: proposal.id,
           kind,
-          rule: line.trim() === proposal.line || kind === "remove" ? undefined : line.trim(),
+          // The line the preview shows is the line written.
+          rule: kind === "remove" ? undefined : line.trim(),
           target: proposal.target,
           group: kind === "add" ? (group ?? undefined) : undefined,
           replaces: kind === "add" ? undefined : match?.text,
@@ -407,7 +411,7 @@ function ProposalCard({
     <li className="preview-added">
       <span aria-hidden>+</span>
       {editing ? (
-        <textarea className="input" value={line} onChange={(e) => setLine(e.target.value)} rows={2} aria-label={t("app.proposals.ruleText")} autoFocus />
+        <textarea className="input" value={line} onChange={(e) => setEdited(e.target.value)} rows={2} aria-label={t("app.proposals.ruleText")} autoFocus />
       ) : (
         <span>{line}</span>
       )}

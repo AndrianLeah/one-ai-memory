@@ -23,7 +23,15 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Approving a proposal no longer garbles the line: a line the assistant copied with its "- " goes in as a plain list item, and "When: … Why: …" is added only to rules, not to other lists such as your active projects.
+- Proposals can change, remove or add the rows of a table, such as your memory map, and the line in the section a proposal names comes before a similar one elsewhere.
+- The preview of a proposal follows the section you pick: it adds or drops "When: … Why: …", and approving writes exactly the line it shows.
+
 ### Italiano
+
+- Approvare una proposta non rovina più la riga: una riga che l'assistente ha copiato con il suo "- " entra come semplice voce di elenco, e "Quando: … Perché: …" si aggiunge solo alle regole, non ad altri elenchi come i tuoi progetti attivi.
+- Le proposte possono cambiare, togliere o aggiungere le righe di una tabella, come la mappa della tua memoria, e la riga nella sezione che la proposta indica viene prima di una simile altrove.
+- L'anteprima di una proposta segue la sezione che scegli: aggiunge o toglie "Quando: … Perché: …", e approvare scrive esattamente la riga che mostra.
 
 ## 0.8.0 - 2026-12-08
 
