@@ -621,26 +621,30 @@ export function combine(
   limit: number,
 ): HybridHit[] {
   const top = keyword[0]?.score || 1;
-  const byPath = new Map<string, { kw: number; snippet: string | null; cos: number | null; line: number }>();
-  for (const hit of keyword) byPath.set(hit.path, { kw: hit.score / top, snippet: hit.snippet, cos: null, line: 0 });
+  const byPath = new Map<string, { kw: number; hit: SearchHit | null; cos: number | null; line: number }>();
+  for (const hit of keyword) byPath.set(hit.path, { kw: hit.score / top, hit, cos: null, line: 0 });
   for (const hit of meaning) {
     const entry = byPath.get(hit.path);
     if (entry) {
       entry.cos = hit.score;
       entry.line = hit.line;
-    } else byPath.set(hit.path, { kw: 0, snippet: null, cos: hit.score, line: hit.line });
+    } else byPath.set(hit.path, { kw: 0, hit: null, cos: hit.score, line: hit.line });
   }
   const ranked = [...byPath.entries()]
     .filter(([, e]) => e.kw > 0 || (e.cos ?? 0) >= FLOOR)
-    .map(([path, e]) => ({
-      path,
-      score: Math.round(((e.cos ?? 0) + KEYWORD_BOOST * e.kw) * 1000) / 1000,
-      snippet: e.cos !== null && e.cos >= FLOOR ? excerpt(contents.get(path) ?? "", e.line) : e.snippet || excerpt(contents.get(path) ?? "", e.line),
-      byMeaning: e.kw === 0,
-    }))
+    .map(([path, e]) => ({ path, e, score: Math.round(((e.cos ?? 0) + KEYWORD_BOOST * e.kw) * 1000) / 1000 }))
     .sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
   const best = ranked[0]?.score ?? 0;
-  return ranked.filter((hit) => hit.score >= best - WINDOW).slice(0, limit);
+  // Snippets only for the hits returned: the keyword hit's when the note matched by its words alone.
+  return ranked
+    .filter((hit) => hit.score >= best - WINDOW)
+    .slice(0, limit)
+    .map(({ path, e, score }) => ({
+      path,
+      score,
+      snippet: e.cos !== null && e.cos >= FLOOR ? excerpt(contents.get(path) ?? "", e.line) : e.hit?.snippet || excerpt(contents.get(path) ?? "", e.line),
+      byMeaning: e.kw === 0,
+    }));
 }
 
 /**

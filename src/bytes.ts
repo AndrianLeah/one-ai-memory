@@ -1,10 +1,15 @@
 /** Small byte helpers that work the same in Workers and Node. */
 
+import { remembered } from "./memo.ts";
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder("utf-8");
 
 export const utf8 = (text: string): Uint8Array => encoder.encode(text);
 export const fromUtf8 = (bytes: Uint8Array): string => decoder.decode(bytes);
+
+/** A text's size in UTF-8 bytes, as a note's size is shown and checked. */
+export const byteSize = remembered((text: string): number => encoder.encode(text).byteLength);
 
 /** Git's object id for a file's exact bytes: sha1("blob <len>\0" + bytes). */
 export async function gitBlobSha(bytes: Uint8Array): Promise<string> {

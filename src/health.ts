@@ -6,6 +6,8 @@
  * cost no GitHub request beyond the snapshot.
  */
 
+import { byteSize } from "./bytes.ts";
+import { remembered } from "./memo.ts";
 import { fold, statusOf, stripMarkup, summaryOf, titleOf } from "./search.ts";
 
 type Files = Record<string, { content: string }>;
@@ -48,17 +50,23 @@ function resolve(from: string, raw: string, paths: ReadonlySet<string>): string 
   return paths.has(relative) ? relative : fromRoot;
 }
 
+/** The .md targets a note's text names: its Markdown links (web addresses left out) and the paths in backticks. */
+const linkTargets = remembered((content: string) => ({
+  linked: [...content.matchAll(/\]\(\s*<?([^)\s>]+?\.md)>?(?:#[^)]*)?\s*\)/gi)].map((m) => m[1]!).filter((t) => !/^[a-z][a-z0-9+.-]*:/i.test(t)),
+  mentioned: [...content.matchAll(/`([^`\s]+\.md)`/g)].map((m) => m[1]!),
+}));
+
 /** The notes one note links to (Markdown links, and paths written in backticks), and the links that lead nowhere. */
 export function linksOf(path: string, content: string, paths: ReadonlySet<string>): { links: string[]; broken: string[] } {
   const links = new Set<string>();
   const broken = new Set<string>();
-  for (const match of content.matchAll(/\]\(\s*<?([^)\s>]+?\.md)>?(?:#[^)]*)?\s*\)/gi)) {
-    if (/^[a-z][a-z0-9+.-]*:/i.test(match[1]!)) continue; // a web address
-    const target = resolve(path, match[1]!, paths);
+  const { linked, mentioned } = linkTargets(content);
+  for (const raw of linked) {
+    const target = resolve(path, raw, paths);
     (paths.has(target) ? links : broken).add(target);
   }
   // A path in backticks is a mention when it names a note; otherwise it is an example ("projects/<name>.md").
-  for (const match of content.matchAll(/`([^`\s]+\.md)`/g)) if (paths.has(match[1]!)) links.add(match[1]!);
+  for (const target of mentioned) if (paths.has(target)) links.add(target);
   links.delete(path);
   return { links: [...links], broken: [...broken] };
 }
@@ -137,6 +145,11 @@ export type Issue =
 
 const LARGE_NOTE = 16 * 1024;
 const STALE_DAYS = 60;
+
+/** A notebook's entries whose heading starts with a bare date, with no title before it. */
+const untitledEntries = remembered(
+  (content: string) => [...content.matchAll(/^###\s+(.+)$/gm)].filter((m) => DATE.test(m[1]!.split(" · ")[0]!.trim())).length,
+);
 const DAY = 86_400_000;
 
 /** What makes the memory harder to use, most important first: each issue says where to look. */
@@ -149,7 +162,7 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
     issues.push({ kind: "contextLarge", path: "context.md", percent: Math.round((context.length / limits.context) * 100) });
   }
   if (live.length > limits.index * 0.9) issues.push({ kind: "indexFull", count: live.length, limit: limits.index });
-  const bytes = (p: string) => new TextEncoder().encode(files[p]!.content).byteLength;
+  const bytes = (p: string) => byteSize(files[p]!.content);
   live
     .filter((p) => p !== "context.md" && bytes(p) > LARGE_NOTE)
     .sort((a, b) => bytes(b) - bytes(a))
@@ -163,7 +176,7 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
   }
   for (const path of live.filter(isProject)) if (!summaryOf(files[path]!.content)) issues.push({ kind: "noSummary", path });
   for (const path of live.filter((p) => NOTEBOOKS.includes(p) || JOURNALS.some((j) => p.startsWith(j)))) {
-    const count = [...files[path]!.content.matchAll(/^###\s+(.+)$/gm)].filter((m) => DATE.test(m[1]!.split(" · ")[0]!.trim())).length;
+    const count = untitledEntries(files[path]!.content);
     if (count) issues.push({ kind: "untitled", path, count });
   }
   const broken: Issue[] = [];

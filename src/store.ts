@@ -93,6 +93,25 @@ export class ConflictError extends MemoryError {
 
 const API = "https://api.github.com";
 const SNAPSHOT_TTL_SECONDS = 7 * 24 * 3600;
+
+/**
+ * The last snapshots this isolate cached, by their KV key: a request in a warm isolate
+ * finds the memory here instead of parsing it again from KV, which cost every request a
+ * few milliseconds of CPU. Safe because a commit's files never change and the store never
+ * edits a snapshot in place (a write derives a new one). Only in front of the KV cache, so
+ * a store without one still reads GitHub every time.
+ */
+const recentSnapshots = new Map<string, Snapshot>();
+const RECENT_SNAPSHOTS = 2;
+
+function keepRecent(key: string, snapshot: Snapshot): void {
+  recentSnapshots.delete(key);
+  recentSnapshots.set(key, snapshot);
+  for (const old of recentSnapshots.keys()) {
+    if (recentSnapshots.size <= RECENT_SNAPSHOTS) break;
+    recentSnapshots.delete(old);
+  }
+}
 const CHANGES_PER_QUERY = 200;
 
 interface ContentsResponse {
@@ -388,19 +407,25 @@ export class GitHubStore {
 
   async #cacheGet(commit: string): Promise<Snapshot | undefined> {
     if (!this.#cache) return undefined;
+    const key = this.#cacheKey(commit);
+    const recent = recentSnapshots.get(key);
+    if (recent) return recent;
     try {
-      const value = (await this.#cache.get(this.#cacheKey(commit), "json")) as Snapshot | null;
-      return value && value.commit === commit && typeof value.files === "object" ? value : undefined;
+      const value = (await this.#cache.get(key, "json")) as Snapshot | null;
+      if (!value || value.commit !== commit || typeof value.files !== "object") return undefined;
+      keepRecent(key, value);
+      return value;
     } catch {
       return undefined;
     }
   }
 
   async #cachePut(snapshot: Snapshot): Promise<void> {
+    if (!this.#cache) return;
+    const key = this.#cacheKey(snapshot.commit);
+    keepRecent(key, snapshot);
     try {
-      await this.#cache?.put(this.#cacheKey(snapshot.commit), JSON.stringify(snapshot), {
-        expirationTtl: SNAPSHOT_TTL_SECONDS,
-      });
+      await this.#cache.put(key, JSON.stringify(snapshot), { expirationTtl: SNAPSHOT_TTL_SECONDS });
     } catch (error) {
       console.warn("Could not cache the memory snapshot", error);
     }
