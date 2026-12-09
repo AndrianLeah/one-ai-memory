@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "0.9.0",
+  "latest": "0.9.1",
   "releases": [
+    {
+      "version": "0.9.1",
+      "date": "2026-12-09",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.9.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.9.1/one-ai-memory-0.9.1.tar.gz",
+      "sha256": "101858d4adc66d626d9c9227ba34d3be9f3a07509b21924b86b74797eb7dcfa2",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Searching and loading the memory use less of Cloudflare's CPU, so fewer requests go past the free plan's 10 ms. Your server now remembers between requests what it worked out from your notes (their titles, summaries, sizes and searchable text) until a note changes, and makes snippets only for the results it shows."
+        ],
+        "it": [
+          "Cercare e caricare la memoria usa meno CPU di Cloudflare, quindi meno richieste superano i 10 ms del piano gratuito. Il tuo server ora ricorda tra una richiesta e l'altra quello che ricava dalle note (titoli, riassunti, dimensioni e testo da cercare) finché una nota non cambia, e prepara gli estratti solo per i risultati che mostra."
+        ]
+      }
+    },
     {
       "version": "0.9.0",
       "date": "2026-12-09",
@@ -416,35 +433,6 @@
         "it": [
           "Connessioni: rinomina una connessione con Rinomina. Il nuovo nome compare subito e finisce nelle sue prossime modifiche; quelle già salvate mantengono il vecchio nome.",
           "Installazione: il pulsante Installa ora apre prima una breve guida al modulo di Cloudflare, e Continua apre il modulo in una nuova scheda."
-        ]
-      }
-    },
-    {
-      "version": "0.2.0",
-      "date": "2026-12-03",
-      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.2.0",
-      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.2.0/one-ai-memory-0.2.0.tar.gz",
-      "sha256": "553f5c116e76f38894dcb65fd41e8cf971f4c53749bd105937447bac9a100e4a",
-      "security": false,
-      "manual": null,
-      "notes": {
-        "en": [
-          "Settings has a Version card: the version you run, what's new in each newer one, and an Update button.",
-          "A dot on Settings means a new version is out; a security fix also shows a notice on the other pages.",
-          "One-click updates: Update in Settings puts the new version into your copy of the project on GitHub, and Cloudflare publishes it in a few minutes. Your memory, connections and settings stay as they are.",
-          "To turn one-click updates on, add your copy of the project to the GitHub App once: Settings → Version shows how.",
-          "Installed from a terminal? After this update, new versions install with npm run update in the project folder.",
-          "The interface's pages have new addresses (/proposals, /connections, /settings, /memory/…): update your bookmarks.",
-          "In the AI apps the server is called \"memory\" in commands and configurations, and \"One AI Memory\" in ChatGPT, so it doesn't clash with ChatGPT's own Memory."
-        ],
-        "it": [
-          "Nelle Impostazioni c'è la scheda Versione: la versione in uso, le novità di ogni versione più recente e il pulsante Aggiorna.",
-          "Un punto sulle Impostazioni segnala una nuova versione; una correzione di sicurezza compare anche in un avviso nelle altre pagine.",
-          "Aggiornamento con un clic: Aggiorna nelle Impostazioni mette la nuova versione nella tua copia del progetto su GitHub, e Cloudflare la pubblica in pochi minuti. Memoria, connessioni e impostazioni restano come sono.",
-          "Per attivare gli aggiornamenti con un clic, aggiungi una volta la tua copia del progetto all'app GitHub: Impostazioni → Versione spiega come.",
-          "Hai installato dal terminale? Dopo questo aggiornamento le nuove versioni si installano con npm run update nella cartella del progetto.",
-          "Le pagine dell'interfaccia hanno nuovi indirizzi (/proposals, /connections, /settings, /memory/…): aggiorna i segnalibri.",
-          "Nelle app AI il server si chiama \"memory\" nei comandi e nelle configurazioni, e \"One AI Memory\" in ChatGPT, così non si confonde con la Memoria di ChatGPT."
         ]
       }
     }
