@@ -29,6 +29,7 @@ import {
   formatRule,
   groupsOf,
   insertLine,
+  linesOf,
   type Proposal,
   type ProposalKind,
   parseProposals,
@@ -943,16 +944,18 @@ async function api(
           const content = files[target]?.content ?? "";
           const sections = sectionsOf(content);
           // A change or removal shows the line it touches; an addition, the group it goes in.
-          const match = proposal.replaces ? findItem(content, proposal.replaces) : null;
+          const match = proposal.replaces ? findItem(content, proposal.replaces, proposal.group) : null;
           const named = proposal.group ? sectionByName(sections, proposal.group) : null;
-          // When / Why only for a line that lands among the rules.
+          // When / Why only for a line that lands among the rules; the owner may pick another section.
+          const lines = { rules: formatRule(proposal, memLang, true), other: formatRule(proposal, memLang, false) };
           const rules = proposal.kind === "add" ? (named?.rules ?? true) : match ? match.n !== null : true;
           return {
             ...proposal,
             target,
             section: rulesSectionTitle(target, memLang),
-            line: formatRule(proposal, memLang, rules),
-            groups: groupsOf(content),
+            line: rules ? lines.rules : lines.other,
+            lines,
+            groups: groupsOf(content, proposal.group),
             group: named?.path ?? defaultGroup(content),
             match: match && { path: match.path, n: match.n, text: match.text },
             similar: proposal.kind === "add" ? similarRule(content, proposal.rule) : null,
@@ -984,8 +987,8 @@ async function api(
         kind === "add"
           ? null
           : wanted
-            ? sectionsOf(content).flatMap((s) => s.items).find((i) => i.text === wanted)
-            : findItem(content, found.proposal.replaces ?? "");
+            ? sectionsOf(content).flatMap(linesOf).find((i) => i.text === wanted)
+            : findItem(content, found.proposal.replaces ?? "", found.proposal.group);
       if (kind !== "add" && !item) throw new HttpError(409, "ruleGone");
       // When / Why only for a line that lands among the rules.
       const rules = item ? item.n !== null : ((group ? sectionByName(sectionsOf(content), group) : null)?.rules ?? true);

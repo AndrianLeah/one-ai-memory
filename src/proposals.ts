@@ -280,6 +280,16 @@ export function insertRule(content: string, path: string, rule: string, lang: La
 const RULES_HEADING = /^(?:regole|rules)\b|\brules$/i;
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const MARKER = /^((?:[-*+]|\d+\.)\s+)(.*)$/;
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_RULE = /^\s*\|(?:\s*:?-+:?\s*\|)+\s*$/;
+
+/** A line as a table row like `like` (its indent): "a · b" or "| a | b |" → "| a | b |". */
+function tableRow(line: string, like: string): string {
+  const cells = plainLine(line)
+    .split(" · ")
+    .map((cell) => cell.trim().replace(/(?<!\\)\|/g, "\\|"));
+  return `${/^\s*/.exec(like)![0]}| ${cells.join(" | ")} |`;
+}
 
 /** One top-level list item: lines [start, end) of the note, and its text without the marker. */
 export interface Item {
@@ -290,7 +300,7 @@ export interface Item {
   n: number | null;
 }
 
-/** A heading, with the list items of its own (up to the next heading). */
+/** A heading, with the list items and table rows of its own (up to the next heading). */
 export interface Section {
   /** "Global rules › Answers": the headings above it, without the note's title (#). */
   path: string;
@@ -301,6 +311,8 @@ export interface Section {
   /** Under a rules heading, or one itself. */
   rules: boolean;
   items: Item[];
+  /** The body rows of its tables (not the header), as items with their cells joined: "a · b". Never rules. */
+  rows: Item[];
 }
 
 export function sectionsOf(content: string): Section[] {
@@ -339,10 +351,16 @@ export function sectionsOf(content: string): Section[] {
         end: lines.length,
         rules: rulesDepth > 0,
         items: [],
+        rows: [],
       });
       continue;
     }
     const section = sections[sections.length - 1];
+    if (section && TABLE_ROW.test(line)) {
+      // Not the |---| line, nor the header above it.
+      if (!TABLE_RULE.test(line) && !TABLE_RULE.test(lines[i + 1] ?? "")) section.rows.push({ start: i, end: i + 1, text: plainLine(line), n: null });
+      continue;
+    }
     const item = MARKER.exec(line);
     if (!section || !item) continue;
     // The item goes on over indented lines (a wrapped line, a nested list) and lazy continuations.
@@ -373,12 +391,25 @@ function likeness(a: string, b: string): number {
   return shared / (new Set([...wa, ...wb]).size || 1);
 }
 
-/** The line a proposal changes or removes: the same text, its start, or nearly the same words. */
-export function findItem(content: string, text: string): (Item & { path: string }) | null {
+/** A section's list items and table rows, in the note's order. */
+export const linesOf = (section: Section): Item[] => [...section.items, ...section.rows].sort((a, b) => a.start - b.start);
+
+/**
+ * The line a proposal changes or removes: the same text, its start, or nearly the same words.
+ * In the section the proposal names (and those under it) first, then anywhere in the note.
+ */
+export function findItem(content: string, text: string, within: string | null = null): (Item & { path: string }) | null {
+  const sections = sectionsOf(content);
+  const scope = within ? sectionByName(sections, within) : null;
+  const inScope = scope ? sections.filter((s) => s === scope || s.path.startsWith(`${scope.path} › `)) : [];
+  return (inScope.length ? bestItem(inScope, text) : null) ?? bestItem(sections, text);
+}
+
+function bestItem(sections: Section[], text: string): (Item & { path: string }) | null {
   let best: (Item & { path: string }) | null = null;
   let score = 0.6;
-  for (const section of sectionsOf(content)) {
-    for (const item of section.items) {
+  for (const section of sections) {
+    for (const item of linesOf(section)) {
       const s = likeness(item.text, text);
       if (s > score || (s === score && !best)) {
         best = { ...item, path: section.path };
@@ -391,7 +422,7 @@ export function findItem(content: string, text: string): (Item & { path: string 
 
 /** Whether a note already says this (the same words, give or take punctuation and "When/Why"). */
 export function alreadySays(content: string, text: string): boolean {
-  return sectionsOf(content).some((section) => section.items.some((item) => likeness(item.text, text) >= 0.9));
+  return sectionsOf(content).some((section) => linesOf(section).some((item) => likeness(item.text, text) >= 0.9));
 }
 
 /** The rule a new one looks like, so the owner can change that one instead of adding a near-duplicate. */
@@ -424,22 +455,36 @@ export function defaultGroup(content: string): string | null {
   return ([...rules].reverse().find((s) => s.items.length) ?? rules[0])?.path ?? null;
 }
 
-/** The sections a line can go in: the rules and their groups, and every other section with a list. */
-export function groupsOf(content: string): Array<{ path: string; rules: boolean; items: Array<{ n: number | null; text: string }> }> {
-  return sectionsOf(content)
-    .filter((s) => s.rules || s.items.length)
-    .map((s) => ({ path: s.path, rules: s.rules, items: s.items.map(({ n, text }) => ({ n, text })) }));
+/**
+ * The sections a line can go in: the rules and their groups, every other section with a list or a table,
+ * and the one a proposal names (`also`) even while it is empty.
+ */
+export function groupsOf(
+  content: string,
+  also: string | null = null,
+): Array<{ path: string; rules: boolean; items: Array<{ n: number | null; text: string }> }> {
+  const sections = sectionsOf(content);
+  const named = also ? sectionByName(sections, also) : null;
+  return sections
+    .filter((s) => s.rules || s.items.length || s.rows.length || s === named)
+    .map((s) => ({ path: s.path, rules: s.rules, items: linesOf(s).map(({ n, text }) => ({ n, text })) }));
 }
 
-/** Adds a line at the end of the named section's list; without one (or not found), as insertRule does. */
+/**
+ * Adds a line at the end of the named section's list, or as a row of its table when it has no list;
+ * without a section (or not found), as insertRule does.
+ */
 export function insertLine(content: string, path: string, line: string, group: string | null, lang: Lang = "it"): string {
   const section = group ? sectionByName(sectionsOf(content), group) : null;
   if (!section) return insertRule(content, path, line, lang);
   const lines = content.replace(/\s+$/, "").split("\n");
   const item = `- ${unmarked(line)}`;
   const last = section.items[section.items.length - 1];
+  const row = section.rows[section.rows.length - 1];
   if (last) {
     lines.splice(last.end, 0, item);
+  } else if (row) {
+    lines.splice(row.end, 0, tableRow(line, lines[row.start]!));
   } else {
     let at = Math.min(section.end, lines.length) - 1;
     while (at > section.line && !lines[at]!.trim()) at--;
@@ -449,11 +494,12 @@ export function insertLine(content: string, path: string, line: string, group: s
   return `${lines.join("\n")}\n`;
 }
 
-/** Puts a new text in place of an item, keeping its list marker. */
+/** Puts a new text in place of an item, keeping its list marker; a table row stays a row. */
 export function replaceItem(content: string, item: Item, line: string): string {
   const lines = content.split("\n");
-  const marker = MARKER.exec(lines[item.start] ?? "")?.[1] ?? "- ";
-  lines.splice(item.start, item.end - item.start, `${marker}${unmarked(line)}`);
+  const current = lines[item.start] ?? "";
+  const marker = MARKER.exec(current)?.[1] ?? "- ";
+  lines.splice(item.start, item.end - item.start, TABLE_ROW.test(current) ? tableRow(line, current) : `${marker}${unmarked(line)}`);
   return lines.join("\n");
 }
 

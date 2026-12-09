@@ -12,7 +12,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp, handleTokenMcp } from "../src/mcp.ts";
 import { hashToken, MAX_TOKENS } from "../src/tokens.ts";
-import { findItem, formatRule, insertLine, insertRule, parseProposals, removeItem, rulesOf, sectionsOf, similarRule } from "../src/proposals.ts";
+import { findItem, formatRule, groupsOf, insertLine, insertRule, parseProposals, removeItem, rulesOf, sectionsOf, similarRule } from "../src/proposals.ts";
 import { engineOf, QUIET_MS, type SemanticDeps } from "../src/semantic.ts";
 import { createSession, handleWeb, isWebRoute, type WebEnv } from "../src/web.ts";
 import { FakeGitHub, FakeKV, fakeEmbedder } from "./helpers.ts";
@@ -421,6 +421,59 @@ describe("proposals that change, remove or place a line", () => {
     );
     assert.equal(formatRule({ rule: "- Usa pnpm", when: "sempre", why: null }, "it", false), "Usa pnpm");
     assert.equal(insertLine(GROUPED, "context.md", "- Niente emoji.", "Risposte"), GROUPED.replace("- Sii conciso.\n", "- Sii conciso.\n- Niente emoji.\n"));
+  });
+
+  it("changes, removes and adds the rows of a table, and prefers the line in the section the proposal names", async () => {
+    const MAP = "\n## Mappa della memoria\n\n| Cosa | Dove |\n|---|---|\n| Lezioni tecniche | `lezioni.md`, con memory_append |\n| Regole | `context.md` |\n";
+    const content = GROUPED.replace("- Sii conciso.\n", "- Sii conciso.\n- Le lezioni tecniche vanno in lezioni.md con memory_append.\n") + MAP;
+    const query = "Lezioni tecniche vanno in lezioni.md con memory_append";
+    assert.equal(findItem(content, query)?.n, 3);
+    assert.deepEqual(findItem(content, query, "Mappa della memoria"), {
+      start: 24,
+      end: 25,
+      text: "Lezioni tecniche · `lezioni.md`, con memory_append",
+      n: null,
+      path: "Mappa della memoria",
+    });
+    assert.equal(findItem(content, "Rispondi in italiano", "Mappa della memoria")?.n, 1);
+    // The section a proposal names is offered, and so pre-selected, even while it is empty.
+    assert.equal(groupsOf(GROUPED).some((g) => g.path === "Chi sono"), false);
+    assert.deepEqual(groupsOf(GROUPED, "Chi sono")[0], { path: "Chi sono", rules: false, items: [] });
+
+    github.externalEdit("context.md", content);
+    github.externalEdit(
+      "proposte.md",
+      "# Proposte di regole\n\n### 2026-12-09 · Claude\n\n- Regola: | Lezioni tecniche | `lezioni.md`; il web in `lezioni-web.md` |\n" +
+        "- Sostituisce: | Lezioni tecniche | `lezioni.md`, con memory_append |\n- Sezione: Mappa della memoria\n- Quando: aggiungendo una lezione\n\n" +
+        "### 2026-12-09 · Codex\n\n- Regola: | Proposte | `proposte.md` |\n- Sezione: Mappa della memoria\n- Perché: manca\n\n" +
+        "### 2026-12-09 · ChatGPT\n\n- Togli: | Regole | `context.md` |\n",
+    );
+    const { data } = await web("GET", "/api/proposals");
+    const [change, add, remove] = data.pending;
+    assert.deepEqual(change.match, { path: "Mappa della memoria", n: null, text: "Lezioni tecniche · `lezioni.md`, con memory_append" });
+    assert.equal(change.line, "Lezioni tecniche · `lezioni.md`; il web in `lezioni-web.md`");
+    assert.deepEqual(change.lines, {
+      rules: "Lezioni tecniche · `lezioni.md`; il web in `lezioni-web.md`. Quando: aggiungendo una lezione.",
+      other: "Lezioni tecniche · `lezioni.md`; il web in `lezioni-web.md`",
+    });
+    assert.deepEqual([add.group, add.line], ["Mappa della memoria", "Proposte · `proposte.md`"]);
+    assert.deepEqual(remove.match?.text, "Regole · `context.md`");
+    assert.deepEqual(data.pending[0].groups.find((g: { path: string }) => g.path === "Mappa della memoria"), {
+      path: "Mappa della memoria",
+      rules: false,
+      items: [
+        { n: null, text: "Lezioni tecniche · `lezioni.md`, con memory_append" },
+        { n: null, text: "Regole · `context.md`" },
+      ],
+    });
+
+    assert.equal((await web("POST", "/api/proposals/approve", { id: change.id, replaces: change.match.text })).status, 200);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: add.id })).status, 200);
+    assert.equal((await web("POST", "/api/proposals/approve", { id: remove.id })).status, 200);
+    assert.equal(
+      github.text("context.md"),
+      content.replace(MAP, "\n## Mappa della memoria\n\n| Cosa | Dove |\n|---|---|\n| Lezioni tecniche | `lezioni.md`; il web in `lezioni-web.md` |\n| Proposte | `proposte.md` |\n"),
+    );
   });
 
   it("refuses to change a line that is gone, and can add it as a new rule instead", async () => {

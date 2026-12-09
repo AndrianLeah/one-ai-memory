@@ -187,7 +187,10 @@ export interface PendingProposal {
   body: string;
   /** The rules section's title, for a file that has none yet. */
   section: string;
+  /** The line as it lands where the proposal says. */
   line: string;
+  /** The line among the rules (with When / Why), and in any other list or table (the text alone). */
+  lines: { rules: string; other: string };
   groups: RuleGroup[];
   /** change, remove: the line found in the file; null when it is gone. */
   match: { path: string; n: number | null; text: string } | null;
