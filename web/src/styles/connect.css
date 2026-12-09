@@ -11,6 +11,29 @@
   container-type: inline-size;
 }
 
+/* The message for a new chat, for any app already connected: ruled in the accent ink, above the list. */
+.client-onboard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  padding: var(--space-1) 0 var(--space-1) var(--space-6);
+  border-left: 2px solid var(--accent);
+}
+
+.client-onboard-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--text-secondary);
+  font: var(--type-ui);
+}
+
+.client-onboard-title {
+  color: var(--text-primary);
+  font: var(--type-panel);
+}
+
 /* The apps in the library's column, the guide beside them; a hairline above both. */
 .client-layout {
   display: grid;
@@ -456,6 +479,7 @@ pre.client-snippet-text {
 .client-snippet-prose .client-snippet-text {
   font: var(--type-ui);
   overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .btn.client-copy {

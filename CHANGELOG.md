@@ -28,7 +28,8 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - The preview of a proposal follows the section you pick: it adds or drops "When: … Why: …", and approving writes exactly the line it shows.
 - Connect an assistant is simpler: pick your assistant (Claude, ChatGPT, Gemini, GitHub Copilot or another app), then where you use it. Each guide is a few numbered steps, with today's alternatives folded under "Prefer to do it by hand?", and it ends by telling you when the connection works.
 - Each cloud agent has its own guide, in that app's own words: Codex cloud, Claude Code on the web, Antigravity's remote agents, Copilot's cloud agent and any other one. The token is created in the guide itself, and the block for AGENTS.md says to commit and push it, since a cloud agent reads the repository, not your computer.
-- Copilot CLI has its own guide, and the line for your preferences is now a step of the guides that need it.
+- A message to paste into a new chat, at the top of the page and at the end of each guide, makes the assistant load your memory, add the line that keeps it on to its own instructions (or tell you where to paste it) and say what it knows about you, so you see it works.
+- Copilot CLI has its own guide.
 
 ### Italiano
 
@@ -37,7 +38,8 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 - L'anteprima di una proposta segue la sezione che scegli: aggiunge o toglie "Quando: … Perché: …", e approvare scrive esattamente la riga che mostra.
 - Collegare un assistente è più semplice: scegli il tuo assistente (Claude, ChatGPT, Gemini, GitHub Copilot o un'altra app), poi dove lo usi. Ogni guida è fatta di pochi passaggi numerati, con le alternative di oggi raccolte sotto "Preferisci farlo a mano?", e alla fine ti dice quando il collegamento funziona.
 - Ogni agente nel cloud ha la sua guida, con le parole della sua app: Codex cloud, Claude Code sul web, gli agenti remoti di Antigravity, l'agente nel cloud di Copilot e qualsiasi altro. Il token si crea nella guida stessa, e il blocco per AGENTS.md dice di fare commit e push, perché un agente nel cloud legge il repository, non il tuo computer.
-- Copilot CLI ha la sua guida, e la riga per le tue preferenze ora è un passaggio delle guide che ne hanno bisogno.
+- Un messaggio da incollare in una nuova chat, in cima alla pagina e alla fine di ogni guida, fa caricare la memoria all'assistente, gli fa aggiungere alle sue istruzioni la riga che la tiene attiva (o dire dove incollarla) e dire cosa sa di te, così vedi che funziona.
+- Copilot CLI ha la sua guida.
 
 ## 0.8.0 - 2026-12-08
 

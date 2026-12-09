@@ -8,7 +8,7 @@ import { parseTar, readTarGz } from "../src/tar.ts";
 import { calledTools } from "../src/mcp.ts";
 import { stripJsonc } from "../src/update.ts";
 import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
-import { agentsMd, CLIENTS, clientById, GROUPS, isClientId, placesOf, type Translate } from "../web/src/clients.ts";
+import { agentsMd, CLIENTS, clientById, GROUPS, isClientId, onboardMessage, placesOf, type Translate } from "../web/src/clients.ts";
 import { connectEn } from "../web/src/i18n/messages/connect.en.ts";
 import { connectIt } from "../web/src/i18n/messages/connect.it.ts";
 import { buildTar, gzip } from "./helpers.ts";
@@ -273,6 +273,18 @@ describe("the guides in Connect an assistant", () => {
       assert.equal(guide.steps.some((step) => step.uses), guide.check === "token");
     });
   }
+
+  it("ends every guide for an app on your computer or the web with the message for a new chat", () => {
+    const message = onboardMessage(t);
+    assert.match(message, /memory_context/);
+    assert.ok(message.includes((connectEn as Record<string, string>)["connect.prefs.instruction"]!), "it quotes the line for the instructions");
+    for (const client of CLIENTS) {
+      const steps = client.guide("https://m.test/mcp", t).steps;
+      const last = steps.at(-1)!.copy?.at(-1)?.value;
+      const cloud = client.guide("https://m.test/mcp", t).check !== "new";
+      assert.equal(last === message, !cloud, client.id);
+    }
+  });
 
   it("groups every app under an assistant, with tabs only within one", () => {
     assert.deepEqual(new Set(CLIENTS.map((client) => client.group)), new Set(GROUPS));

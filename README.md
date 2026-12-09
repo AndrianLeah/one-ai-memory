@@ -76,7 +76,7 @@ Prefer the terminal, or a setup without the guided steps? See [Technical details
 
 ## Connect your assistants
 
-In the web interface, **Connections → Connect an assistant** lists the apps by assistant (Claude, ChatGPT, Gemini, GitHub Copilot, other apps) and where you use them. Each guide is a few steps, often with an optional line for the app's settings so the assistant loads the memory at the start of every chat, and it tells you when the connection works. The first time, a page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
+In the web interface, **Connections → Connect an assistant** lists the apps by assistant (Claude, ChatGPT, Gemini, GitHub Copilot, other apps) and where you use them. Each guide is a few steps and tells you when the connection works. Then a message to paste into a new chat, also at the top of the page, makes the assistant load the memory, keep it on for every chat (it adds a line to its own instructions, or tells you where to paste it) and say what it knows about you. The first time, a page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
 
 - **Claude** (web, desktop, phone): once per account; Claude Code on the same account picks it up.
 - **ChatGPT**: on the web only. Read and write on Business, Enterprise and Edu; read only on Pro.

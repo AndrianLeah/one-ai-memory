@@ -176,9 +176,7 @@ const files = {
   copilot: "~/.copilot/mcp-config.json",
   lmstudio: "mcp.json",
   codex: "~/.codex/config.toml",
-  codexAgents: "~/.codex/AGENTS.md",
   antigravity: "~/.gemini/config/mcp_config.json",
-  gemini: "~/.gemini/GEMINI.md",
   zed: "settings.json",
 };
 
@@ -258,7 +256,17 @@ const delegateStep = (t: Translate, app: string, message: string): Step => ({
   copy: [{ value: message, prose: true, primary: true }],
 });
 
-/** The optional last step: the custom instruction, pasted where the app keeps it. */
+/**
+ * The message to paste into a new chat once an app is connected: the agent loads the memory,
+ * writes the custom instruction into its own instructions file (or says where to paste it),
+ * and says what it now knows. The same for every app; at the top of the page and as the last
+ * step of every guide for an app on your computer or on the web.
+ */
+export const onboardMessage = (t: Translate) => t("connect.onboard.message", { instruction: t("connect.prefs.instruction") });
+
+const onboardStep = (t: Translate): Step => ({ title: t("connect.onboard.step"), text: t("connect.onboard.text"), copy: [{ value: onboardMessage(t), prose: true }] });
+
+/** A cloud session's optional last step: the custom instruction, committed where the agent reads it. */
 const prefsStep = (t: Translate, title: Text, text: Text): Step => ({ title, text, copy: [{ value: t("connect.prefs.instruction"), prose: true }] });
 
 const prefsIn = (t: Translate, file: string) => rich(t("connect.prefs.titleIn"), { file });
@@ -298,7 +306,7 @@ export const CLIENTS: readonly Client[] = [
         openStep(t, "Claude", t("connect.claude.add"), t("connect.addTo", { app: "Claude" }), links.claude(url)),
         { title: t("connect.claude.step2"), text: t("connect.claude.step2Text") },
         { title: t("connect.signIn"), text: t("connect.signInText") },
-        prefsStep(t, t("connect.prefs.title"), t("connect.claude.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       manual: [{ label: t("connect.address"), snippets: [url] }],
@@ -328,6 +336,7 @@ export const CLIENTS: readonly Client[] = [
         ),
         { title: rich(t("connect.claudeCode.mcp"), { cmd: commands.claudeCodeLogin }), text: t("connect.claudeCode.mcpText") },
         { title: t("connect.claudeCode.reopen"), text: t("connect.claudeCode.reopenText") },
+        onboardStep(t),
       ],
       check: "new",
       manual: [
@@ -376,7 +385,7 @@ export const CLIENTS: readonly Client[] = [
         { title: t("connect.chatgpt.step1"), text: t("connect.chatgpt.step1Text"), action: { label: t("connect.chatgpt.action"), href: links.chatgpt } },
         { title: t("connect.chatgpt.step2"), text: t("connect.chatgpt.step2Text"), copy: [{ value: url }] },
         { title: t("connect.chatgpt.step3"), text: t("connect.chatgpt.step3Text") },
-        prefsStep(t, t("connect.prefs.title"), t("connect.chatgpt.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       note: { lead: t("connect.chatgpt.notePlans"), lines: [t("connect.chatgpt.noteWeb")] },
@@ -395,7 +404,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         delegateStep(t, "Codex", t("connect.codex.delegate", { url, command: commands.codex(url), login: commands.codexLogin })),
         { title: t("connect.signIn"), text: t("connect.browserSignIn", { app: "Codex", example: "Codex" }) },
-        prefsStep(t, prefsIn(t, "AGENTS.md"), rich(t("connect.codex.prefs"), { file: files.codexAgents })),
+        onboardStep(t),
       ],
       check: "new",
       manual: [
@@ -443,7 +452,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         delegateStep(t, t("connect.gemini.agent"), t("connect.gemini.delegate", { url, command: commands.gemini(url), file: files.antigravity })),
         { title: t("connect.signIn"), text: rich(t("connect.gemini.signIn"), { cmd: commands.geminiLogin }) },
-        prefsStep(t, prefsIn(t, "GEMINI.md"), rich(t("connect.gemini.prefs"), { file: files.gemini })),
+        onboardStep(t),
       ],
       check: "new",
       manual: [
@@ -492,7 +501,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         openStep(t, "VS Code", "Install", t("connect.addTo", { app: "VS Code" }), links.vscode(url)),
         allowStep(t, "VS Code"),
-        prefsStep(t, t("connect.copilot.prefsTitle"), t("connect.copilot.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       manual: [{ label: t("connect.address"), snippets: [url] }],
@@ -512,7 +521,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         delegateStep(t, "Copilot CLI", t("connect.copilotCli.delegate", { url, command: commands.copilot(url) })),
         { title: t("connect.signIn"), text: t("connect.browserSignIn", { app: "Copilot CLI", example: "Copilot CLI" }) },
-        prefsStep(t, t("connect.copilot.prefsTitle"), t("connect.copilot.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       manual: [
@@ -563,7 +572,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         openStep(t, t("connect.cursor.editor"), "Install", t("connect.cursor.action"), links.cursor(url)),
         allowStep(t, "Cursor"),
-        prefsStep(t, t("connect.cursor.prefsTitle"), t("connect.cursor.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       manual: [
@@ -586,7 +595,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         openStep(t, "LM Studio", "Install", t("connect.addTo", { app: "LM Studio" }), links.lmstudio(url)),
         allowStep(t, "LM Studio"),
-        prefsStep(t, t("connect.lmstudio.prefsTitle"), t("connect.lmstudio.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       manual: [{ label: orFile(t, files.lmstudio), snippets: [configs.generic(url)] }],
@@ -631,7 +640,7 @@ export const CLIENTS: readonly Client[] = [
       steps: [
         { title: t("connect.other.step1"), text: t("connect.other.step1Text"), copy: [{ value: url, primary: true }] },
         { title: t("connect.allowStep"), text: t("connect.other.step2Text") },
-        prefsStep(t, t("connect.prefs.title"), t("connect.other.prefs")),
+        onboardStep(t),
       ],
       check: "new",
       manual: [

@@ -16,6 +16,7 @@ import {
   DEFAULT_CLIENT,
   GROUPS,
   isClientId,
+  onboardMessage,
   placesOf,
   type Step,
   type Text,
@@ -82,6 +83,7 @@ export function ClientPicker({ mcpUrl }: { mcpUrl: string }) {
   const [selected, select] = useSelectedClient();
   const listRef = useRef<HTMLElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
+  const onboardId = useId();
   const client = clientById(selected);
 
   /** A row of the list, or a tab of the guide: `fromList` brings the guide into view on one-column screens. */
@@ -99,6 +101,17 @@ export function ClientPicker({ mcpUrl }: { mcpUrl: string }) {
 
   return (
     <div className="client-picker">
+      {/* For any app already connected: one message makes it load the memory, keep it on and show that it works. */}
+      <section className="client-onboard" aria-labelledby={onboardId}>
+        <div className="client-onboard-text">
+          <h2 id={onboardId} className="client-onboard-title">
+            {t("connect.onboard.title")}
+          </h2>
+          <p>{t("connect.onboard.text")}</p>
+        </div>
+        <Snippet value={onboardMessage(t)} prose primary />
+      </section>
+
       <div className="client-layout">
         <nav ref={listRef} className="card client-list" aria-label={t("connect.listLabel")}>
           {GROUPS.map((group) => (

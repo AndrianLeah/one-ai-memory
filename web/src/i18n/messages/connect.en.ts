@@ -41,8 +41,12 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.orFile": "Or add it to the file {path}",
   "connect.address": "The memory's address",
 
-  // ---- the optional custom instruction ----
-  "connect.prefs.title": "Optional: one line in your preferences",
+  // ---- the message to paste into a new chat, and the custom instruction it writes ----
+  "connect.onboard.title": "Already connected? Paste this into a new chat",
+  "connect.onboard.step": "Paste this into a new chat",
+  "connect.onboard.text": "The assistant loads your memory, keeps it on for every chat and tells you what it knows about you.",
+  "connect.onboard.message":
+    "I've just connected you to One AI Memory, my memory shared across assistants.\n1. Call memory_context now and follow the rules it returns.\n2. Make it permanent: if you can edit your own instructions file (CLAUDE.md, AGENTS.md, GEMINI.md…), add this line unless it's already there: “{instruction}” If you can't, tell me exactly where to paste it in your settings.\n3. Then tell me in one sentence what you now know about me, so I can see it works.",
   "connect.prefs.titleIn": "Optional: one line in {file}",
   "connect.prefs.instruction":
     "At the start of every conversation, call the memory_context tool from my memory and follow the rules it returns.",
@@ -86,7 +90,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.claude.add": "Add",
   "connect.claude.step2": "Name the connection and press “Allow”",
   "connect.claude.step2Text": "For example “Claude work”: you'll see that name next to every change it makes.",
-  "connect.claude.prefs": "Paste it into Claude, in Settings › Profile: then it checks the memory even when you don't ask.",
   "connect.claude.noteAccounts": "Two Claude accounts? Repeat with the other one: each account is a connection of its own, with its own name.",
   "connect.claude.noteCode": "Claude Code finds the connection by itself if you use it with the same account.",
   "connect.claude.noteNoForm":
@@ -106,7 +109,7 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
     "Then type {cmd} in Claude Code and pick memory. Your browser opens: give the connection a name, such as “Claude Code”, press “Allow” and sign in with GitHub.",
   "connect.claudeCode.plugin": "Then add the plugin, so Claude Code reads the memory by itself",
   "connect.claudeCode.note": "Already connected Claude with the account you use in Claude Code? Then Claude Code finds the connection by itself.",
-  "connect.claudeCode.node": "The plugin needs Node.js. With the plugin you don't need the line in your preferences.",
+  "connect.claudeCode.node": "The plugin needs Node.js.",
 
   // ---- Claude Code on the web ----
   "connect.claudeCodeWeb.name": "Claude Code on the web",
@@ -129,8 +132,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.chatgpt.step2Text": "Fill in the form: name “One AI Memory”, OAuth authentication and this address.",
   "connect.chatgpt.step3": "Press “Create” and install the plugin",
   "connect.chatgpt.step3Text": "Accept the warning. Then give the connection a name, such as “ChatGPT”, press “Allow” and sign in with GitHub.",
-  "connect.chatgpt.prefs":
-    "Paste it into ChatGPT, in Settings › Personalization › Custom instructions: then it checks the memory even when you don't ask.",
   "connect.chatgpt.notePlans": "Full read and write access needs a Business, Enterprise or Edu plan: on Pro, ChatGPT can only read.",
   "connect.chatgpt.noteWeb": "It works on the web only, not in the mobile app.",
 
@@ -139,7 +140,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.codex.desc": "The terminal, the editor extension and the ChatGPT app share one configuration: set it up once.",
   "connect.codex.delegate":
     "Add the remote MCP server “memory” at {url} to your user configuration: run {command}, then {login}. Tell me when I need to sign in with GitHub.",
-  "connect.codex.prefs": "Paste it into the file {file}: then Codex checks the memory even when you don't ask.",
 
   // ---- Codex cloud ----
   "connect.codexCloud.sub": "In the cloud",
@@ -155,7 +155,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.gemini.delegate":
     "Add the remote MCP server “memory” at {url} to your user configuration: in Gemini CLI run {command}; in Antigravity add it to {file} under the serverUrl key. Then tell me how to sign in with GitHub.",
   "connect.gemini.signIn": "In Gemini CLI type {cmd}, in Antigravity follow its prompt: give the connection a name, press “Allow” and sign in with GitHub.",
-  "connect.gemini.prefs": "Paste it into the file {file}: then it checks the memory even when you don't ask.",
   "connect.gemini.then": "Then, inside Gemini CLI, type {cmd} and sign in with GitHub.",
   "connect.gemini.file": "For Antigravity, in the file {path}",
   "connect.gemini.note": "Google has moved personal plans from Gemini CLI to Antigravity.",
@@ -168,10 +167,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.antigravityCloud.step2": "Add the network secret",
   "connect.antigravityCloud.step2Text":
     "In Antigravity: Project Settings › Environment › Network secrets › Add secret. Type “Bearer token”, host {host}, the token as its value.",
-
-  // ---- GitHub Copilot ----
-  "connect.copilot.prefsTitle": "Optional: one line in Copilot's instructions",
-  "connect.copilot.prefs": "Paste it into Copilot's custom instructions: then it checks the memory even when you don't ask.",
 
   // ---- VS Code ----
   "connect.vscode.sub": "In the editor",
@@ -198,16 +193,12 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.cursor.desc": "One click in the editor, or one command in the terminal with Grok Build.",
   "connect.cursor.editor": "the editor",
   "connect.cursor.action": "Add to your editor",
-  "connect.cursor.prefsTitle": "Optional: one line in the rules",
-  "connect.cursor.prefs": "Paste it into Cursor, in Settings › Rules, among the user rules: then it checks the memory even when you don't ask.",
   "connect.cursor.grok": "With Grok Build, one command in the terminal",
   "connect.cursor.note": "Cursor is now called Grok Build: these steps work under either name.",
 
   // ---- LM Studio ----
   "connect.lmstudio.sub": "Local models",
   "connect.lmstudio.desc": "The models you run on your own computer read and write the same memory too.",
-  "connect.lmstudio.prefsTitle": "Optional: one line in the system prompt",
-  "connect.lmstudio.prefs": "Paste it into the model's system prompt: then it checks the memory even when you don't ask.",
   "connect.lmstudio.note": "Pick a model that can use tools: the others can't see the memory.",
 
   // ---- another cloud agent (a token instead of OAuth) ----
@@ -239,7 +230,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.other.step1": "Copy the memory's address",
   "connect.other.step1Text": "Paste it wherever the app asks for the address of a remote MCP server.",
   "connect.other.step2Text": "The first time the app connects, give the connection a name and press “Allow”.",
-  "connect.other.prefs": "Paste it into the app's custom instructions: then it checks the memory even when you don't ask.",
   "connect.other.json": "If the app uses a JSON file",
   "connect.other.devin": "Devin, in the terminal",
   "connect.other.zed": "Zed, in the file {path}",

@@ -39,8 +39,12 @@ export const connectIt = {
   "connect.orFile": "Oppure scrivilo nel file {path}",
   "connect.address": "L'indirizzo della memoria",
 
-  // ---- the optional custom instruction ----
-  "connect.prefs.title": "Facoltativo: una riga nelle tue preferenze",
+  // ---- the message to paste into a new chat, and the custom instruction it writes ----
+  "connect.onboard.title": "Già collegato? Incolla questo in una nuova chat",
+  "connect.onboard.step": "Incolla questo in una nuova chat",
+  "connect.onboard.text": "L'assistente carica la tua memoria, la tiene attiva in ogni chat e ti dice cosa sa di te.",
+  "connect.onboard.message":
+    "Ti ho appena collegato a One AI Memory, la mia memoria condivisa tra assistenti.\n1. Chiama subito memory_context e segui le regole che ti restituisce.\n2. Rendilo permanente: se puoi modificare il tuo file di istruzioni (CLAUDE.md, AGENTS.md, GEMINI.md…), aggiungi questa riga, se non c'è già: «{instruction}» Se non puoi, dimmi esattamente dove incollarla nelle tue impostazioni.\n3. Poi dimmi in una frase cosa sai ora di me, così vedo che funziona.",
   "connect.prefs.titleIn": "Facoltativo: una riga in {file}",
   "connect.prefs.instruction":
     "All'inizio di ogni conversazione chiama lo strumento memory_context della mia memoria e segui le regole che restituisce.",
@@ -84,7 +88,6 @@ export const connectIt = {
   "connect.claude.add": "Aggiungi",
   "connect.claude.step2": "Dai un nome al collegamento e premi «Consenti»",
   "connect.claude.step2Text": "Per esempio «Claude lavoro»: lo rivedrai accanto a ogni modifica che fa.",
-  "connect.claude.prefs": "Incollala in Claude, in Impostazioni › Profilo: così consulta la memoria anche quando non glielo chiedi.",
   "connect.claude.noteAccounts": "Hai due account Claude? Ripeti con l'altro: ogni account è un collegamento a sé, con il suo nome.",
   "connect.claude.noteCode": "Claude Code, se usi lo stesso account, trova il collegamento da solo.",
   "connect.claude.noteNoForm":
@@ -104,7 +107,7 @@ export const connectIt = {
     "Poi scrivi {cmd} in Claude Code e scegli memory. Si apre il browser: dai un nome al collegamento, per esempio «Claude Code», premi «Consenti» ed entra con GitHub.",
   "connect.claudeCode.plugin": "Poi aggiungi il plugin, così Claude Code legge la memoria da solo",
   "connect.claudeCode.note": "Hai già collegato Claude con l'account che usi in Claude Code? Allora Claude Code trova il collegamento da solo.",
-  "connect.claudeCode.node": "Il plugin richiede Node.js. Con il plugin la riga nelle preferenze non serve.",
+  "connect.claudeCode.node": "Il plugin richiede Node.js.",
 
   // ---- Claude Code sul web ----
   "connect.claudeCodeWeb.name": "Claude Code sul web",
@@ -130,8 +133,6 @@ export const connectIt = {
   "connect.chatgpt.step3": "Premi «Create» e installa il plugin",
   "connect.chatgpt.step3Text":
     "Accetta l'avviso. Poi dai un nome al collegamento, per esempio «ChatGPT», premi «Consenti» ed entra con GitHub.",
-  "connect.chatgpt.prefs":
-    "Incollala in ChatGPT, in Impostazioni › Personalizzazione › Istruzioni personalizzate: così consulta la memoria anche quando non glielo chiedi.",
   "connect.chatgpt.notePlans": "Lettura e scrittura complete solo con i piani Business, Enterprise ed Edu: con Pro, ChatGPT può solo leggere.",
   "connect.chatgpt.noteWeb": "Funziona sul web, non nell'app per telefono.",
 
@@ -140,7 +141,6 @@ export const connectIt = {
   "connect.codex.desc": "Terminale, estensione per l'editor e app ChatGPT usano la stessa configurazione: basta una volta.",
   "connect.codex.delegate":
     "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: esegui {command} e poi {login}. Dimmi quando devo entrare con GitHub.",
-  "connect.codex.prefs": "Incollala nel file {file}: così Codex consulta la memoria anche quando non glielo chiedi.",
 
   // ---- Codex cloud ----
   "connect.codexCloud.sub": "Nel cloud",
@@ -157,7 +157,6 @@ export const connectIt = {
   "connect.gemini.delegate":
     "Aggiungi alla tua configurazione utente il server MCP remoto «memory» all'indirizzo {url}: in Gemini CLI esegui {command}, in Antigravity aggiungilo al file {file} con la chiave serverUrl. Poi dimmi come entrare con GitHub.",
   "connect.gemini.signIn": "In Gemini CLI scrivi {cmd}, in Antigravity segui il suo invito: dai un nome al collegamento, premi «Consenti» ed entra con GitHub.",
-  "connect.gemini.prefs": "Incollala nel file {file}: così consulta la memoria anche quando non glielo chiedi.",
   "connect.gemini.then": "Poi, dentro Gemini CLI, scrivi {cmd} ed entra con GitHub.",
   "connect.gemini.file": "Per Antigravity, nel file {path}",
   "connect.gemini.note": "Google ha spostato i piani personali da Gemini CLI ad Antigravity.",
@@ -170,10 +169,6 @@ export const connectIt = {
   "connect.antigravityCloud.step2": "Aggiungi il segreto di rete",
   "connect.antigravityCloud.step2Text":
     "In Antigravity: Project Settings › Environment › Network secrets › Add secret. Tipo «Bearer token», host {host}, come valore il token.",
-
-  // ---- GitHub Copilot ----
-  "connect.copilot.prefsTitle": "Facoltativo: una riga nelle istruzioni di Copilot",
-  "connect.copilot.prefs": "Incollala nelle istruzioni personalizzate di Copilot: così consulta la memoria anche quando non glielo chiedi.",
 
   // ---- VS Code ----
   "connect.vscode.sub": "Nell'editor",
@@ -201,16 +196,12 @@ export const connectIt = {
   "connect.cursor.desc": "Nell'editor basta un clic; nel terminale, con Grok Build, un comando.",
   "connect.cursor.editor": "l'editor",
   "connect.cursor.action": "Aggiungi all'editor",
-  "connect.cursor.prefsTitle": "Facoltativo: una riga nelle regole",
-  "connect.cursor.prefs": "Incollala in Cursor, in Settings › Rules, tra le regole utente: così consulta la memoria anche quando non glielo chiedi.",
   "connect.cursor.grok": "Con Grok Build, un comando nel terminale",
   "connect.cursor.note": "Cursor ora si chiama Grok Build: queste istruzioni valgono con tutti e due i nomi.",
 
   // ---- LM Studio ----
   "connect.lmstudio.sub": "Modelli locali",
   "connect.lmstudio.desc": "Anche i modelli che fai girare sul tuo computer leggono e scrivono la stessa memoria.",
-  "connect.lmstudio.prefsTitle": "Facoltativo: una riga nel prompt di sistema",
-  "connect.lmstudio.prefs": "Incollala nel prompt di sistema del modello: così consulta la memoria anche quando non glielo chiedi.",
   "connect.lmstudio.note": "Scegli un modello che sappia usare gli strumenti (tool use): gli altri non vedono la memoria.",
 
   // ---- another cloud agent (a token instead of OAuth) ----
@@ -242,7 +233,6 @@ export const connectIt = {
   "connect.other.step1": "Copia l'indirizzo della memoria",
   "connect.other.step1Text": "Incollalo dove l'app chiede l'indirizzo di un server MCP remoto.",
   "connect.other.step2Text": "La prima volta che l'app si collega, dai un nome al collegamento e premi «Consenti».",
-  "connect.other.prefs": "Incollala nelle istruzioni personalizzate dell'app: così consulta la memoria anche quando non glielo chiedi.",
   "connect.other.json": "Se l'app usa un file JSON",
   "connect.other.devin": "Devin, nel terminale",
   "connect.other.zed": "Zed, nel file {path}",
