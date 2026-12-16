@@ -123,7 +123,7 @@ Open your server's address in any browser, phone included, and sign in with GitH
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.webp" width="100%" alt="The Settings page with protected files, the sensitive-data check, theme, language and where the memory lives">
+      <img src="docs/screenshots/settings.webp" width="100%" alt="The Settings page with protected files, the sensitive-data check, the size of notes, theme, language and where the memory lives">
       <br><sub><b>Settings</b>: protected files, sensitive-data check, theme</sub>
     </td>
     <td width="50%" valign="top">
