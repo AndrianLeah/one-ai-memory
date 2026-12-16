@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fromBase64, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
 import { findSecret, MemoryError, normalizePath, normalizePrefix, oneLine } from "../src/guard.ts";
@@ -11,8 +11,14 @@ import { stripJsonc } from "../src/update.ts";
 import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
 import { agentsMd, CLIENTS, clientById, GROUPS, isClientId, onboardMessage, placesOf, type Translate } from "../web/src/clients.ts";
 import { connectEn } from "../web/src/i18n/messages/connect.en.ts";
-import { connectIt } from "../web/src/i18n/messages/connect.it.ts";
 import { buildTar, gzip } from "./helpers.ts";
+
+/** Every language of "Connect an assistant", as its file says it. */
+const connectLanguages = await Promise.all(
+  readdirSync(new URL("../web/src/i18n/messages/", import.meta.url))
+    .filter((file) => file.startsWith("connect."))
+    .map(async (file) => [file.split(".")[1]!, Object.values(await import(`../web/src/i18n/messages/${file}`))[0] as Record<string, string>] as const),
+);
 
 describe("bytes", () => {
   it("computes git blob ids like git does", async () => {
@@ -255,9 +261,9 @@ describe("the AGENTS.md block for cloud agents", () => {
   /** The interface's t() over one dictionary (the real one needs a browser). */
   const translator = (dictionary: Record<string, string>) =>
     ((key: string, values: Record<string, string | number> = {}) =>
-      (dictionary[key] ?? key).replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match))) as unknown as Translate;
+      (dictionary[key] ?? (connectEn as Record<string, string>)[key] ?? key).replace(/\{(\w+)\}/g, (match, name: string) => (name in values ? String(values[name]) : match))) as unknown as Translate;
 
-  for (const [lang, dictionary] of [["en", connectEn], ["it", connectIt]] as const) {
+  for (const [lang, dictionary] of connectLanguages) {
     it(`calls the memory with one curl, in ${lang}`, () => {
       const text = agentsMd("https://m.test/mcp", translator(dictionary));
       assert.doesNotMatch(text, /connect\.cloud\./, "every text is translated");

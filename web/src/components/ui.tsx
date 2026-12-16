@@ -1,7 +1,7 @@
 /** Small building blocks shared by every page. */
 
 import { type ButtonHTMLAttributes, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import { useT } from "../i18n/index.ts";
 
 type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
@@ -131,6 +131,54 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * A choice from a list (T/Scelta in the design): a native <select>, so the keyboard, screen
+ * readers and phones handle it as they do every other. As wide as its container, or with
+ * `fit` as wide as its longest option.
+ */
+export function Select<T extends string>({
+  value,
+  options,
+  onChange,
+  label,
+  labelledBy,
+  id,
+  fit = false,
+  className,
+}: {
+  value: T;
+  options: ReadonlyArray<{ value: T; label: string; lang?: string }>;
+  onChange: (value: T) => void;
+  /** The name screen readers read, when no visible label names it. */
+  label?: string;
+  /** Id of a visible label, when there is one. */
+  labelledBy?: string;
+  /** For a <label htmlFor>. */
+  id?: string;
+  fit?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={["select", fit && "select-fit", className].filter(Boolean).join(" ")}>
+      <select
+        id={id}
+        className="input"
+        value={value}
+        aria-label={labelledBy ? undefined : label}
+        aria-labelledby={labelledBy}
+        onChange={(event) => onChange(event.target.value as T)}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value} lang={option.lang}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={16} aria-hidden />
+    </span>
   );
 }
 

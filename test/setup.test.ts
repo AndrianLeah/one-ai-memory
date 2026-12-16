@@ -9,7 +9,7 @@ import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, describe, it } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { forgetTokens, installationToken, loadRuntime, readInstallation, writeInstallation } from "../src/config.ts";
+import { forgetTokens, installationToken, type Lang, loadRuntime, readInstallation, writeInstallation } from "../src/config.ts";
 import { appJwt, appManifest, appName, installationRepos, pemToPkcs8 } from "../src/githubapp.ts";
 import { handleMcp } from "../src/mcp.ts";
 import { decisionOf, formatRule, insertRule, rulesOf } from "../src/proposals.ts";
@@ -83,7 +83,7 @@ const cookieOf = (headers: Headers, name: string) =>
     .find((c) => c.startsWith(`${name}=`))!;
 
 /** Steps 1 and the sign-in: the app exists and the owner has a session. */
-async function createApp(lang: "it" | "en" = "it"): Promise<string> {
+async function createApp(lang: Lang = "it"): Promise<string> {
   const start = await call("POST", "/api/setup/github", { body: { lang } });
   assert.equal(start.status, 200, JSON.stringify(start.data));
   const state = new URL(start.data.action).searchParams.get("state")!;
@@ -309,6 +309,26 @@ describe("setup wizard", () => {
     assert.ok(github.files.has("proposals.md") && github.files.has("lessons.md"));
     assert.ok(!github.files.has("proposte.md") && !github.files.has("lezioni.md"));
     assert.equal((await readInstallation(kv))?.lang, "en");
+  });
+
+  it("writes a new memory in the language chosen at the start, its file names and headings too", async () => {
+    const session = await createApp("ja");
+    await install(session);
+    for (const path of ["context.md", "提案.md", "教訓.md", "プロジェクト/_テンプレート.md"]) assert.ok(github.files.has(path), path);
+    assert.match(github.text("context.md")!, /^## グローバルルール$/m);
+    assert.equal((await readInstallation(kv))?.lang, "ja");
+    const status = await call("GET", "/api/setup", { cookie: session });
+    assert.equal(status.data.lang, "ja");
+  });
+
+  it("keeps a Spanish memory Spanish, whatever language the setup used", async () => {
+    github = new FakeGitHub({ "context.md": "# Sobre mí\n\nAndrian.\n", "proyectos/afinador.md": "# Afinador\n", "diario/2026-12.md": "# Diario\n" });
+    github.app = app;
+    const session = await createApp("it");
+    await install(session);
+    assert.ok(github.files.has("propuestas.md") && github.files.has("lecciones.md"));
+    assert.ok(!github.files.has("proposte.md"));
+    assert.equal((await readInstallation(kv))?.lang, "es");
   });
 
   it("still asks for the introduction when the context is the untouched starter one", async () => {

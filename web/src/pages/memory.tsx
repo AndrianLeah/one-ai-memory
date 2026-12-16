@@ -23,30 +23,14 @@ import { getLang, type MessageKey, t, tn, useLang, useT } from "../i18n/index.ts
 import { MarkdownView, type NoteEdit, NoteEditContext, stripMarkup, titleFromMarkdown } from "../markdown.tsx";
 import { hrefOf, navigate, noteHref, onLinkClick } from "../router.ts";
 import { useLeaveGuard } from "../components/leave.tsx";
-import { ago, dayAndTime, monthOf, shortDate } from "../time.ts";
+import { ago, dayAndTime, monthAndYear, monthOf, shortDate } from "../time.ts";
+import { type Lang, LAYOUTS, MEMORY_LANGS } from "../../../src/layouts.ts";
 
-// ---- the memory's own files, in Italian or English (as in src/templates.ts) ---------------
+// ---- the memory's own files, in its language (src/layouts.ts, shared with the server) ----------
 
-type MemoryLang = Session["memoryLang"];
+type MemoryLang = Lang;
 
 const CONTEXT = "context.md";
-
-const LAYOUTS: Record<MemoryLang, { lessons: string; projects: string; journal: string; projectTemplate: string; journalHeading: (month: string) => string }> = {
-  it: {
-    lessons: "lezioni.md",
-    projects: "progetti/",
-    journal: "diario/",
-    projectTemplate: "progetti/_modello.md",
-    journalHeading: (month) => `# Diario di ${month}`,
-  },
-  en: {
-    lessons: "lessons.md",
-    projects: "projects/",
-    journal: "journal/",
-    projectTemplate: "projects/_template.md",
-    journalHeading: (month) => `# Journal, ${month}`,
-  },
-};
 
 const ALL_LAYOUTS = Object.values(LAYOUTS);
 const isLessons = (path: string) => ALL_LAYOUTS.some((layout) => layout.lessons === path);
@@ -55,8 +39,9 @@ const inProjects = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWit
 const inJournal = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.journal));
 const PROJECT_FOLDERS = new Set(ALL_LAYOUTS.map((layout) => layout.projects.slice(0, -1)));
 /** Where finished projects go, by the memory's language (as src/health.ts reads them). */
-const ARCHIVE: Record<MemoryLang, string> = { it: "archivio/", en: "archive/" };
-const isArchivedPath = (path: string) => Object.values(ARCHIVE).some((folder) => path.startsWith(folder));
+const isArchivedPath = (path: string) => ALL_LAYOUTS.some((layout) => path.startsWith(layout.archive));
+/** The memory's language when the session doesn't say: the one its proposals file is named in. */
+const langOfProposals = (file: string): MemoryLang => MEMORY_LANGS.find((lang) => LAYOUTS[lang].proposals === file) ?? "en";
 
 // ---- how files are shown in the library ------------------------------------------------
 
@@ -336,8 +321,8 @@ function Note({
   const archive = async () => {
     if (!file.data) return;
     const name = path.split("/").pop()!;
-    const lang: MemoryLang = session.data?.memoryLang ?? (proposalsFile === "proposals.md" ? "en" : "it");
-    const to = isArchivedPath(path) ? `${LAYOUTS[lang].projects}${name}` : `${ARCHIVE[lang]}${name}`;
+    const lang: MemoryLang = session.data?.memoryLang ?? langOfProposals(proposalsFile);
+    const to = isArchivedPath(path) ? `${LAYOUTS[lang].projects}${name}` : `${LAYOUTS[lang].archive}${name}`;
     setArchiving(true);
     try {
       const moved = await request<{ path: string; version: string }>("POST", "/api/move", { from: path, to, version: file.data.version });
@@ -651,7 +636,7 @@ function TodayView({ files, proposalsFile }: { files: MemoryEntry[]; proposalsFi
     const project = today.data?.projects.find((p) => p.path === path);
     if (!project?.version) return;
     try {
-      const moved = await request<{ path: string; version: string }>("POST", "/api/move", { from: path, to: `${ARCHIVE[lang]}${path.split("/").pop()}`, version: project.version });
+      const moved = await request<{ path: string; version: string }>("POST", "/api/move", { from: path, to: `${LAYOUTS[lang].archive}${path.split("/").pop()}`, version: project.version });
       refresh();
       toast(t("app.note.archived"), "success", {
         label: t("app.common.undo"),
@@ -1262,7 +1247,7 @@ function NewNoteDialog({ open, onClose, files, proposalsFile }: { open: boolean;
   const [error, setError] = useState<string | null>(null);
   const month = new Date().toISOString().slice(0, 7);
   // New notes follow the memory's language (its folders and template), not the interface's.
-  const memoryLang: MemoryLang = session.data?.memoryLang ?? (proposalsFile === "proposals.md" ? "en" : "it");
+  const memoryLang: MemoryLang = session.data?.memoryLang ?? langOfProposals(proposalsFile);
   const layout = LAYOUTS[memoryLang];
 
   useEffect(() => {
@@ -1281,7 +1266,7 @@ function NewNoteDialog({ open, onClose, files, proposalsFile }: { open: boolean;
     setBusy(true);
     setError(null);
     try {
-      let content = place === "journal" ? `${layout.journalHeading(`${monthOf(month, memoryLang)} ${month.slice(0, 4)}`)}\n\n` : `# ${name.trim()}\n\n`;
+      let content = place === "journal" ? `${layout.journalHeading.replace("{month}", monthAndYear(month, memoryLang) ?? month)}\n\n` : `# ${name.trim()}\n\n`;
       if (place === "project" && files.some((f) => f.path === layout.projectTemplate)) {
         const template = await request<MemoryFile>("GET", `/api/file?path=${encodeURIComponent(layout.projectTemplate)}`);
         content = /^#\s+.*$/m.test(template.content) ? template.content.replace(/^#\s+.*$/m, `# ${name.trim()}`) : `# ${name.trim()}\n\n${template.content}`;

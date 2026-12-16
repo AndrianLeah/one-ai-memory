@@ -441,8 +441,8 @@ export const appEn: Record<keyof typeof appIt, string> = {
   "app.settings.language.copy":
     "Copy the {files} files in the {folder} folder to {target} (for example {example} for German) and rename the exported constant.",
   "app.settings.language.translate": "Translate the texts, keeping the keys, the placeholders in curly braces and the .one / .other plural pairs as they are.",
-  "app.settings.language.register": "Register the language in {file}: add it to {languages}, to the {type} type and to {dictionaries}.",
-  "app.settings.language.pullRequest": "Open a pull request: {guide} has the details.",
+  "app.settings.language.register": "Register the language in {file}: add it to {languages}.",
+  "app.settings.language.pullRequest": "Give the memory its words too (folder names, headings, starter notes), then open a pull request: {guide} has the details.",
   "app.settings.language.fallback": "Any text not translated yet shows in English, so a partial translation works too.",
   "app.settings.where.title": "Where the memory lives",
   "app.settings.where.repository": "Repository",

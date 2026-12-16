@@ -145,6 +145,9 @@ export const setupIt = {
   "setup.memory.language.fr": "francese",
   "setup.memory.language.de": "tedesco",
   "setup.memory.language.pt": "portoghese",
+  "setup.memory.language.ja": "giapponese",
+  "setup.memory.language.ko": "coreano",
+  "setup.memory.language.zh": "cinese",
 
   // ---- step 4: connect the assistants
   "setup.connect.title": "Collega i tuoi assistenti",

@@ -825,9 +825,9 @@ async function api(
       });
       if (kept.length) {
         const memLang = await memoryLang();
-        const [rule, where] = memLang === "it" ? ["Regola", "Dove"] : ["Rule", "Where"];
+        const { rule, target: where } = LAYOUTS[memLang].labels;
         const date = new Date().toISOString().slice(0, 10);
-        const entries = kept.map((line) => `### ${date} · Import (${source})\n\n- ${rule}: ${line}\n- ${where}: \`${CONTEXT_FILE}\``).join("\n\n");
+        const entries = kept.map((line) => `### ${date} · Import (${source})\n\n- ${rule}${LAYOUTS[memLang].colon}${line}\n- ${where}${LAYOUTS[memLang].colon}\`${CONTEXT_FILE}\``).join("\n\n");
         await store.append(await proposalsFile(), entries, { message: message(`${t(memLang, "imported")}: ${kept.length} · ${source}`), author });
       }
       return json({ added: kept.length, duplicates, sensitive });

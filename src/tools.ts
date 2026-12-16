@@ -19,7 +19,8 @@ import {
 } from "./guard.ts";
 import { canSee } from "./access.ts";
 import { byteSize } from "./bytes.ts";
-import { healthOf, isArchived, type Issue } from "./health.ts";
+import { healthOf, isArchived, isProject, type Issue } from "./health.ts";
+import { type Lang, type Layout, LAYOUTS, MEMORY_LANGS } from "./layouts.ts";
 import { decisionOf, formatRule, parseProposals, reasonOf } from "./proposals.ts";
 import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
 import { hybridSearch, type Semantic } from "./semantic.ts";
@@ -35,9 +36,9 @@ export interface Session {
   protectedPaths: readonly string[];
   /** Refuse what looks like secrets or sensitive data unless the user insists (default true). */
   blockSensitive?: boolean;
-  /** Where assistants propose rule changes (default proposte.md; proposals.md for an English memory). */
+  /** Where assistants propose rule changes (default proposte.md; named in the memory's language, src/layouts.ts). */
   proposalsFile?: string;
-  /** The projects folder, for examples (default progetti/; projects/ for an English memory). */
+  /** The projects folder (default progetti/); it also tells the memory's language, each having its own. */
   projectsFolder?: string;
   /** The lessons notebook, the journal folder and the project template, for the prompts. */
   lessonsFile?: string;
@@ -178,8 +179,13 @@ async function recentlyDeclined(store: GitHubStore, proposalsFile: string): Prom
   }
 }
 
-/** Where finished notes go: archive/ in an English memory, archivio/ in an Italian one. */
-const archiveFolderOf = (session: Session) => ((session.projectsFolder ?? PROJECTS_FOLDER) === "projects/" ? "archive/" : "archivio/");
+/** The memory's language, told by its projects folder (each language has its own); Italian by default. */
+const memoryLangOfSession = (session: Session): Lang =>
+  MEMORY_LANGS.find((lang) => LAYOUTS[lang].projects === (session.projectsFolder ?? PROJECTS_FOLDER)) ?? "it";
+const layoutOfSession = (session: Session): Layout => LAYOUTS[memoryLangOfSession(session)];
+
+/** Where finished notes go: archive/ in an English memory, archivio/ in an Italian one, and so on. */
+const archiveFolderOf = (session: Session) => layoutOfSession(session).archive;
 
 /** One issue of the memory's health, said to the assistant that can fix it. */
 function careLine(issue: Issue, contextProtected: boolean, proposalsFile: string): string {
@@ -204,7 +210,7 @@ function careLine(issue: Issue, contextProtected: boolean, proposalsFile: string
 /** A project's note and the lessons that mention it, for memory_context's project. */
 function projectSection(files: Record<string, { content: string }>, wanted: string, session: Session): string[] {
   const name = fold(wanted.trim()).replace(/\.md$/, "");
-  const projectPaths = Object.keys(files).filter((p) => /^(?:progetti|projects)\//.test(p) && !p.split("/").pop()!.startsWith("_"));
+  const projectPaths = Object.keys(files).filter(isProject);
   const path =
     projectPaths.find((p) => fold(p) === `${name}.md` || fold(p) === name) ??
     projectPaths.find((p) => fold(p.split("/").pop()!.replace(/\.md$/, "")) === slugOf(name)) ??
@@ -214,7 +220,7 @@ function projectSection(files: Record<string, { content: string }>, wanted: stri
   const content = files[path]!.content;
   const title = titleOf(content) || path;
   const words = new Set([...fold(title).split(/[^\p{L}\p{N}]+/u), ...slugOf(title).split("-")].filter((w) => w.length >= 4));
-  const lessons = files[session.lessonsFile ?? "lezioni.md"] ?? files["lessons.md"] ?? files["lezioni.md"];
+  const lessons = files[session.lessonsFile ?? layoutOfSession(session).lessons];
   const related = (lessons?.content.split(/^(?=### )/m) ?? [])
     .filter((entry) => entry.startsWith("### ") && [...words].some((w) => fold(entry).includes(w)))
     .slice(-5);
@@ -343,10 +349,9 @@ function schemasFor(projects: string) {
   return schemas;
 }
 
-// Built when the Worker starts, for both languages' project folders, rather than during
+// Built when the Worker starts, for every language's project folder, rather than during
 // the first request of each fresh isolate.
-schemasFor(PROJECTS_FOLDER);
-schemasFor("projects/");
+for (const layout of Object.values(LAYOUTS)) schemasFor(layout.projects);
 
 function buildSchemas(projects: string) {
   const pathField = pathFieldFor(projects);
@@ -611,7 +616,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
 
   /** A proposal whose rule can't fit on one line is refused while the assistant can still split it. */
   const checkProposals = async (block: string) => {
-    const lang = proposalsFile === "proposals.md" ? "en" : "it";
+    const lang = memoryLangOfSession(session);
     for (const proposal of await parseProposals(block)) {
       if (proposal.kind === "remove") continue;
       const length = singleLine(formatRule(proposal, lang)).length;

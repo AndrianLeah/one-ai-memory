@@ -439,8 +439,8 @@ export const appIt = {
   "app.settings.language.copy":
     "Copia i file {files} della cartella {folder} in {target} (per esempio {example} per il tedesco) e rinomina la costante esportata.",
   "app.settings.language.translate": "Traduci i testi: lascia uguali le chiavi, i segnaposto tra graffe e le coppie .one / .other dei plurali.",
-  "app.settings.language.register": "Registra la lingua in {file}: aggiungila a {languages}, al tipo {type} e a {dictionaries}.",
-  "app.settings.language.pullRequest": "Apri una pull request: i dettagli sono in {guide}.",
+  "app.settings.language.register": "Registra la lingua in {file}: aggiungila a {languages}.",
+  "app.settings.language.pullRequest": "Dai alla memoria le sue parole (nomi delle cartelle, titoli, note iniziali), poi apri una pull request: i dettagli sono in {guide}.",
   "app.settings.language.fallback": "Un testo non ancora tradotto compare in inglese, quindi anche una traduzione parziale funziona.",
   "app.settings.where.title": "Dove vive la memoria",
   "app.settings.where.repository": "Repository",

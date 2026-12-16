@@ -4,7 +4,7 @@ Thanks for helping One AI Memory. The project is small on purpose: a Cloudflare 
 
 ## Add a language
 
-The interface ships in Italian and English. Every text lives in small dictionaries, one pair per area of the app:
+One AI Memory ships in nine languages, for the interface and for the memory itself. Italian is the original and English the fallback; in the browser, every other language loads only when someone chooses it. The interface's texts live in small dictionaries, one file per area of the app and language:
 
 | File | What it covers |
 |---|---|
@@ -12,18 +12,20 @@ The interface ships in Italian and English. Every text lives in small dictionari
 | `web/src/i18n/messages/setup.*.ts` | The setup wizard |
 | `web/src/i18n/messages/connect.*.ts` | "Connect an assistant" and the instructions for each AI app |
 
-To add, say, Spanish (`es`):
+To add, say, Dutch (`nl`):
 
-1. Copy each `*.en.ts` file to `*.es.ts` and rename the exported constant (`appEn` → `appEs`, and so on).
+1. Copy each `*.en.ts` file to `*.nl.ts` and rename the exported constant (`appEn` → `appNl`, and so on).
 2. Translate the values. Keep the keys as they are, and keep every `{placeholder}` and the `.one` / `.other` plural pairs.
-   Translating only part of a file? Delete the keys you leave out and make the constant's type partial, or the type check fails: the copied type, `Record<keyof typeof appIt, string>`, asks for every key. Write `export const appEs: Partial<Record<keyof typeof appIt, string>> = { … }`, and likewise `Partial<Record<keyof typeof setupIt, string>>` for `setupEs` and `Partial<Record<keyof typeof connectIt, string>>` for `connectEs`.
-3. Register the language in `web/src/i18n/index.ts`: add `{ code: "es", name: "Español" }` to `LANGUAGES`, add `"es"` to the `Lang` type, and add `es: { ...appEs, ...setupEs, ...connectEs }` to `DICTIONARIES`.
-4. Check it: `npm run typecheck`, then `npm run demo` and switch the language in Settings.
-5. Open a pull request.
+   Translating only part of a file? Delete the keys you leave out and make the constant's type partial, or the type check fails: the copied type, `Record<keyof typeof appIt, string>`, asks for every key. Write `export const appNl: Partial<Record<keyof typeof appIt, string>> = { … }`, and likewise `Partial<Record<keyof typeof setupIt, string>>` for `setupNl` and `Partial<Record<keyof typeof connectIt, string>>` for `connectNl`.
+3. Register the language in `web/src/i18n/index.ts`: add `{ code: "nl", name: "Nederlands" }` to `LANGUAGES`, in the list's order. Its files are found and loaded by their names.
+4. Give the memory its words: add the language to `MEMORY_LANGS` and `LAYOUTS` in `src/layouts.ts` (folder and file names, the section headings and proposal labels the server reads), and write its starter notes in `src/memory/nl.ts` (copy `en.ts`), using exactly those words.
+5. Translate the server's texts (the consent page, errors, commit subjects): copy `src/messages/es.ts` to `src/messages/nl.ts`, and add it to `MESSAGES` in `src/i18n.ts`.
+6. Check it: `npm run typecheck`, `npm test` (`test/i18n.test.ts` checks the keys, the `{placeholders}` and that every part is registered; `test/languages.test.ts` checks that the server reads back a memory in the language), then `npm run demo` and choose the language in Settings.
+7. Open a pull request.
 
 A text you leave out falls back to English, so a partial translation still works. Product names (Claude, ChatGPT, Codex, GitHub), commands and file names stay as they are.
 
-The server has a few texts of its own (the consent page an assistant opens, error messages, commit subjects) in `src/i18n.ts`, and the starter notes of a new memory in `src/templates.ts`. Those are in Italian and English only for now: adding a language there is welcome too, but not required.
+A language is all of these or none: the tests fail when the interface offers a language the memory can't be written in.
 
 ## Develop
 

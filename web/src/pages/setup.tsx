@@ -4,15 +4,14 @@
  * talks to src/setup.ts and then calls reload(), so the server says where we are.
  */
 
-import { ArrowUpRight, Check, ChevronDown, Plus, X } from "lucide-react";
+import { ArrowUpRight, Check, Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { ApiError, request, type SetupStatus } from "../api.ts";
 import squirrelSmall from "../assets/squirrel-small.webp";
 import { StarInvite } from "../components/credits.tsx";
-import { Button, ErrorNote, IconButton, Segmented, Tag, Toasts, withNodes } from "../components/ui.tsx";
-import { LANGUAGES, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
-import { setupEn } from "../i18n/messages/setup.en.ts";
-import { setupIt } from "../i18n/messages/setup.it.ts";
+import { Button, ErrorNote, IconButton, Select, Tag, Toasts, withNodes } from "../components/ui.tsx";
+import { LANGUAGE_OPTIONS, type Lang, loadLanguage, type MessageKey, setLang, textIn, tn, useLang, useT } from "../i18n/index.ts";
+import type { setupIt } from "../i18n/messages/setup.it.ts";
 import { dropParams } from "../router.ts";
 import { ClientPicker } from "./connect.tsx";
 import "../styles/setup.css";
@@ -58,13 +57,7 @@ export function SetupPage({ status, reload }: { status: SetupStatus; reload: () 
         <div className="setup-top-end">
           <span className="setup-duration">{t("setup.top.duration")}</span>
           <div className="setup-lang">
-            <Segmented
-              small
-              value={lang}
-              options={LANGUAGES.map((language) => ({ value: language.code, label: <span lang={language.code}>{language.name}</span> }))}
-              onChange={setLang}
-              label={t("setup.top.language")}
-            />
+            <Select<Lang> fit value={lang} options={LANGUAGE_OPTIONS} onChange={setLang} label={t("setup.top.language")} />
           </div>
         </div>
       </header>
@@ -697,6 +690,9 @@ const ANSWER_LANGUAGES = [
   { code: "fr", name: "Français" },
   { code: "de", name: "Deutsch" },
   { code: "pt", name: "Português" },
+  { code: "ja", name: "日本語" },
+  { code: "ko", name: "한국어" },
+  { code: "zh", name: "中文" },
 ] as const;
 
 type AnswerLanguage = (typeof ANSWER_LANGUAGES)[number]["code"];
@@ -704,14 +700,10 @@ type SetupKey = keyof typeof setupIt;
 
 /**
  * What goes into the memory is written in the memory's language (chosen at step 1),
- * whatever language the interface is in: those texts are read from that dictionary.
+ * whatever language the interface is in: those texts are read from that language's dictionary.
  */
-type MemoryLang = "it" | "en";
-const MEMORY_TEXTS: Record<MemoryLang, Record<SetupKey, string>> = { it: setupIt, en: setupEn };
-
-function memoryText(lang: MemoryLang, key: SetupKey, values: Record<string, string> = {}): string {
-  return MEMORY_TEXTS[lang][key].replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
-}
+type MemoryLang = Lang;
+const memoryText = (lang: MemoryLang, key: SetupKey, values: Record<string, string> = {}): string => textIn(lang, key, values);
 
 const LANGUAGE_NAMES: Record<AnswerLanguage, SetupKey> = {
   it: "setup.memory.language.it",
@@ -720,6 +712,9 @@ const LANGUAGE_NAMES: Record<AnswerLanguage, SetupKey> = {
   fr: "setup.memory.language.fr",
   de: "setup.memory.language.de",
   pt: "setup.memory.language.pt",
+  ja: "setup.memory.language.ja",
+  ko: "setup.memory.language.ko",
+  zh: "setup.memory.language.zh",
 };
 
 type StarterRule = "noSensitive" | "projectRules" | "concise";
@@ -755,7 +750,12 @@ function ProfileStep({ status, reload }: StepProps) {
   const lang = useLang();
   const id = useId();
   const action = useAction(status);
-  const memoryLang: MemoryLang = (status.lang ?? lang) === "it" ? "it" : "en";
+  const memoryLang: MemoryLang = status.lang ?? lang;
+  // The memory's language may not be the interface's: its texts load first.
+  const [, setLoaded] = useState(0);
+  useEffect(() => {
+    void loadLanguage(memoryLang).then(() => setLoaded((n) => n + 1), () => undefined);
+  }, [memoryLang]);
   const [name, setName] = useState(profileDraft?.name ?? "");
   const [work, setWork] = useState(profileDraft?.work ?? "");
   const [answer, setAnswer] = useState<AnswerLanguage>(() => profileDraft?.answer ?? ANSWER_LANGUAGES.find((l) => l.code === lang)?.code ?? "en");
@@ -814,16 +814,12 @@ function ProfileStep({ status, reload }: StepProps) {
           </label>
           <label className="setup-field" htmlFor={`${id}-answer`}>
             <span className="setup-label">{t("setup.profile.answerLanguage")}</span>
-            <span className="setup-select">
-              <select id={`${id}-answer`} className="input setup-input" value={answer} onChange={(event) => setAnswer(event.target.value as AnswerLanguage)}>
-                {ANSWER_LANGUAGES.map((language) => (
-                  <option key={language.code} value={language.code} lang={language.code}>
-                    {language.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={16} aria-hidden />
-            </span>
+            <Select<AnswerLanguage>
+              id={`${id}-answer`}
+              value={answer}
+              onChange={setAnswer}
+              options={ANSWER_LANGUAGES.map((language) => ({ value: language.code, label: language.name, lang: language.code }))}
+            />
           </label>
           <label className="setup-field setup-field-wide" htmlFor={`${id}-work`}>
             <span className="setup-label">{t("setup.profile.work")}</span>

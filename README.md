@@ -162,7 +162,7 @@ Doing it with git, or coming from 0.1.0: see [Technical details](TECHNICAL.md#up
 
 ## Languages
 
-English and Italian, for the interface and the starter notes. To add a language, see [CONTRIBUTING](CONTRIBUTING.md#add-a-language).
+English, Italian, Spanish, Brazilian Portuguese, French, German, Japanese, Korean and Simplified Chinese, for the interface and for the memory itself: its folder and file names, starter notes and section headings. A memory is written in the language the interface was in when it was created. To add a language, see [CONTRIBUTING](CONTRIBUTING.md#add-a-language).
 
 ## More
 

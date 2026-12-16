@@ -4,9 +4,9 @@ import { ArrowRight, ExternalLink, Lock, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { invalidate, request, type SemanticStatus, type Settings, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
-import { Button, Dialog, ErrorNote, Loading, Segmented, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
+import { Button, Dialog, ErrorNote, Loading, Segmented, Select, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
 import { VersionCard } from "../components/updates.tsx";
-import { LANGUAGES, type Lang, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
+import { LANGUAGE_OPTIONS, type Lang, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
 import { changeTheme, type ThemeChoice, useTheme } from "../theme.ts";
 import { ago, daysUntil, dayAndTime, longDate } from "../time.ts";
 import { useProgress, useVersion } from "../version.ts";
@@ -381,13 +381,7 @@ function AppearanceCard() {
         <p className="setting-label" id="setting-language">
           {t("app.settings.appearance.language")}
         </p>
-        <Segmented<Lang>
-          label={t("app.settings.appearance.language")}
-          labelledBy="setting-language"
-          value={lang}
-          onChange={setLang}
-          options={LANGUAGES.map((language) => ({ value: language.code, label: <span lang={language.code}>{language.name}</span> }))}
-        />
+        <Select<Lang> className="setting-select" labelledBy="setting-language" value={lang} onChange={setLang} options={LANGUAGE_OPTIONS} />
       </div>
       <button type="button" className="link-button" onClick={() => setAdding(true)}>
         {t("app.settings.appearance.anotherLanguage")} <ArrowRight size={15} aria-hidden />
@@ -417,8 +411,6 @@ function AppearanceCard() {
             {withNodes(t("app.settings.language.register"), {
               file: code("web/src/i18n/index.ts"),
               languages: code("LANGUAGES"),
-              type: code("Lang"),
-              dictionaries: code("DICTIONARIES"),
             })}
           </li>
           <li>{withNodes(t("app.settings.language.pullRequest"), { guide: code("CONTRIBUTING.md") })}</li>

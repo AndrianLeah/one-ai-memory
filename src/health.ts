@@ -8,6 +8,7 @@
 
 import { byteSize } from "./bytes.ts";
 import { NOTE_LIMIT_DEFAULT } from "./guard.ts";
+import { LAYOUTS } from "./layouts.ts";
 import { remembered } from "./memo.ts";
 import { fold, statusOf, stripMarkup, summaryOf, titleOf } from "./search.ts";
 
@@ -15,10 +16,10 @@ type Files = Record<string, { content: string }>;
 type Changes = Record<string, { date?: string | null } | undefined>;
 
 /** Where finished projects go: out of the library's way and out of the index assistants load. */
-export const ARCHIVE_FOLDERS = ["archive/", "archivio/"] as const;
-const PROJECT_FOLDERS = ["projects/", "progetti/"];
-const NOTEBOOKS = ["lessons.md", "lezioni.md"];
-const JOURNALS = ["journal/", "diario/"];
+export const ARCHIVE_FOLDERS: readonly string[] = [...new Set(Object.values(LAYOUTS).map((layout) => layout.archive))];
+const PROJECT_FOLDERS = Object.values(LAYOUTS).map((layout) => layout.projects);
+const NOTEBOOKS = Object.values(LAYOUTS).map((layout) => layout.lessons);
+const JOURNALS = [...new Set(Object.values(LAYOUTS).map((layout) => layout.journal))];
 
 export const isArchived = (path: string) => ARCHIVE_FOLDERS.some((f) => path.startsWith(f));
 export const isProject = (path: string) => PROJECT_FOLDERS.some((f) => path.startsWith(f)) && !path.split("/").pop()!.startsWith("_");
@@ -83,10 +84,18 @@ export function backlinksOf(path: string, files: Files): Array<{ path: string; t
 
 // ---- projects, for Today ----------------------------------------------------------------------
 
+/** A "Next steps" heading, in any language the memory can be written in. */
+const NEXT_STEPS = new RegExp(
+  `^#{2,3}\\s+(?:${Object.values(LAYOUTS)
+    .map((layout) => layout.headings.nextSteps.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})\\s*$`,
+  "iu",
+);
+
 /** The unticked tasks of a note's "Next steps" section, with their 0-based line. */
 export function openSteps(content: string): Array<{ line: number; text: string }> {
   const lines = content.split("\n");
-  const start = lines.findIndex((l) => /^#{2,3}\s+(?:next steps|prossimi passi)\s*$/i.test(l.trim()));
+  const start = lines.findIndex((l) => NEXT_STEPS.test(l.trim()));
   if (start < 0) return [];
   const depth = /^#+/.exec(lines[start]!.trim())![0].length;
   const steps: Array<{ line: number; text: string }> = [];

@@ -352,11 +352,12 @@ export function updateMode(rt: Pick<Runtime, "mode" | "installation">, context: 
 export async function versionState(
   kv: AppKV,
   rt: Pick<Runtime, "mode" | "installation">,
-  lang: Lang,
+  uiLang: Lang,
   fetchImpl: GithubFetch,
   options: { force?: boolean; current?: string } & UpdateContext = {},
 ): Promise<VersionState> {
   const current = options.current ?? VERSION;
+  const lang: Lang = uiLang === "it" ? "it" : "en"; // release notes are written in Italian and English
   const check = await checkForUpdates(kv, fetchImpl, { force: options.force, current });
   const newer = (check.manifest?.releases ?? []).filter((r) => compareVersions(r.version, current) > 0);
   // A list published moments before this version reached GitHub Pages may not name it yet.

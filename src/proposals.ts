@@ -8,7 +8,7 @@
  * "Proposta scartata: …", with the reason in the body) so the history keeps count.
  */
 
-import type { Lang } from "./config.ts";
+import { type Field, type Lang, LAYOUTS } from "./layouts.ts";
 import { fold, stripMarkup } from "./search.ts";
 import { CONTEXT_FILE } from "./tools.ts";
 
@@ -66,41 +66,20 @@ interface Entry extends Proposal {
   end: number;
 }
 
-type Field = "rule" | "target" | "when" | "why" | "replaces" | "remove" | "group";
+const LANGUAGES = Object.values(LAYOUTS);
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** Words as one alternation, longest first, for a case-insensitive Unicode regex. */
+const anyOf = (words: Iterable<string>) => [...new Set(words)].sort((a, b) => b.length - a.length).map(escapeRegex).join("|");
 
-const FIELD = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?([\p{L} ]{3,24}?)(?:\*\*|__)?\s*:(?:\*\*|__)?\s*(.+?)\s*$/u;
-const KEYS: Record<string, Field> = {
-  regola: "rule",
-  rule: "rule",
-  "nuova regola": "rule",
-  "new rule": "rule",
-  dove: "target",
-  file: "target",
-  where: "target",
-  target: "target",
-  quando: "when",
-  "quando si applica": "when",
-  when: "when",
-  "perché": "why",
-  "perche": "why",
-  why: "why",
-  sostituisce: "replaces",
-  "al posto di": "replaces",
-  cambia: "replaces",
-  replaces: "replaces",
-  replace: "replaces",
-  "instead of": "replaces",
-  change: "replaces",
-  togli: "remove",
-  rimuovi: "remove",
-  elimina: "remove",
-  remove: "remove",
-  delete: "remove",
-  sezione: "group",
-  gruppo: "group",
-  section: "group",
-  group: "group",
-};
+/** A field line: "- Rule: …", "**Regola**: …", "- ルール：…". */
+const FIELD = /^\s*(?:[-*+]\s+)?(?:\*\*|__)?([\p{L}\p{M} ]{1,24}?)(?:\*\*|__)?\s*[:：](?:\*\*|__)?\s*(.+?)\s*$/u;
+/** Every language's labels, and the other words assistants use for them, in lower case. */
+const KEYS: Record<string, Field> = Object.fromEntries(
+  LANGUAGES.flatMap((layout) => [
+    ...Object.entries(layout.labels).map(([field, label]) => [label.toLowerCase(), field as Field] as const),
+    ...Object.entries(layout.aliases),
+  ]),
+);
 
 async function hash(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -196,31 +175,36 @@ export async function removeProposal(content: string, id: string): Promise<{ con
   return { content: next, proposal };
 }
 
-const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
+const sentence = (text: string, period: string) => (/[.!?…。！？]$/.test(text) ? text : `${text}${period}`);
 
 /**
- * One rule line, in the format of context.md: "What to do. Quando: … Perché: …" (or When / Why).
+ * One rule line, in the format of context.md and in the memory's language: "What to do. When: … Why: …"
+ * ("Cosa fare. Quando: … Perché: …", "…。適用条件：…。理由：…。").
  * Outside the rules (a project list, next steps) the line is the text alone, as written.
  */
 export function formatRule(proposal: Pick<Proposal, "rule" | "when" | "why">, lang: Lang = "it", rules = true): string {
   if (!rules) return unmarked(proposal.rule);
-  const [when, why] = lang === "en" ? ["When", "Why"] : ["Quando", "Perché"];
-  let line = sentence(unmarked(proposal.rule));
-  if (proposal.when) line += ` ${when}: ${sentence(proposal.when.trim())}`;
-  if (proposal.why) line += ` ${why}: ${sentence(proposal.why.trim())}`;
+  const { labels, colon, period, space } = LAYOUTS[lang];
+  let line = sentence(unmarked(proposal.rule), period);
+  if (proposal.when) line += `${space}${labels.when}${colon}${sentence(proposal.when.trim(), period)}`;
+  if (proposal.why) line += `${space}${labels.why}${colon}${sentence(proposal.why.trim(), period)}`;
   return line;
 }
 
 /** The heading of the section that holds a file's rules. */
 export function rulesSectionTitle(path: string, lang: Lang = "it"): string {
-  const global = path.toLowerCase() === CONTEXT_FILE;
-  if (lang === "en") return global ? "Global rules" : "Project rules";
-  return global ? "Regole globali" : "Regole del progetto";
+  return LAYOUTS[lang].headings[path.toLowerCase() === CONTEXT_FILE ? "globalRules" : "projectRules"];
 }
 
+/** The section of the rules, in any language: "## Global rules", "## Regole del progetto", "## Rules"… */
+const GLOBAL_RULES = new RegExp(`^##\\s+(?:${anyOf(LANGUAGES.map((l) => l.headings.globalRules))})(?![\\p{L}\\p{N}])`, "iu");
+const PROJECT_RULES = new RegExp(
+  `^##\\s+(?:${anyOf(LANGUAGES.flatMap((l) => [l.headings.projectRules, l.rulesWord]))})(?![\\p{L}\\p{N}])`,
+  "iu",
+);
+
 function findSection(lines: string[], path: string): { start: number; end: number } | null {
-  const wanted =
-    path.toLowerCase() === CONTEXT_FILE ? /^##\s+(?:regole globali|global rules)\b/i : /^##\s+(?:regole|rules|project rules)\b/i;
+  const wanted = path.toLowerCase() === CONTEXT_FILE ? GLOBAL_RULES : PROJECT_RULES;
   const start = lines.findIndex((line) => wanted.test(line));
   if (start < 0) return null;
   let end = lines.length;
@@ -277,7 +261,8 @@ export function insertRule(content: string, path: string, rule: string, lang: La
 // ---- a note's sections and lines: where a proposal lands ----------------------------------
 
 /** A heading that introduces rules, as the interface shows them: "Global rules", "Regole del progetto"… */
-const RULES_HEADING = /^(?:regole|rules)\b|\brules$/i;
+const RULES_WORDS = anyOf(LANGUAGES.map((l) => l.rulesWord));
+const RULES_HEADING = new RegExp(`^(?:${RULES_WORDS})(?![\\p{L}\\p{N}])|(?:${RULES_WORDS})$`, "iu");
 const HEADING = /^(#{1,6})\s+(.*?)\s*#*\s*$/;
 const MARKER = /^((?:[-*+]|\d+\.)\s+)(.*)$/;
 const TABLE_ROW = /^\s*\|.*\|\s*$/;
@@ -378,7 +363,13 @@ const plainText = (text: string) =>
     .replace(/[\s.;:,!?…]+$/, "")
     .trim();
 /** The rule without its "When: … Why: …". */
-const core = (text: string) => plainText(text.split(/\b(?:quando(?: si applica)?|perch[eé]|when|why)\s*:/i)[0] ?? text);
+const WHEN_WHY = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${anyOf(
+    LANGUAGES.flatMap((l) => [l.labels.when, l.labels.why, ...Object.keys(l.aliases).filter((word) => ["when", "why"].includes(l.aliases[word]!))]),
+  )})\\s*[:：]`,
+  "iu",
+);
+const core = (text: string) => plainText(text.split(WHEN_WHY)[0] ?? text);
 const words = (text: string) => new Set(core(text).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3));
 
 /** How much two lines say the same thing: 1 the same words, 0 none in common. */

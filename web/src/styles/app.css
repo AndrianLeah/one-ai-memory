@@ -600,6 +600,36 @@ pre,
   border-color: transparent;
 }
 
+/* A choice from a list (Select in components/ui.tsx): the native control, drawn as an input with a chevron. */
+.select {
+  position: relative;
+  display: block;
+}
+
+.select select {
+  appearance: none;
+  padding-right: var(--space-10);
+  cursor: pointer;
+}
+
+.select svg {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* As wide as the longest option, as the language choice on sign-in and in the setup bar. */
+.select-fit {
+  display: inline-block;
+}
+
+.select-fit select {
+  width: auto;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -2487,6 +2517,11 @@ pre,
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+.setting-select {
+  width: 220px;
+  max-width: 100%;
 }
 
 .setting-label {

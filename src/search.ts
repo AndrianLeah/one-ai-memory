@@ -1,6 +1,7 @@
 /** Accent- and case-insensitive keyword search over the memory files. */
 
 import { MemoryError } from "./guard.ts";
+import { LAYOUTS } from "./layouts.ts";
 import { remembered } from "./memo.ts";
 
 export interface SearchHit {
@@ -93,6 +94,14 @@ const summaries = rememberedPerMax((content: string, max: number): string | null
   return null;
 });
 
+/** A "Status" heading, in any language the memory can be written in. */
+const STATUS = new RegExp(
+  `^##\\s+(?:${[...new Set(Object.values(LAYOUTS).map((layout) => layout.headings.status))]
+    .map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})(?![\\p{L}\\p{N}])`,
+  "iu",
+);
+
 /** The first line of a note's Status section ("## Status", "## Stato"), for the library. */
 export function statusOf(content: string, max = 90): string | null {
   return statuses(content, max);
@@ -100,7 +109,7 @@ export function statusOf(content: string, max = 90): string | null {
 
 const statuses = rememberedPerMax((content: string, max: number): string | null => {
   const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^##\s+(?:status|stato)\b/i.test(l));
+  const start = lines.findIndex((l) => STATUS.test(l));
   if (start < 0) return null;
   for (const line of lines.slice(start + 1)) {
     if (/^#{1,2}\s/.test(line)) return null;
