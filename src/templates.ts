@@ -153,6 +153,8 @@ Formato di ogni proposta:
 - Sezione: il titolo sotto cui va (per esempio un gruppo delle regole globali)
 - Quando si applica: …
 - Perché: …
+
+Una regola è una riga sola: con Quando e Perché, al massimo 600 caratteri. Una più lunga si divide in più proposte.
 `,
   en: `# Rule proposals
 
@@ -166,6 +168,8 @@ Format of each proposal:
 - Section: the heading it goes under (for example a group of the global rules)
 - When: …
 - Why: …
+
+A rule is one line: with When and Why, at most 600 characters. Split a longer one into several proposals.
 `,
 };
 

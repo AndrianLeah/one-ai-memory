@@ -7,6 +7,7 @@
  */
 
 import { byteSize } from "./bytes.ts";
+import { NOTE_LIMIT_DEFAULT } from "./guard.ts";
 import { remembered } from "./memo.ts";
 import { fold, statusOf, stripMarkup, summaryOf, titleOf } from "./search.ts";
 
@@ -143,7 +144,6 @@ export type Issue =
   | { kind: "brokenLink"; path: string; target: string }
   | { kind: "indexFull"; count: number; limit: number };
 
-const LARGE_NOTE = 16 * 1024;
 const STALE_DAYS = 60;
 
 /** A notebook's entries whose heading starts with a bare date, with no title before it. */
@@ -152,8 +152,9 @@ const untitledEntries = remembered(
 );
 const DAY = 86_400_000;
 
-/** What makes the memory harder to use, most important first: each issue says where to look. */
-export function healthOf(files: Files, changes: Changes, limits: { context: number; index: number }, now = Date.now()): Issue[] {
+/** What makes the memory harder to use, most important first: each issue says where to look. `note`: the owner's size per note (Settings). */
+export function healthOf(files: Files, changes: Changes, limits: { context: number; index: number; note?: number }, now = Date.now()): Issue[] {
+  const largeNote = limits.note ?? NOTE_LIMIT_DEFAULT;
   const issues: Issue[] = [];
   const live = Object.keys(files).filter((p) => !isArchived(p));
   const paths = new Set(Object.keys(files));
@@ -164,7 +165,7 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
   if (live.length > limits.index * 0.9) issues.push({ kind: "indexFull", count: live.length, limit: limits.index });
   const bytes = (p: string) => byteSize(files[p]!.content);
   live
-    .filter((p) => p !== "context.md" && bytes(p) > LARGE_NOTE)
+    .filter((p) => p !== "context.md" && bytes(p) > largeNote)
     .sort((a, b) => bytes(b) - bytes(a))
     .slice(0, 5)
     .forEach((path) => issues.push({ kind: "noteLarge", path, kb: Math.round(bytes(path) / 1024) }));

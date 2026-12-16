@@ -42,8 +42,10 @@ export function SettingsPage() {
     try {
       await request("PUT", "/api/settings", next);
       toast(done, "success");
+      return true;
     } catch (e) {
       toast((e as Error).message, "danger");
+      return false;
     } finally {
       invalidate("/api/settings", "/api/memory", "/api/file", "/api/semantic");
     }
@@ -65,6 +67,7 @@ export function SettingsPage() {
             {versionFirst === true && <VersionCard appName={appName} />}
             <ProtectedPaths settings={data} save={save} />
             <SensitiveCard settings={data} save={save} />
+            <NoteSizeCard settings={data} save={save} />
           </div>
           <div className="stack">
             <AppearanceCard />
@@ -78,7 +81,10 @@ export function SettingsPage() {
   );
 }
 
-type Save = (next: Pick<Settings, "protectedPaths" | "blockSensitive"> & { semanticSearch?: boolean }, done: string) => Promise<void>;
+type Save = (
+  next: Pick<Settings, "protectedPaths" | "blockSensitive"> & Partial<Pick<Settings, "semanticSearch" | "noteSizeLimit" | "noteSizeMode">>,
+  done: string,
+) => Promise<boolean>;
 
 function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) {
   const t = useT();
@@ -225,6 +231,68 @@ function SensitiveCard({ settings, save }: { settings: Settings; save: Save }) {
         </ul>
         <p className="muted small">{t("app.settings.sensitive.historyNote")}</p>
       </Dialog>
+    </section>
+  );
+}
+
+/** The size per note: past it a note shows up under Memory health ("warn"), or assistants' writes are refused ("refuse"). */
+function NoteSizeCard({ settings, save }: { settings: Settings; save: Save }) {
+  const t = useT();
+  const kb = Math.round(settings.noteSizeLimit / 1024);
+  const [value, setValue] = useState(String(kb));
+  useEffect(() => setValue(String(kb)), [kb]);
+  const keep = { protectedPaths: settings.protectedPaths, blockSensitive: settings.blockSensitive };
+
+  // Saved when the field is left or Enter is pressed; the server says the range when the number is out of it.
+  const commit = async () => {
+    const next = Number(value.trim());
+    if (!value.trim() || next === kb) return setValue(String(kb));
+    // A refused number goes back; a saved one comes back with the settings.
+    if (!(await save({ ...keep, noteSizeLimit: Math.round(next * 1024) }, t("app.settings.noteSize.saved", { kb: next })))) setValue(String(kb));
+  };
+
+  return (
+    <section className="card settings-card">
+      <h2 className="card-title">{t("app.settings.noteSize.title")}</h2>
+      <p className="muted">{t("app.settings.noteSize.text")}</p>
+      <div className="setting-group">
+        <label className="setting-label" htmlFor="setting-note-size">
+          {t("app.settings.noteSize.limit")}
+        </label>
+        <span className="size-field">
+          <input
+            id="setting-note-size"
+            className="input"
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))}
+            onBlur={() => void commit()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setValue(String(kb));
+              if (e.key === "Enter") e.currentTarget.blur(); // leaving the field saves it, once
+            }}
+          />
+          <span className="muted">KB</span>
+        </span>
+      </div>
+      <div className="setting-group">
+        <p className="setting-label" id="setting-note-mode">
+          {t("app.settings.noteSize.past")}
+        </p>
+        <Segmented<Settings["noteSizeMode"]>
+          label={t("app.settings.noteSize.past")}
+          labelledBy="setting-note-mode"
+          value={settings.noteSizeMode}
+          onChange={(noteSizeMode) =>
+            save({ ...keep, noteSizeMode }, noteSizeMode === "refuse" ? t("app.settings.noteSize.refuseOn") : t("app.settings.noteSize.warnOn"))
+          }
+          options={[
+            { value: "warn", label: t("app.settings.noteSize.warn") },
+            { value: "refuse", label: t("app.settings.noteSize.refuse") },
+          ]}
+        />
+      </div>
+      <p className="muted small">{t("app.settings.noteSize.hint")}</p>
     </section>
   );
 }

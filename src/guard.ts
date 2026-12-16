@@ -1,6 +1,10 @@
 /** Input checks shared by every tool: paths, sizes, secrets, one-line text. */
 
+import { byteSize } from "./bytes.ts";
+
 export const MAX_FILE_BYTES = 200_000;
+/** The longest a rule's line may be, When and Why included: a longer one is refused, never cut. */
+export const MAX_RULE_LENGTH = 600;
 const MAX_PATH_LENGTH = 200;
 const MAX_DEPTH = 6;
 
@@ -175,8 +179,33 @@ export function assertSize(content: string): void {
   }
 }
 
+/** The size per note the owner sets in Settings (below MAX_FILE_BYTES): past it a note needs care, or is refused. */
+export const NOTE_LIMIT_DEFAULT = 16 * 1024;
+export const NOTE_LIMIT_MIN = 1024;
+
+/** A size in KB with at most one decimal: "16 KB", "18.2 KB". */
+export const formatKb = (bytes: number) => `${Math.round((bytes / 1024) * 10) / 10} KB`;
+
+/**
+ * The owner's limit per note, when Settings refuses past it: a write may not take a note past the
+ * limit, nor make one already past it bigger, so splitting an oversized note stays possible.
+ */
+export function assertNoteLimit(path: string, content: string, before: string | undefined, limit: number): void {
+  const bytes = byteSize(content);
+  if (bytes <= limit || (before !== undefined && bytes <= byteSize(before))) return;
+  throw new MemoryError(
+    `Refused: "${path}" would be ${formatKb(bytes)}, and the owner of this memory limits notes to ${formatKb(limit)}. ` +
+      "Split it: move the rarely needed parts into a note of their own, linked from it, then retry.",
+  );
+}
+
+/** Collapses text to a single printable line, whatever its length. */
+export function singleLine(text: string): string {
+  return text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ").replace(/\s+/g, " ").trim();
+}
+
 /** Collapses text to a single printable line of at most `max` characters. */
 export function oneLine(text: string, max: number): string {
-  const line = text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ").replace(/\s+/g, " ").trim();
+  const line = singleLine(text);
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }

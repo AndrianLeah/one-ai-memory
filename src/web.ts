@@ -18,7 +18,7 @@ import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { type ConfigEnv, type Lang, loadRuntime, type Runtime } from "./config.ts";
 import { type Env, SCOPE_WRITE } from "./env.ts";
 import { GithubAccessError } from "./githubapp.ts";
-import { assertSize, findSecret, MemoryError, normalizePath, oneLine } from "./guard.ts";
+import { assertSize, findSecret, MAX_RULE_LENGTH, MemoryError, normalizePath, oneLine, singleLine } from "./guard.ts";
 import { htmlHeaders, messagePage } from "./html.ts";
 import { HttpError, pickLang, t } from "./i18n.ts";
 import {
@@ -142,6 +142,13 @@ export async function handleWeb(request: Request, env: WebEnv, options: WebOptio
   } catch (error) {
     return errorResponse(error, lang);
   }
+}
+
+/** A rule as one line: refused past MAX_RULE_LENGTH, never cut, so its When and Why can't be lost. */
+function ruleLine(text: string): string {
+  const line = singleLine(text);
+  if (line.length > MAX_RULE_LENGTH) throw new HttpError(400, "ruleTooLong", { length: String(line.length), max: String(MAX_RULE_LENGTH) });
+  return line;
 }
 
 /** Search by meaning for this Worker, when it has Workers AI and the owner left it on. */
@@ -577,6 +584,8 @@ async function api(
         folders: draft?.folders ?? null,
         protectedPaths: settings.protectedPaths,
         blockSensitive: settings.blockSensitive,
+        noteSizeLimit: settings.noteSizeLimit,
+        noteSizeMode: settings.noteSizeMode,
         proposalsFile: await proposalsFile(),
         projectsFolder: layout.projects,
         lessonsFile: layout.lessons,
@@ -710,7 +719,7 @@ async function api(
         }
         case "add":
         case "change": {
-          const line = oneLine(formatRule({ rule: text(body.rule), when: text(body.when) || null, why: text(body.why) || null }, memLang), 600);
+          const line = ruleLine(formatRule({ rule: text(body.rule), when: text(body.when) || null, why: text(body.why) || null }, memLang));
           if (text(body.rule).trim().length < 3) throw new HttpError(400, "ruleEmpty");
           trailer = await sensitiveTrailer([line], body.allowSensitive);
           if (body.op === "change") {
@@ -773,6 +782,8 @@ async function api(
         canWrite: true,
         protectedPaths: settings.protectedPaths,
         blockSensitive: settings.blockSensitive,
+        noteSizeLimit: settings.noteSizeLimit,
+        noteSizeMode: settings.noteSizeMode,
         proposalsFile: pFile,
         projectsFolder: layout.projects,
         lessonsFile: layout.lessons,
@@ -784,7 +795,7 @@ async function api(
         projects: projectsOf(files, changes),
         contextBytes: new TextEncoder().encode(context).byteLength,
         contextPercent: Math.round(((files[CONTEXT_FILE]?.content.length ?? 0) / CONTEXT_LIMIT) * 100),
-        issues: healthOf(files, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT }),
+        issues: healthOf(files, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT, note: settings.noteSizeLimit }),
       });
     }
 
@@ -992,7 +1003,8 @@ async function api(
       if (kind !== "add" && !item) throw new HttpError(409, "ruleGone");
       // When / Why only for a line that lands among the rules.
       const rules = item ? item.n !== null : ((group ? sectionByName(sectionsOf(content), group) : null)?.rules ?? true);
-      const line = oneLine(text(body.rule) || formatRule(found.proposal, memLang, rules), 600);
+      const wording = text(body.rule) || formatRule(found.proposal, memLang, rules);
+      const line = kind === "remove" ? singleLine(wording) : ruleLine(wording);
       if (kind !== "remove" && line.length < 3) throw new HttpError(400, "ruleEmpty");
       const trailer = kind === "remove" ? undefined : await sensitiveTrailer([line], body.allowSensitive);
       let next: string;

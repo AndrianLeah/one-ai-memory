@@ -5,17 +5,22 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
   assertNoSecret,
+  assertNoteLimit,
   assertSize,
   checkSensitive,
+  formatKb,
+  MAX_RULE_LENGTH,
   MemoryError,
   normalizePath,
   normalizePrefix,
+  NOTE_LIMIT_DEFAULT,
   oneLine,
+  singleLine,
 } from "./guard.ts";
 import { canSee } from "./access.ts";
 import { byteSize } from "./bytes.ts";
 import { healthOf, isArchived, type Issue } from "./health.ts";
-import { decisionOf, reasonOf } from "./proposals.ts";
+import { decisionOf, formatRule, parseProposals, reasonOf } from "./proposals.ts";
 import { fold, searchFiles, summaryOf, titleOf } from "./search.ts";
 import { hybridSearch, type Semantic } from "./semantic.ts";
 import { ConflictError, type CommitAuthor, type FileChange, type GitHubStore } from "./store.ts";
@@ -44,6 +49,9 @@ export interface Session {
   folders?: readonly string[] | null;
   /** Search by meaning (src/semantic.ts), when the Worker has Workers AI and the owner left it on. */
   semantic?: Semantic | null;
+  /** The owner's size per note in bytes (default 16 KiB), and whether past it a note only needs care or a write is refused. */
+  noteSizeLimit?: number;
+  noteSizeMode?: "warn" | "refuse";
 }
 
 export const CONTEXT_FILE = "context.md";
@@ -98,7 +106,8 @@ export function isProtected(path: string, protectedPaths: readonly string[]): bo
 /** How an assistant writes a proposal, so the owner can approve it in one click (src/proposals.ts reads it). */
 export const PROPOSAL_FORMAT =
   '"- Rule:" the new text (to add or to change a line); "- Replaces:" the current line copied exactly (to change it), or "- Remove:" the line copied exactly (to take it away); ' +
-  '"- Where:" the file; "- Section:" the heading the new line goes under (for example a group of the global rules); "- When:" and "- Why:".';
+  '"- Where:" the file; "- Section:" the heading the new line goes under (for example a group of the global rules); "- When:" and "- Why:". ' +
+  `A rule is one line of at most ${MAX_RULE_LENGTH} characters, When and Why included: split a longer one into several proposals.`;
 
 /** The rules every assistant gets, whatever client it runs in: delivered inside memory_context's result. */
 export function memoryProtocol(session: Session): string {
@@ -120,7 +129,7 @@ export function memoryProtocol(session: Session): string {
       "4. To change part of a file, use memory_edit with the passage copied exactly from memory_read; memory_write replaces a whole file and needs its version. On a conflict, read the file again and merge. For logs and journals use memory_append.",
       shown
         ? `5. Protected files and folders can only be changed by the user: ${shown}. To suggest adding, changing or removing a rule or any line in them, use memory_append on ${proposalsFile}, one entry per change, with these lines: ${PROPOSAL_FORMAT} Then tell the user it awaits their approval. Do not propose again what the user declined (listed below, with the reason).`
-        : "5. To add or change a rule, edit the right file (global or project) and tell the user.",
+        : `5. To add or change a rule, edit the right file (global or project) and tell the user. A rule is one line of at most ${MAX_RULE_LENGTH} characters, When and Why included.`,
     );
   }
   rules.push(
@@ -128,7 +137,8 @@ export function memoryProtocol(session: Session): string {
   );
   if (session.canWrite) {
     rules.push(
-      `7. Write for the next reader. A project file, and any note that tracks work in progress (a plan, say), starts with a one-line summary, then Status and Next steps, kept current; date decisions (YYYY-MM-DD) and say what they replace. Say each fact once: change or delete what is no longer true instead of adding to it. Give lessons and journal entries a title. Keep files short: move rarely needed detail into its own note.`,
+      `7. Write for the next reader. A project file, and any note that tracks work in progress (a plan, say), starts with a one-line summary, then Status and Next steps, kept current; date decisions (YYYY-MM-DD) and say what they replace. Say each fact once: change or delete what is no longer true instead of adding to it. Give lessons and journal entries a title. Keep files short: move rarely needed detail into its own note.` +
+        (session.noteSizeMode === "refuse" ? ` A write that takes a note past ${formatKb(session.noteSizeLimit ?? NOTE_LIMIT_DEFAULT)} is refused.` : ""),
     );
   } else {
     rules.push("This connection is read-only: when something should be saved, tell the user instead.");
@@ -266,7 +276,7 @@ export async function memoryContextText(store: GitHubStore, session: Session, pr
   }
   if (tidies) {
     // Over the whole memory, so a link to a note this connection can't see isn't called broken; then only what it sees.
-    const issues = healthOf(all, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT }).filter((i) =>
+    const issues = healthOf(all, changes, { context: CONTEXT_LIMIT, index: INDEX_LIMIT, note: session.noteSizeLimit ?? NOTE_LIMIT_DEFAULT }).filter((i) =>
       "path" in i ? visible(i.path) : !session.folders,
     );
     if (issues.length) {
@@ -588,11 +598,31 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
   // Repeated in every write tool's description: every client shows tool descriptions to its model,
   // even when it never called memory_context. The server also enforces what can be detected.
   const PROTECTED_NOTE =
-    " Write short, durable facts; give each rule its scope (when it applies) and reason." +
+    ` Write short, durable facts; give each rule its scope (when it applies) and reason, on one line of at most ${MAX_RULE_LENGTH} characters.` +
     " Never include secrets or sensitive personal data (passwords, keys, tokens, card numbers, IBANs, ID or tax codes," +
     " health information, private details about other people): this memory must be safe even if it leaked." +
     " Only if the user explicitly insists after your warning, set allow_sensitive." +
     ` Protected files (${session.protectedPaths.join(", ") || "none"}) can only be changed by the user: suggest adding, changing or removing a line with memory_append on ${proposalsFile}.`;
+
+  /** The owner's size per note, when Settings refuses past it (context.md has its own limit). */
+  const checkNoteLimit = (path: string, content: string, before: string | undefined) => {
+    if (session.noteSizeMode === "refuse" && path !== CONTEXT_FILE) assertNoteLimit(path, content, before, session.noteSizeLimit ?? NOTE_LIMIT_DEFAULT);
+  };
+
+  /** A proposal whose rule can't fit on one line is refused while the assistant can still split it. */
+  const checkProposals = async (block: string) => {
+    const lang = proposalsFile === "proposals.md" ? "en" : "it";
+    for (const proposal of await parseProposals(block)) {
+      if (proposal.kind === "remove") continue;
+      const length = singleLine(formatRule(proposal, lang)).length;
+      if (length > MAX_RULE_LENGTH) {
+        throw new MemoryError(
+          `Refused: the rule "${oneLine(proposal.rule, 60)}" would be ${length} characters with its When and Why; a rule is one line of at most ${MAX_RULE_LENGTH}. ` +
+            "Shorten it, or split it into several proposals, one entry each.",
+        );
+      }
+    }
+  };
 
   /** Enforced here, in the server, so it holds the same way for every client. */
   const assertWritable = (path: string, appending = false) => {
@@ -643,6 +673,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
             throw new ConflictError(`"${normalized}" no longer exists (it may have been deleted or moved). Omit the version to create it again.`);
           }
           if (existing && existing.content === content) return `No change: "${normalized}" already has this content.`;
+          checkNoteLimit(normalized, content, existing?.content);
           const result = await store.put(normalized, content, { version, message: commitMessage(reason, overridden), author });
           return `${existing ? "Updated" : "Created"} ${normalized} · version ${result.version} · commit ${short(result.commit)}${overrideNote(overridden)}`;
         }),
@@ -678,6 +709,7 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
           const content = existing.content.replace(from, () => to);
           if (content === existing.content) return `No change: "${normalized}" already has this text.`;
           assertSize(content);
+          checkNoteLimit(normalized, content, existing.content);
           const result = await store.put(normalized, content, { version: existing.version, message: commitMessage(reason, overridden), author });
           return `Edited ${normalized} · version ${result.version} · commit ${short(result.commit)}${overrideNote(overridden)}`;
         }),
@@ -703,7 +735,12 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
         const date = new Date().toISOString().slice(0, 10);
         const heading = [title && oneLine(title, 100), date, oneLine(session.label, 60)].filter(Boolean).join(" · ");
         const block = dated === false ? text.trim() : `### ${heading}\n\n${text.trim()}`;
-        const result = await store.append(normalized, block, { message: commitMessage(reason, overridden), author });
+        if (normalized === proposalsFile) await checkProposals(block);
+        const result = await store.append(normalized, block, {
+          message: commitMessage(reason, overridden),
+          author,
+          check: (next, before) => checkNoteLimit(normalized, next, before),
+        });
         return `${result.created ? "Created" : "Appended to"} ${normalized} · version ${result.version} · commit ${short(result.commit)}${overrideNote(overridden)}`;
       }),
   );

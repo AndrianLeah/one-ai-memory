@@ -523,6 +523,43 @@ describe("editing a note line by line, and moving it", () => {
   });
 });
 
+describe("a rule is one line of at most 600 characters", () => {
+  const long = `Usa sempre ${"parole molto precise ".repeat(30).trim()}`;
+
+  it("refuses a longer rule from its card and from a proposal, instead of cutting it", async () => {
+    const path = "progetti/string-tuner.md";
+    github.externalEdit(path, "# String Tuner\n\n## Regole del progetto\n\n- Usa pnpm.\n");
+    const file = await readFile(path);
+    const added = await web("POST", "/api/line", { path, version: file.version, op: "add", group: "Regole del progetto", rule: long, why: "serve" }, { "X-OAM-Lang": "en" });
+    assert.equal(added.status, 400);
+    assert.match(added.data.error, /^The rule, with When and Why, is 6\d\d characters long: the limit is 600\. Shorten it, or split it into several rules\.$/);
+    assert.equal(github.text(path), "# String Tuner\n\n## Regole del progetto\n\n- Usa pnpm.\n");
+
+    github.externalEdit("proposte.md", `# Proposte di regole\n\n### 2026-12-16 · Claude\n\n- Regola: ${long}\n- Dove: \`context.md\`\n- Perché: serve\n`);
+    const [proposal] = (await web("GET", "/api/proposals")).data.pending;
+    const refused = await web("POST", "/api/proposals/approve", { id: proposal.id }, { "X-OAM-Lang": "it" });
+    assert.equal(refused.status, 400);
+    assert.match(refused.data.error, /^La regola, con Quando e Perché, è di 6\d\d caratteri: il massimo è 600\./);
+    assert.doesNotMatch(github.text("context.md")!, /parole molto precise/);
+    assert.match(github.text("proposte.md")!, /parole molto precise/, "the proposal waits, to be shortened or discarded");
+
+    // Shortened in the preview, it goes in whole.
+    const approved = await web("POST", "/api/proposals/approve", { id: proposal.id, rule: "Usa parole precise. Perché: serve." });
+    assert.equal(approved.status, 200, JSON.stringify(approved.data));
+    assert.match(github.text("context.md")!, /\n- Usa parole precise\. Perché: serve\.\n/);
+  });
+
+  it("tells assistants the limit, and refuses a proposal that doesn't fit while they can still split it", async () => {
+    assert.match((await mcpCall("memory_context", {})).text, /A rule is one line of at most 600 characters, When and Why included: split a longer one/);
+    const refused = await mcpCall("memory_append", { path: "proposte.md", text: `- Regola: ${long}\n- Dove: \`context.md\``, reason: "Proposta" });
+    assert.equal(refused.isError, true);
+    assert.match(refused.text, /would be 6\d\d characters with its When and Why; a rule is one line of at most 600\. Shorten it, or split it/);
+    assert.doesNotMatch(github.text("proposte.md")!, /parole molto precise/);
+    const fits = await mcpCall("memory_append", { path: "proposte.md", text: "- Regola: Usa parole precise\n- Dove: `context.md`", reason: "Proposta" });
+    assert.equal(fits.isError, false, fits.text);
+  });
+});
+
 describe("activity: what changed, undo and restore", () => {
   const path = "progetti/string-tuner.md";
   const read = async () => (await web("GET", `/api/file?path=${encodeURIComponent(path)}`)).data;
@@ -898,7 +935,7 @@ describe("settings", () => {
     assert.deepEqual([before.data.protectedPaths, before.data.blockSensitive, before.data.source], [["context.md"], true, "default"]);
 
     const saved = await web("PUT", "/api/settings", { protectedPaths: ["context.md", "Regole/"], blockSensitive: false });
-    assert.deepEqual(saved.data, { protectedPaths: ["context.md", "regole/"], blockSensitive: false, semanticSearch: true });
+    assert.deepEqual(saved.data, { protectedPaths: ["context.md", "regole/"], blockSensitive: false, semanticSearch: true, noteSizeLimit: 16 * 1024, noteSizeMode: "warn" });
 
     const blocked = await mcpCall("memory_append", { path: "regole/codice.md", text: "x", reason: "Prova" });
     assert.equal(blocked.isError, true);
@@ -914,6 +951,43 @@ describe("settings", () => {
     assert.deepEqual([refused.status, refused.data.error], [400, "Percorso non valido: «../x». Usa per esempio context.md oppure regole/."]);
     const english = await web("PUT", "/api/settings", { protectedPaths: ["../x"], blockSensitive: true }, { "X-OAM-Lang": "en" });
     assert.equal(english.data.error, "Invalid path: “../x”. Use for example context.md or rules/.");
+  });
+
+  it("the size per note: a warning by default, or refused past it for assistants", async () => {
+    const paths = ["context.md"];
+    const before = (await web("GET", "/api/settings")).data;
+    assert.deepEqual([before.noteSizeLimit, before.noteSizeMode], [16 * 1024, "warn"]);
+    const tooSmall = await web("PUT", "/api/settings", { protectedPaths: paths, blockSensitive: true, noteSizeLimit: 100, noteSizeMode: "refuse" }, { "X-OAM-Lang": "en" });
+    assert.deepEqual([tooSmall.status, tooSmall.data.error], [400, "The limit per note goes from 1 to 195 KB."]);
+    assert.equal((await web("PUT", "/api/settings", { protectedPaths: paths, blockSensitive: true, noteSizeMode: "never" })).status, 400);
+
+    // Warn, as before: the note is saved and listed under Needs care, past the owner's limit.
+    const big = `# Grande\n\n${"x".repeat(3000)}\n\nFine.\n`;
+    await web("PUT", "/api/settings", { protectedPaths: paths, blockSensitive: true, noteSizeLimit: 2048, noteSizeMode: "warn" });
+    assert.equal((await mcpCall("memory_write", { path: "grande.md", content: big, reason: "Grande" })).isError, false);
+    const warned = (await mcpCall("memory_context", {})).text;
+    assert.match(warned, /- grande\.md is 3 KB: move the rarely needed parts/);
+    assert.doesNotMatch(warned, /is refused/);
+    assert.deepEqual((await web("GET", "/api/today")).data.issues.filter((i: { kind: string }) => i.kind === "noteLarge"), [{ kind: "noteLarge", path: "grande.md", kb: 3 }]);
+
+    // Refuse: an assistant can't take a note past the limit, nor grow one already past it, but can shrink it.
+    await web("PUT", "/api/settings", { protectedPaths: paths, blockSensitive: true, noteSizeLimit: 2048, noteSizeMode: "refuse" });
+    assert.match((await mcpCall("memory_context", {})).text, /A write that takes a note past 2 KB is refused\./);
+    const created = await mcpCall("memory_write", { path: "altra.md", content: big, reason: "Altra" });
+    assert.equal(created.isError, true);
+    assert.match(created.text, /^Refused: "altra\.md" would be 2\.9 KB, and the owner of this memory limits notes to 2 KB\. Split it/);
+    assert.equal((await mcpCall("memory_append", { path: "grande.md", text: "Ancora una riga.", reason: "Aggiunge" })).isError, true);
+    assert.equal((await mcpCall("memory_edit", { path: "grande.md", old_text: "Fine.", new_text: "Fine, e altro.", reason: "Allunga" })).isError, true);
+    const shrunk = await mcpCall("memory_edit", { path: "grande.md", old_text: "x".repeat(3000), new_text: "x".repeat(2500), reason: "Accorcia" });
+    assert.equal(shrunk.isError, false, shrunk.text);
+    assert.equal((await mcpCall("memory_append", { path: "piccola.md", text: "Una riga.", reason: "Piccola" })).isError, false);
+    // The owner's own saves are not limited.
+    assert.equal((await web("PUT", "/api/file", { path: "terza.md", content: big })).status, 200);
+
+    // A page that doesn't know the setting keeps it as it was.
+    await web("PUT", "/api/settings", { protectedPaths: paths, blockSensitive: false });
+    const kept = (await web("GET", "/api/settings")).data;
+    assert.deepEqual([kept.noteSizeLimit, kept.noteSizeMode, kept.blockSensitive], [2048, "refuse", false]);
   });
 
   it("search by meaning: on by default, says when Workers AI is missing", async () => {

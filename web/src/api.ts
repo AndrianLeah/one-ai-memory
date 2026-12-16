@@ -242,6 +242,9 @@ export interface Settings {
   blockSensitive: boolean;
   /** Search by meaning (Workers AI): on until the owner turns it off. */
   semanticSearch: boolean;
+  /** The size per note in bytes: past it a note needs care ("warn") or assistants' writes are refused ("refuse"). */
+  noteSizeLimit: number;
+  noteSizeMode: "warn" | "refuse";
   source: "saved" | "default";
   repo: string;
   branch: string;

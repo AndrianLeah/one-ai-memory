@@ -2555,6 +2555,17 @@ pre,
   width: 220px;
 }
 
+/* The size per note: a short number field and its unit. */
+.size-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.size-field .input {
+  width: 72px;
+}
+
 /* Facts: a label on the left, the value on the right, between hairlines. */
 .facts {
   align-self: stretch;
