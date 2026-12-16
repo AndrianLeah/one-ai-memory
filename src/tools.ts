@@ -117,7 +117,7 @@ export function memoryProtocol(session: Session): string {
   const shown = session.protectedPaths.join(", ");
   const rules = [
     "## How to use this memory (the same rules for every assistant)",
-    `1. Global rules are in ${CONTEXT_FILE}: follow them in every conversation. Project rules are in each project's file (for example ${projects}<name>.md): read and follow them before working on that project. Apply a rule only within the scope written next to it (the "Quando:" / "When:" line); without a scope it applies everywhere.`,
+    `1. Global rules are in ${CONTEXT_FILE}: follow them in every conversation. Project rules are in each project's file (for example ${projects}<name>.md): read and follow them before working on that project. Apply a rule only within the scope written next to it (the "${layoutOfSession(session).labels.when}" part); without a scope it applies everywhere.`,
     "2. Before answering about the user's past work, decisions or preferences, check this memory (memory_search, memory_read) instead of guessing.",
     "3. Save only durable knowledge: rules, decisions with their reason, project status and next steps, lessons learned. Search first and update the existing file rather than creating a near-duplicate. Tell the user briefly what you saved.",
   ];
@@ -314,12 +314,11 @@ export async function memoryContextText(store: GitHubStore, session: Session, pr
   return lines.join("\n");
 }
 
-const pathFieldFor = (projects: string) =>
-  z
-    .string()
-    .min(1)
-    .max(200)
-    .describe(`File path inside the memory, e.g. "${projects}string-tuner.md". ".md" is added when missing.`);
+const pathField = z
+  .string()
+  .min(1)
+  .max(200)
+  .describe('File path inside the memory, as memory_context and memory_search show it, e.g. "context.md". ".md" is added when missing.');
 const versionField = z
   .string()
   .regex(/^[0-9a-f]{40,64}$/, "A version is the 40-character hex value returned by memory_read.")
@@ -337,35 +336,22 @@ const reasonField = z
   .describe("One short line explaining the change; it becomes the commit message.");
 
 /**
- * The tools' input schemas, built once per isolate and reused by every request (one set per
- * projects folder, which some descriptions name). Building them on each request took about
- * a fifth of a request's CPU in a fresh isolate, where code still runs in V8's interpreter.
+ * The tools' input schemas: one set for every memory, whatever its language, built when the
+ * Worker starts and reused by every request. Building them on each request took about a fifth
+ * of a request's CPU in a fresh isolate, where code still runs in V8's interpreter; a set per
+ * language's folder made the start slower for nothing. So no description names a folder of
+ * one language: the examples in the memory's own words are in the tools' descriptions.
  */
-const schemaCache = new Map<string, ReturnType<typeof buildSchemas>>();
+const SCHEMAS = buildSchemas();
 
-function schemasFor(projects: string) {
-  let schemas = schemaCache.get(projects);
-  if (!schemas) schemaCache.set(projects, (schemas = buildSchemas(projects)));
-  return schemas;
-}
-
-// Built when the Worker starts, for every language's project folder, rather than during
-// the first request of each fresh isolate.
-for (const layout of Object.values(LAYOUTS)) schemasFor(layout.projects);
-
-function buildSchemas(projects: string) {
-  const pathField = pathFieldFor(projects);
+function buildSchemas() {
   return {
     context: z.object({
-      project: z
-        .string()
-        .max(200)
-        .optional()
-        .describe(`A project to load as well: its file or its title, e.g. "${projects}string-tuner.md" or "String Tuner".`),
+      project: z.string().max(200).optional().describe('A project to load as well: its file or its title, e.g. "String Tuner".'),
     }),
     search: z.object({
       query: z.string().min(2).max(300).describe("Words to look for."),
-      folder: z.string().max(200).optional().describe(`Only search inside this folder, e.g. "${projects.replace(/\/$/, "")}".`),
+      folder: z.string().max(200).optional().describe("Only search inside this folder, one of those memory_context lists."),
       limit: z.number().int().min(1).max(25).optional().describe("Maximum results (default 10)."),
     }),
     read: z.object({ path: pathField }),
@@ -427,7 +413,7 @@ const short = (sha: string) => sha.slice(0, 7);
 export function registerMemoryTools(server: McpServer, store: GitHubStore, session: Session): void {
   const proposalsFile = session.proposalsFile ?? PROPOSALS_FILE;
   const projects = session.projectsFolder ?? PROJECTS_FOLDER;
-  const schemas = schemasFor(projects);
+  const schemas = SCHEMAS;
   const author: CommitAuthor = {
     name: oneLine(session.label, 60) || "AI assistant",
     email: `${session.githubId}+${session.login}@users.noreply.github.com`,
@@ -473,7 +459,8 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     {
       title: "Load the shared memory",
       description:
-        "Call this first, at the start of any conversation where the user's background, rules, preferences or projects could matter, and before saving anything. Returns the rules for using this shared memory (the same for every AI assistant), the user's global rules and profile (context.md), and the index of every memory file. To resume work on a project, name it: its note and the lessons that mention it come along.",
+        "Call this first, at the start of any conversation where the user's background, rules, preferences or projects could matter, and before saving anything. Returns the rules for using this shared memory (the same for every AI assistant), the user's global rules and profile (context.md), and the index of every memory file. To resume work on a project, name it: its note and the lessons that mention it come along." +
+        ` For example "String Tuner" or "${projects}string-tuner.md".`,
       inputSchema: schemas.context,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -485,7 +472,8 @@ export function registerMemoryTools(server: McpServer, store: GitHubStore, sessi
     {
       title: "Search the shared memory",
       description:
-        "Search across all memory files by keyword (ignores case and accents) and, when it is on, by meaning: it then also finds notes written with other words or in another language. Returns the best-matching files with a snippet. Use it before answering questions about the user's past work, and before creating a new file.",
+        "Search across all memory files by keyword (ignores case and accents) and, when it is on, by meaning: it then also finds notes written with other words or in another language. Returns the best-matching files with a snippet. Use it before answering questions about the user's past work, and before creating a new file." +
+        ` To search one folder only, name it, e.g. "${projects.replace(/\/$/, "")}".`,
       inputSchema: schemas.search,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
@@ -795,7 +783,7 @@ function registerPrompts(server: McpServer, session: Session): void {
   const projects = session.projectsFolder ?? PROJECTS_FOLDER;
   const lessons = session.lessonsFile ?? "lezioni.md";
   const journal = session.journalFolder ?? "diario/";
-  const template = session.projectTemplate ?? `${projects}_modello.md`;
+  const template = session.projectTemplate ?? layoutOfSession(session).projectTemplate;
   const proposals = session.proposalsFile ?? PROPOSALS_FILE;
   const archive = archiveFolderOf(session);
   const ask = (text: string) => ({ messages: [{ role: "user" as const, content: { type: "text" as const, text } }] });

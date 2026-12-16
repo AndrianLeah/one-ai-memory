@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- Your server starts as fast as before 0.10.0: the tools' formats are now prepared once for every language. In a memory written in one of the new languages, the rules of use also name a rule's scope with that language's word.
+
 ### Italiano
+
+- Il tuo server si avvia di nuovo veloce come prima della 0.10.0: i formati degli strumenti si preparano una volta sola per tutte le lingue. In una memoria scritta in una delle nuove lingue, anche le regole d'uso chiamano l'ambito di una regola con la parola di quella lingua.
 
 ## 0.10.0 - 2026-12-16
 
