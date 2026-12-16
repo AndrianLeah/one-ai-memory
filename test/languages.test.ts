@@ -11,6 +11,7 @@ import { LAYOUTS, MEMORY_LANGS } from "../src/layouts.ts";
 import { formatRule, insertRule, parseProposals, rulesOf } from "../src/proposals.ts";
 import { statusOf } from "../src/search.ts";
 import { buildContext, memoryLangOf, STARTERS, starterFiles } from "../src/templates.ts";
+import { memoryProtocol, type Session } from "../src/tools.ts";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const heading = (title: string) => new RegExp(`^## ${escape(title)}$`, "m");
@@ -78,6 +79,14 @@ for (const lang of MEMORY_LANGS) {
       assert.ok(rulesOf(insertRule(files[layout.context]!, layout.context, line, lang), layout.context).includes(line));
       assert.ok(rulesOf(insertRule(project, layout.projectTemplate, line, lang), layout.projectTemplate).includes(line));
       assert.match(insertRule("# X\n", layout.context, line, lang), heading(layout.headings.globalRules), "a missing section gets the language's heading");
+    });
+
+    it("tells assistants where its projects are and where a rule's scope is, in its words", () => {
+      const session = { githubId: "1", login: "me", label: "Test", clientName: "test", canWrite: true, protectedPaths: [layout.context] };
+      const protocol = memoryProtocol({ ...session, projectsFolder: layout.projects, proposalsFile: layout.proposals } as Session);
+      assert.ok(protocol.includes(`${layout.projects}<name>.md`), "the projects folder");
+      assert.ok(protocol.includes(`"${layout.labels.when}"`), "the scope label");
+      assert.ok(protocol.includes(layout.proposals), "the proposals file");
     });
 
     it("shows a project's status and its open next steps", () => {

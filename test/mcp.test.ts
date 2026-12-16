@@ -350,7 +350,12 @@ describe("the memory's language without a wizard installation", () => {
     const client = await connect(READ_WRITE);
     const tool = await writeTool(client);
     assert.match(tool.description ?? "", /context\.md.*proposals\.md/);
-    assert.match(JSON.stringify(tool.inputSchema), /projects\/string-tuner\.md/);
+    const tools = (await client.listTools()).tools;
+    const described = (name: string) => tools.find((t) => t.name === name)?.description ?? "";
+    assert.match(described("memory_context"), /"projects\/string-tuner\.md"/);
+    assert.match(described("memory_search"), /e\.g\. "projects"/);
+    // One set of input schemas serves every language (built once, when the Worker starts): none names a language's folder.
+    assert.doesNotMatch(JSON.stringify(tools.map((t) => t.inputSchema)), /projects\/|progetti\//);
     const refused = await call(client, "memory_append", { path: "context.md", text: "Always use pnpm.", reason: "Add rule" });
     assert.match(refused.text, /memory_append on proposals\.md/);
 
