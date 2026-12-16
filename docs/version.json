@@ -1,7 +1,28 @@
 {
   "schema": 1,
-  "latest": "0.9.1",
+  "latest": "0.10.0",
   "releases": [
+    {
+      "version": "0.10.0",
+      "date": "2026-12-16",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.10.0",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.10.0/one-ai-memory-0.10.0.tar.gz",
+      "sha256": "27080335fea1fc0631b57185726c1cfcd747f55fdc4d830d02094e9cde35362a",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "A rule longer than 600 characters, When and Why included, is no longer cut short when you approve it or change it: the app tells you how long it is, so you can shorten it or split it. Assistants learn the limit from the memory's rules, and a proposal that doesn't fit is refused while they can still split it.",
+          "A new setting, the size per note (issue #17): past it, a note is listed under what needs care, as today at 16 KB, or you can have assistants' writes refused. A refused assistant is asked to split the note; it can still make an oversized note smaller, and your own saves are never limited.",
+          "One AI Memory is also in Spanish, Brazilian Portuguese, French, German, Japanese, Korean and Simplified Chinese: the interface, and a new memory itself, with its folder and file names, starter notes and section headings in that language. Settings chooses the language from a list."
+        ],
+        "it": [
+          "Una regola più lunga di 600 caratteri, con Quando e Perché, non viene più tagliata quando la approvi o la cambi: l'app ti dice quanto è lunga, così puoi accorciarla o dividerla. Gli assistenti trovano il limite nelle regole della memoria, e una proposta che non ci sta viene rifiutata finché possono ancora dividerla.",
+          "Una nuova impostazione, la dimensione per nota (issue #17): oltre quella, una nota finisce tra quello che va sistemato, come oggi a 16 KB, oppure puoi far rifiutare le scritture degli assistenti. All'assistente rifiutato viene chiesto di dividere la nota; può comunque rimpicciolire una nota troppo grande, e i tuoi salvataggi non hanno mai limiti.",
+          "One AI Memory è anche in spagnolo, portoghese brasiliano, francese, tedesco, giapponese, coreano e cinese semplificato: l'interfaccia, e una memoria nuova, con nomi di cartelle e file, note iniziali e titoli delle sezioni in quella lingua. Nelle Impostazioni la lingua si sceglie da un elenco."
+        ]
+      }
+    },
     {
       "version": "0.9.1",
       "date": "2026-12-09",
@@ -414,25 +435,6 @@
           "Archivia un progetto finito: va nella cartella dell'archivio, si ripiega in fondo alla libreria ed esce dall'indice che caricano gli assistenti, ma resta cercabile. Lo riprendi con un clic.",
           "Ogni nota elenca le note che la citano, e il controllo della salute trova i link che non portano da nessuna parte.",
           "Importa le memorie di un altro assistente, per esempio quelle di ChatGPT: ogni riga diventa una proposta per context.md, lasciando fuori quello che context.md dice già e quello che sembra un dato sensibile."
-        ]
-      }
-    },
-    {
-      "version": "0.2.1",
-      "date": "2026-12-03",
-      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.2.1",
-      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.2.1/one-ai-memory-0.2.1.tar.gz",
-      "sha256": "34b1e67c131fb2def1d72d51749fbcf312e51c38f633a36c6f1b0c832ccdde82",
-      "security": false,
-      "manual": null,
-      "notes": {
-        "en": [
-          "Connections: rename a connection with Rename. The new name shows right away and goes into its next changes; changes already saved keep the old name.",
-          "Install: the Install button now opens a short guide to Cloudflare's form first, and Continue opens the form in a new tab."
-        ],
-        "it": [
-          "Connessioni: rinomina una connessione con Rinomina. Il nuovo nome compare subito e finisce nelle sue prossime modifiche; quelle già salvate mantengono il vecchio nome.",
-          "Installazione: il pulsante Installa ora apre prima una breve guida al modulo di Cloudflare, e Continua apre il modulo in una nuova scheda."
         ]
       }
     }
