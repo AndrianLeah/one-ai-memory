@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.10.1 - 2026-12-16
+
+### English
+
 - Your server starts as fast as before 0.10.0: the tools' formats are now prepared once for every language. In a memory written in one of the new languages, the rules of use also name a rule's scope with that language's word.
 
 ### Italiano
