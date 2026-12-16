@@ -130,6 +130,8 @@ export async function handleMcp(request: Request, env: McpEnv, auth: McpAuth, op
     folders: access?.folders ?? null,
     protectedPaths: settings.protectedPaths,
     blockSensitive: settings.blockSensitive,
+    noteSizeLimit: settings.noteSizeLimit,
+    noteSizeMode: settings.noteSizeMode,
     proposalsFile: layout.proposals,
     projectsFolder: layout.projects,
     lessonsFile: layout.lessons,

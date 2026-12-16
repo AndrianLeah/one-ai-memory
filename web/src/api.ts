@@ -1,7 +1,7 @@
 /** The Worker's JSON API (src/web.ts), plus a small cache that pages subscribe to. */
 
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { getLang, t } from "./i18n/index.ts";
+import { getLang, type Lang, t } from "./i18n/index.ts";
 
 export interface Session {
   login: string;
@@ -10,7 +10,7 @@ export interface Session {
   branch: string;
   mcpUrl: string;
   /** Language the memory itself is written in (file names, starter notes). */
-  memoryLang: "it" | "en";
+  memoryLang: Lang;
   mode: "wizard" | "manual";
 }
 
@@ -51,7 +51,7 @@ export type SetupStatus =
       ownerLogin: string | null;
       ownerMissing: boolean;
       /** Language chosen at step 1 for the starter notes. */
-      lang: "it" | "en" | null;
+      lang: Lang | null;
       mcpUrl: string;
       /** github.com/new, prefilled with a private repository. */
       newRepoUrl: string;
@@ -242,6 +242,9 @@ export interface Settings {
   blockSensitive: boolean;
   /** Search by meaning (Workers AI): on until the owner turns it off. */
   semanticSearch: boolean;
+  /** The size per note in bytes: past it a note needs care ("warn") or assistants' writes are refused ("refuse"). */
+  noteSizeLimit: number;
+  noteSizeMode: "warn" | "refuse";
   source: "saved" | "default";
   repo: string;
   branch: string;

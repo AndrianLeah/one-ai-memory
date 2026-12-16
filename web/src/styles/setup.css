@@ -514,26 +514,6 @@
   font-weight: 500;
 }
 
-.setup-select {
-  position: relative;
-  display: block;
-}
-
-.setup-select select {
-  appearance: none;
-  padding-right: var(--space-10);
-  cursor: pointer;
-}
-
-.setup-select svg {
-  position: absolute;
-  right: var(--space-3);
-  top: 50%;
-  color: var(--text-secondary);
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
 .setup-rules {
   display: flex;
   flex-direction: column;

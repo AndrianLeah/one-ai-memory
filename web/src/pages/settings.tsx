@@ -4,9 +4,9 @@ import { ArrowRight, ExternalLink, Lock, Plus, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { invalidate, request, type SemanticStatus, type Settings, useApi } from "../api.ts";
 import { AssistantBadge } from "../assistants.tsx";
-import { Button, Dialog, ErrorNote, Loading, Segmented, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
+import { Button, Dialog, ErrorNote, Loading, Segmented, Select, Tag, Toggle, toast, withNodes } from "../components/ui.tsx";
 import { VersionCard } from "../components/updates.tsx";
-import { LANGUAGES, type Lang, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
+import { LANGUAGE_OPTIONS, type Lang, type MessageKey, setLang, tn, useLang, useT } from "../i18n/index.ts";
 import { changeTheme, type ThemeChoice, useTheme } from "../theme.ts";
 import { ago, daysUntil, dayAndTime, longDate } from "../time.ts";
 import { useProgress, useVersion } from "../version.ts";
@@ -42,8 +42,10 @@ export function SettingsPage() {
     try {
       await request("PUT", "/api/settings", next);
       toast(done, "success");
+      return true;
     } catch (e) {
       toast((e as Error).message, "danger");
+      return false;
     } finally {
       invalidate("/api/settings", "/api/memory", "/api/file", "/api/semantic");
     }
@@ -65,6 +67,7 @@ export function SettingsPage() {
             {versionFirst === true && <VersionCard appName={appName} />}
             <ProtectedPaths settings={data} save={save} />
             <SensitiveCard settings={data} save={save} />
+            <NoteSizeCard settings={data} save={save} />
           </div>
           <div className="stack">
             <AppearanceCard />
@@ -78,7 +81,10 @@ export function SettingsPage() {
   );
 }
 
-type Save = (next: Pick<Settings, "protectedPaths" | "blockSensitive"> & { semanticSearch?: boolean }, done: string) => Promise<void>;
+type Save = (
+  next: Pick<Settings, "protectedPaths" | "blockSensitive"> & Partial<Pick<Settings, "semanticSearch" | "noteSizeLimit" | "noteSizeMode">>,
+  done: string,
+) => Promise<boolean>;
 
 function ProtectedPaths({ settings, save }: { settings: Settings; save: Save }) {
   const t = useT();
@@ -229,6 +235,68 @@ function SensitiveCard({ settings, save }: { settings: Settings; save: Save }) {
   );
 }
 
+/** The size per note: past it a note shows up under Memory health ("warn"), or assistants' writes are refused ("refuse"). */
+function NoteSizeCard({ settings, save }: { settings: Settings; save: Save }) {
+  const t = useT();
+  const kb = Math.round(settings.noteSizeLimit / 1024);
+  const [value, setValue] = useState(String(kb));
+  useEffect(() => setValue(String(kb)), [kb]);
+  const keep = { protectedPaths: settings.protectedPaths, blockSensitive: settings.blockSensitive };
+
+  // Saved when the field is left or Enter is pressed; the server says the range when the number is out of it.
+  const commit = async () => {
+    const next = Number(value.trim());
+    if (!value.trim() || next === kb) return setValue(String(kb));
+    // A refused number goes back; a saved one comes back with the settings.
+    if (!(await save({ ...keep, noteSizeLimit: Math.round(next * 1024) }, t("app.settings.noteSize.saved", { kb: next })))) setValue(String(kb));
+  };
+
+  return (
+    <section className="card settings-card">
+      <h2 className="card-title">{t("app.settings.noteSize.title")}</h2>
+      <p className="muted">{t("app.settings.noteSize.text")}</p>
+      <div className="setting-group">
+        <label className="setting-label" htmlFor="setting-note-size">
+          {t("app.settings.noteSize.limit")}
+        </label>
+        <span className="size-field">
+          <input
+            id="setting-note-size"
+            className="input"
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/[^\d]/g, ""))}
+            onBlur={() => void commit()}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setValue(String(kb));
+              if (e.key === "Enter") e.currentTarget.blur(); // leaving the field saves it, once
+            }}
+          />
+          <span className="muted">KB</span>
+        </span>
+      </div>
+      <div className="setting-group">
+        <p className="setting-label" id="setting-note-mode">
+          {t("app.settings.noteSize.past")}
+        </p>
+        <Segmented<Settings["noteSizeMode"]>
+          label={t("app.settings.noteSize.past")}
+          labelledBy="setting-note-mode"
+          value={settings.noteSizeMode}
+          onChange={(noteSizeMode) =>
+            save({ ...keep, noteSizeMode }, noteSizeMode === "refuse" ? t("app.settings.noteSize.refuseOn") : t("app.settings.noteSize.warnOn"))
+          }
+          options={[
+            { value: "warn", label: t("app.settings.noteSize.warn") },
+            { value: "refuse", label: t("app.settings.noteSize.refuse") },
+          ]}
+        />
+      </div>
+      <p className="muted small">{t("app.settings.noteSize.hint")}</p>
+    </section>
+  );
+}
+
 /** Search by meaning: the switch, and how far the index is. While it fills, this page fills it a step at a time. */
 function SemanticCard({ settings, save }: { settings: Settings; save: Save }) {
   const t = useT();
@@ -313,13 +381,7 @@ function AppearanceCard() {
         <p className="setting-label" id="setting-language">
           {t("app.settings.appearance.language")}
         </p>
-        <Segmented<Lang>
-          label={t("app.settings.appearance.language")}
-          labelledBy="setting-language"
-          value={lang}
-          onChange={setLang}
-          options={LANGUAGES.map((language) => ({ value: language.code, label: <span lang={language.code}>{language.name}</span> }))}
-        />
+        <Select<Lang> className="setting-select" labelledBy="setting-language" value={lang} onChange={setLang} options={LANGUAGE_OPTIONS} />
       </div>
       <button type="button" className="link-button" onClick={() => setAdding(true)}>
         {t("app.settings.appearance.anotherLanguage")} <ArrowRight size={15} aria-hidden />
@@ -349,8 +411,6 @@ function AppearanceCard() {
             {withNodes(t("app.settings.language.register"), {
               file: code("web/src/i18n/index.ts"),
               languages: code("LANGUAGES"),
-              type: code("Lang"),
-              dictionaries: code("DICTIONARIES"),
             })}
           </li>
           <li>{withNodes(t("app.settings.language.pullRequest"), { guide: code("CONTRIBUTING.md") })}</li>

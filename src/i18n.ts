@@ -1,23 +1,30 @@
 /**
- * The server's own words, in Italian and English: pages it renders (consent,
- * messages), errors the web interface shows, and commit subjects. The web
- * interface has its own dictionaries in web/src/i18n/.
+ * The server's own words: pages it renders (consent, messages), errors the web interface
+ * shows, and commit subjects (in the memory's language). Italian and English are here, the
+ * other languages in src/messages/. The web interface has its own dictionaries in web/src/i18n/.
  */
 
 import type { Lang } from "./config.ts";
+import { de } from "./messages/de.ts";
+import { es } from "./messages/es.ts";
+import { fr } from "./messages/fr.ts";
+import { ja } from "./messages/ja.ts";
+import { ko } from "./messages/ko.ts";
+import { pt } from "./messages/pt.ts";
+import { zh } from "./messages/zh.ts";
 
-export const LANGS: readonly Lang[] = ["it", "en"];
+const isLang = (code: string | undefined): code is Lang => !!code && code in MESSAGES;
 
-/** The interface sends X-OAM-Lang; pages fall back to the browser's Accept-Language. */
+/** The interface sends X-OAM-Lang; pages read the interface's cookie, then the browser's Accept-Language. */
 export function pickLang(request: Request): Lang {
   const explicit = request.headers.get("X-OAM-Lang")?.trim().toLowerCase();
-  if (explicit === "it" || explicit === "en") return explicit;
-  const cookie = /(?:^|;\s*)oam-lang=(it|en)\b/.exec(request.headers.get("Cookie") ?? "")?.[1];
-  if (cookie === "it" || cookie === "en") return cookie;
+  if (isLang(explicit)) return explicit;
+  const cookie = /(?:^|;\s*)oam-lang=([a-z]{2})\b/.exec(request.headers.get("Cookie") ?? "")?.[1];
+  if (isLang(cookie)) return cookie;
   const accept = (request.headers.get("Accept-Language") ?? "").toLowerCase();
   for (const part of accept.split(",")) {
     const tag = part.trim().slice(0, 2);
-    if (tag === "it" || tag === "en") return tag;
+    if (isLang(tag)) return tag;
   }
   return "en";
 }
@@ -39,6 +46,7 @@ const it = {
   noteGone: "La nota non esiste più: forse è stata eliminata.",
   ruleInProposals: "Una regola non può finire nel file delle proposte.",
   ruleEmpty: "La regola è vuota.",
+  ruleTooLong: "La regola, con Quando e Perché, è di {length} caratteri: il massimo è {max}. Accorciala, o dividila in più regole.",
   ruleGone: "La riga da cambiare o togliere non c'è più nel file. Ricarica la pagina.",
   cannotMove: "context.md e il file delle proposte non si possono spostare: gli assistenti li cercano lì.",
   cannotRevert: "La prima modifica della memoria non si può annullare.",
@@ -54,6 +62,7 @@ const it = {
   settingsInvalid: "Impostazioni non valide.",
   settingsTooMany: "Al massimo {max} percorsi protetti.",
   settingsBadPath: "Percorso non valido: «{path}». Usa per esempio context.md oppure regole/.",
+  settingsNoteSize: "Il limite per nota va da {min} a {max} KB.",
   // updates
   updateNotLinked: "Per aggiornare con un clic, aggiungi all'app GitHub la tua copia del progetto.",
   updateUnknown: "La versione {version} non è tra quelle pubblicate.",
@@ -115,7 +124,9 @@ const it = {
   consentDeny: "Rifiuta",
 };
 
-type Messages = typeof it;
+export type Messages = typeof it;
+
+export type ServerMessages = Messages;
 
 const en: Messages = {
   notFound: "Not found.",
@@ -133,6 +144,7 @@ const en: Messages = {
   noteGone: "The note no longer exists: maybe it was deleted.",
   ruleInProposals: "A rule cannot go into the proposals file.",
   ruleEmpty: "The rule is empty.",
+  ruleTooLong: "The rule, with When and Why, is {length} characters long: the limit is {max}. Shorten it, or split it into several rules.",
   ruleGone: "The line to change or remove is no longer in the file. Reload the page.",
   cannotMove: "context.md and the proposals file cannot be moved: assistants look for them there.",
   cannotRevert: "The first change of the memory cannot be undone.",
@@ -148,6 +160,7 @@ const en: Messages = {
   settingsInvalid: "Invalid settings.",
   settingsTooMany: "At most {max} protected paths.",
   settingsBadPath: "Invalid path: “{path}”. Use for example context.md or rules/.",
+  settingsNoteSize: "The limit per note goes from {min} to {max} KB.",
   updateNotLinked: "To update with one click, add your copy of the project to the GitHub App.",
   updateUnknown: "Version {version} is not among the published ones.",
   updateCheckFailed: "I can't read the list of versions. Try again shortly.",
@@ -203,7 +216,7 @@ const en: Messages = {
   consentDeny: "Deny",
 };
 
-const MESSAGES: Record<Lang, Messages> = { it, en };
+export const MESSAGES: Record<Lang, Messages> = { it, en, de, es, fr, ja, ko, pt, zh };
 
 export type MessageKey = keyof Messages;
 
@@ -222,5 +235,6 @@ export class HttpError extends Error {
 
 /** A message, with {placeholders} filled in. Placeholder values are inserted as given: escape HTML before. */
 export function t(lang: Lang, key: MessageKey, values: Record<string, string> = {}): string {
-  return MESSAGES[lang][key].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
+  const text = MESSAGES[lang][key] ?? en[key];
+  return text.replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
 }

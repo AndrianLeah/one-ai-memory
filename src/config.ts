@@ -15,7 +15,8 @@ import type { Env } from "./env.ts";
 import { type AppCredentials, type AppOwner, type ContentsAccess, createInstallationToken, type GithubFetch, type InstallationToken } from "./githubapp.ts";
 import type { CacheKV } from "./store.ts";
 
-export type Lang = "it" | "en";
+export type { Lang } from "./layouts.ts";
+import type { Lang } from "./layouts.ts";
 
 export interface Installation {
   /** The canonical address of this server, fixed when the GitHub App is created. */

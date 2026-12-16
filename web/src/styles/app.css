@@ -600,6 +600,36 @@ pre,
   border-color: transparent;
 }
 
+/* A choice from a list (Select in components/ui.tsx): the native control, drawn as an input with a chevron. */
+.select {
+  position: relative;
+  display: block;
+}
+
+.select select {
+  appearance: none;
+  padding-right: var(--space-10);
+  cursor: pointer;
+}
+
+.select svg {
+  position: absolute;
+  right: var(--space-3);
+  top: 50%;
+  color: var(--text-secondary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* As wide as the longest option, as the language choice on sign-in and in the setup bar. */
+.select-fit {
+  display: inline-block;
+}
+
+.select-fit select {
+  width: auto;
+}
+
 .field {
   display: flex;
   flex-direction: column;
@@ -2489,6 +2519,11 @@ pre,
   gap: var(--space-2);
 }
 
+.setting-select {
+  width: 220px;
+  max-width: 100%;
+}
+
 .setting-label {
   color: var(--text-secondary);
   font: var(--type-note);
@@ -2553,6 +2588,17 @@ pre,
 
 .chip-form .input {
   width: 220px;
+}
+
+/* The size per note: a short number field and its unit. */
+.size-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.size-field .input {
+  width: 72px;
 }
 
 /* Facts: a label on the left, the value on the right, between hairlines. */

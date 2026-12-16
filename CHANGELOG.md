@@ -23,7 +23,15 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- A rule longer than 600 characters, When and Why included, is no longer cut short when you approve it or change it: the app tells you how long it is, so you can shorten it or split it. Assistants learn the limit from the memory's rules, and a proposal that doesn't fit is refused while they can still split it.
+- A new setting, the size per note (issue #17): past it, a note is listed under what needs care, as today at 16 KB, or you can have assistants' writes refused. A refused assistant is asked to split the note; it can still make an oversized note smaller, and your own saves are never limited.
+- One AI Memory is also in Spanish, Brazilian Portuguese, French, German, Japanese, Korean and Simplified Chinese: the interface, and a new memory itself, with its folder and file names, starter notes and section headings in that language. Settings chooses the language from a list.
+
 ### Italiano
+
+- Una regola più lunga di 600 caratteri, con Quando e Perché, non viene più tagliata quando la approvi o la cambi: l'app ti dice quanto è lunga, così puoi accorciarla o dividerla. Gli assistenti trovano il limite nelle regole della memoria, e una proposta che non ci sta viene rifiutata finché possono ancora dividerla.
+- Una nuova impostazione, la dimensione per nota (issue #17): oltre quella, una nota finisce tra quello che va sistemato, come oggi a 16 KB, oppure puoi far rifiutare le scritture degli assistenti. All'assistente rifiutato viene chiesto di dividere la nota; può comunque rimpicciolire una nota troppo grande, e i tuoi salvataggi non hanno mai limiti.
+- One AI Memory è anche in spagnolo, portoghese brasiliano, francese, tedesco, giapponese, coreano e cinese semplificato: l'interfaccia, e una memoria nuova, con nomi di cartelle e file, note iniziali e titoli delle sezioni in quella lingua. Nelle Impostazioni la lingua si sceglie da un elenco.
 
 ## 0.9.1 - 2026-12-09
 

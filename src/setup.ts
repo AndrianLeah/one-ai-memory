@@ -46,6 +46,7 @@ import {
   installationRepos,
 } from "./githubapp.ts";
 import { HttpError, pickLang, t } from "./i18n.ts";
+import { isLang } from "./layouts.ts";
 import { randomToken } from "./signin.ts";
 import { GitHubStore } from "./store.ts";
 import { buildContext, LAYOUTS, memoryLangOf, starterFiles } from "./templates.ts";
@@ -197,8 +198,7 @@ async function status(request: Request, env: WebEnv, rt: Runtime, fetchImpl: Git
   else if (!inst.completedAt) step = "connect";
   else step = "done";
   const lang = inst?.lang ?? pickLang(request);
-  const repoName = lang === "en" ? "ai-memory" : "memoria-ai";
-  const description = lang === "en" ? "Shared memory of my AI assistants" : "Memoria condivisa dei miei assistenti AI";
+  const { name: repoName, description } = LAYOUTS[lang].repo;
   // Only the owner sees what the installation is made of; visitors see what the first steps need.
   const owner = signedIn && !gone;
   return {
@@ -234,16 +234,13 @@ async function startApp(request: Request, env: WebEnv, rt: Runtime, fetchImpl: G
   if (existing?.app && (await appStatus(existing.app, fetchImpl)) !== "gone") throw new HttpError(409, "badRequest", { code: "app_exists" });
   if (!rt.ownerLogin) throw new HttpError(409, "badRequest", { code: "owner_missing" });
   const body = await optionalJson(request);
-  const lang: Lang = body.lang === "en" ? "en" : body.lang === "it" ? "it" : pickLang(request);
+  const lang: Lang = isLang(body.lang) ? body.lang : pickLang(request);
   // The address GitHub will send the owner back to: this one, unless PUBLIC_URL pins another.
   const origin = filled(env.PUBLIC_URL) ? env.PUBLIC_URL.trim().replace(/\/+$/, "") : new URL(request.url).origin;
   const state = randomToken();
   const pending: PendingApp = { origin, lang, createdAt: new Date().toISOString() };
   await env.OAUTH_KV.put(`${statePrefix}${state}`, JSON.stringify(pending), { expirationTtl: STATE_TTL });
-  const description =
-    lang === "en"
-      ? "One AI Memory: the shared memory of your AI assistants. It reads and writes only the memory repository."
-      : "One AI Memory: la memoria condivisa dei tuoi assistenti AI. Legge e scrive solo il repository della memoria.";
+  const description = LAYOUTS[lang].repo.app;
   const headers = new Headers();
   headers.append("Set-Cookie", cookie(SETUP_COOKIE, state, STATE_TTL, "Lax"));
   return json(

@@ -148,6 +148,9 @@ export const setupEn: Record<keyof typeof setupIt, string> = {
   "setup.memory.language.fr": "French",
   "setup.memory.language.de": "German",
   "setup.memory.language.pt": "Portuguese",
+  "setup.memory.language.ja": "Japanese",
+  "setup.memory.language.ko": "Korean",
+  "setup.memory.language.zh": "Chinese",
 
   // ---- step 4: connect the assistants
   "setup.connect.title": "Connect your assistants",

@@ -81,6 +81,13 @@ export function monthOf(yearMonth: string, lang?: Lang): string | null {
   return formats(lang).monthName.format(new Date(Number(match[1]), Number(match[2]) - 1, 1));
 }
 
+/** A month and its year as the language writes them: "dicembre 2026", "December 2026", "2026年12月". */
+export function monthAndYear(yearMonth: string, lang?: Lang): string | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(yearMonth);
+  if (!match) return null;
+  return new Intl.DateTimeFormat(lang ?? getLang(), { month: "long", year: "numeric" }).format(new Date(Number(match[1]), Number(match[2]) - 1, 1));
+}
+
 /** The current month's name, for "approvate a dicembre". */
 export function thisMonthName(): string {
   return formats().monthName.format(new Date());

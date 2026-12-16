@@ -342,13 +342,14 @@ export class GitHubStore {
   async append(
     path: string,
     block: string,
-    options: { message: string; author: CommitAuthor },
+    options: { message: string; author: CommitAuthor; check?: (next: string, before: string | undefined) => void },
   ): Promise<WriteResult & { created: boolean }> {
     for (let attempt = 1; ; attempt++) {
       const current = await this.read(path);
       const next = current ? `${current.content.replace(/\s+$/, "")}\n\n${block}\n` : `${block}\n`;
+      options.check?.(next, current?.content);
       try {
-        const result = await this.put(path, next, { ...options, version: current?.version });
+        const result = await this.put(path, next, { message: options.message, author: options.author, version: current?.version });
         return { ...result, created: !current };
       } catch (error) {
         if (!(error instanceof ConflictError) || attempt >= 3) throw error;

@@ -1,6 +1,6 @@
 import squirrel from "../assets/squirrel.webp";
-import { Segmented } from "../components/ui.tsx";
-import { LANGUAGES, type Lang, type MessageKey, setLang, useLang, useT } from "../i18n/index.ts";
+import { Select } from "../components/ui.tsx";
+import { LANGUAGE_OPTIONS, type Lang, type MessageKey, setLang, useLang, useT } from "../i18n/index.ts";
 
 /** Why the last sign-in failed: the server sends ?signin=<reason> (src/web.ts). */
 const REASONS: Record<string, MessageKey> = {
@@ -17,13 +17,7 @@ export function LoginPage() {
   return (
     <div className="login">
       <div className="login-lang">
-        <Segmented<Lang>
-          small
-          label={t("app.login.language")}
-          value={lang}
-          onChange={setLang}
-          options={LANGUAGES.map((language) => ({ value: language.code, label: <span lang={language.code}>{language.name}</span> }))}
-        />
+        <Select<Lang> fit label={t("app.login.language")} value={lang} onChange={setLang} options={LANGUAGE_OPTIONS} />
       </div>
       <main className="login-card">
         <img className="login-logo" src={squirrel} alt="" width={128} height={128} />

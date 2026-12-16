@@ -7,6 +7,8 @@
  */
 
 import { byteSize } from "./bytes.ts";
+import { NOTE_LIMIT_DEFAULT } from "./guard.ts";
+import { LAYOUTS } from "./layouts.ts";
 import { remembered } from "./memo.ts";
 import { fold, statusOf, stripMarkup, summaryOf, titleOf } from "./search.ts";
 
@@ -14,10 +16,10 @@ type Files = Record<string, { content: string }>;
 type Changes = Record<string, { date?: string | null } | undefined>;
 
 /** Where finished projects go: out of the library's way and out of the index assistants load. */
-export const ARCHIVE_FOLDERS = ["archive/", "archivio/"] as const;
-const PROJECT_FOLDERS = ["projects/", "progetti/"];
-const NOTEBOOKS = ["lessons.md", "lezioni.md"];
-const JOURNALS = ["journal/", "diario/"];
+export const ARCHIVE_FOLDERS: readonly string[] = [...new Set(Object.values(LAYOUTS).map((layout) => layout.archive))];
+const PROJECT_FOLDERS = Object.values(LAYOUTS).map((layout) => layout.projects);
+const NOTEBOOKS = Object.values(LAYOUTS).map((layout) => layout.lessons);
+const JOURNALS = [...new Set(Object.values(LAYOUTS).map((layout) => layout.journal))];
 
 export const isArchived = (path: string) => ARCHIVE_FOLDERS.some((f) => path.startsWith(f));
 export const isProject = (path: string) => PROJECT_FOLDERS.some((f) => path.startsWith(f)) && !path.split("/").pop()!.startsWith("_");
@@ -82,10 +84,18 @@ export function backlinksOf(path: string, files: Files): Array<{ path: string; t
 
 // ---- projects, for Today ----------------------------------------------------------------------
 
+/** A "Next steps" heading, in any language the memory can be written in. */
+const NEXT_STEPS = new RegExp(
+  `^#{2,3}\\s+(?:${Object.values(LAYOUTS)
+    .map((layout) => layout.headings.nextSteps.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("|")})\\s*$`,
+  "iu",
+);
+
 /** The unticked tasks of a note's "Next steps" section, with their 0-based line. */
 export function openSteps(content: string): Array<{ line: number; text: string }> {
   const lines = content.split("\n");
-  const start = lines.findIndex((l) => /^#{2,3}\s+(?:next steps|prossimi passi)\s*$/i.test(l.trim()));
+  const start = lines.findIndex((l) => NEXT_STEPS.test(l.trim()));
   if (start < 0) return [];
   const depth = /^#+/.exec(lines[start]!.trim())![0].length;
   const steps: Array<{ line: number; text: string }> = [];
@@ -143,7 +153,6 @@ export type Issue =
   | { kind: "brokenLink"; path: string; target: string }
   | { kind: "indexFull"; count: number; limit: number };
 
-const LARGE_NOTE = 16 * 1024;
 const STALE_DAYS = 60;
 
 /** A notebook's entries whose heading starts with a bare date, with no title before it. */
@@ -152,8 +161,9 @@ const untitledEntries = remembered(
 );
 const DAY = 86_400_000;
 
-/** What makes the memory harder to use, most important first: each issue says where to look. */
-export function healthOf(files: Files, changes: Changes, limits: { context: number; index: number }, now = Date.now()): Issue[] {
+/** What makes the memory harder to use, most important first: each issue says where to look. `note`: the owner's size per note (Settings). */
+export function healthOf(files: Files, changes: Changes, limits: { context: number; index: number; note?: number }, now = Date.now()): Issue[] {
+  const largeNote = limits.note ?? NOTE_LIMIT_DEFAULT;
   const issues: Issue[] = [];
   const live = Object.keys(files).filter((p) => !isArchived(p));
   const paths = new Set(Object.keys(files));
@@ -164,7 +174,7 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
   if (live.length > limits.index * 0.9) issues.push({ kind: "indexFull", count: live.length, limit: limits.index });
   const bytes = (p: string) => byteSize(files[p]!.content);
   live
-    .filter((p) => p !== "context.md" && bytes(p) > LARGE_NOTE)
+    .filter((p) => p !== "context.md" && bytes(p) > largeNote)
     .sort((a, b) => bytes(b) - bytes(a))
     .slice(0, 5)
     .forEach((path) => issues.push({ kind: "noteLarge", path, kb: Math.round(bytes(path) / 1024) }));
