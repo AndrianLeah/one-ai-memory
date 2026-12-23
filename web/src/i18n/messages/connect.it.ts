@@ -22,7 +22,6 @@ export const connectIt = {
   "connect.copy": "Copia",
   "connect.copied": "Copiato",
   "connect.copyFailed": "Copia non riuscita: il testo è selezionato, copialo a mano.",
-  "connect.newTab": "(si apre in una nuova scheda)",
   "connect.manual": "Preferisci farlo a mano?",
   "connect.open": "Apri {app} con tutto già compilato",
   "connect.openText": "Nome e indirizzo della memoria sono già scritti: premi «{button}».",

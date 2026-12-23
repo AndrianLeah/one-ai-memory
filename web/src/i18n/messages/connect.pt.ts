@@ -24,7 +24,6 @@ export const connectPt: Record<keyof typeof connectIt, string> = {
   "connect.copy": "Copiar",
   "connect.copied": "Copiado",
   "connect.copyFailed": "Não foi possível copiar: o texto está selecionado, então você mesmo pode copiá-lo.",
-  "connect.newTab": "(abre em uma nova aba)",
   "connect.manual": "Prefere fazer à mão?",
   "connect.open": "Abrir o {app} com tudo já preenchido",
   "connect.openText": "O nome e o endereço da memória já estão escritos: aperte “{button}”.",

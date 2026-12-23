@@ -2,34 +2,26 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { searchWasm } from "../scripts/search-wasm.mjs";
-import { searchFiles } from "../src/search.ts";
-import {
-  DIMS,
-  combine,
-  decodeIndex,
-  deleteIndex,
-  encodeIndex,
-  engineOf,
-  failedSince,
-  hybridSearch,
-  isBehind,
-  loadIndex,
-  loadState,
-  passagesOf,
-  QUIET_MS,
-  quantize,
-  refreshAfter,
-  refreshIndex,
-  type Semantic,
-} from "../src/semantic.ts";
+import type { Semantic } from "../src/semantic/engine.ts";
+import { passagesOf } from "../src/semantic/passages.ts";
+import { QUIET_MS, refreshAfter, refreshIndex } from "../src/semantic/refresh.ts";
+import { combine, searchMemory } from "../src/semantic/search.ts";
+import { decodeIndex, deleteIndex, encodeIndex, failedSince, loadIndex, loadState } from "../src/semantic/stored-index.ts";
+import { DIMS, quantize, workersAiEmbed } from "../src/semantic/vectors.ts";
 import type { Snapshot } from "../src/store.ts";
-import { FakeKV, fakeEmbedder } from "./helpers.ts";
+import { FakeKV, fakeEmbedder, searchEngine } from "./helpers.ts";
 
 const wasmBytes = readFileSync(new URL("../src/search.wasm", import.meta.url));
-const engine = () => engineOf(new WebAssembly.Module(wasmBytes));
+const engine = () => searchEngine(wasmBytes);
 
 function snapshot(commit: string, files: Record<string, string>): Snapshot {
-  return { commit, files: Object.fromEntries(Object.entries(files).map(([path, content]) => [path, { content, version: `${path}@${content.length}:${content.slice(-8)}` }])) };
+  return { commit, unread: [], files: Object.fromEntries(Object.entries(files).map(([path, content]) => [path, { content, version: `${path}@${content.length}:${content.slice(-8)}` }])) };
+}
+
+/** Whether search still answers from an older index than this snapshot. */
+async function isBehind(kv: FakeKV, memory: Snapshot): Promise<boolean> {
+  const state = await loadState(kv);
+  return !state?.complete || state.commit !== memory.commit;
 }
 
 function setup() {
@@ -119,6 +111,24 @@ describe("passages", () => {
   });
 });
 
+describe("passages of long texts", () => {
+  it("keeps every row of a long table and all of a long paragraph", () => {
+    const rows = Array.from({ length: 40 }, (_, i) => `| tool-${i} | ${"what it is for ".repeat(3)}|`);
+    const passages = passagesOf("tools.md", `# Tools\n\n## List\n\n| Name | Use |\n|---|---|\n${rows.join("\n")}\n`);
+    const all = passages.map((p) => p.text).join("\n");
+    for (let i = 0; i < 40; i++) assert.ok(all.includes(`tool-${i} `), `row ${i}`);
+    assert.ok(passages.every((p) => p.text.length <= 800 + "Tools › List\n".length));
+    assert.ok(passages.at(-1)!.line > 30, "each passage says where it starts");
+    const words = Array.from({ length: 400 }, (_, i) => `word${i}`);
+    const cut = passagesOf("long.md", `# Long\n\n${words.join(" ")}\n`).map((p) => p.text.split("\n")[1]);
+    assert.equal(cut.join(" "), words.join(" "), "cut between words, with nothing lost");
+  });
+
+  it("takes a short rule in Chinese", () => {
+    assert.equal(passagesOf("context.md", "# 我\n\n## 规则\n\n- 用中文回答\n").length, 1);
+  });
+});
+
 describe("vectors", () => {
   it("keep the cosine similarity through int8 and one scale", () => {
     const a = Array.from({ length: DIMS }, (_, i) => Math.sin(i * 0.37) + 0.2);
@@ -200,11 +210,29 @@ describe("the index", () => {
     await assert.rejects(refreshIndex(broken, snapshot("c1", NOTES), 64), /4006/);
     assert.ok(await failedSince(kv));
     assert.equal(kv.ttls.get("semantic-index:v1:failed"), 3600);
-    const contents = new Map(Object.entries(NOTES));
-    const keyword = searchFiles(contents, "tuner");
-    const result = await hybridSearch(semantic, contents, "tuner", keyword, { allow: () => true, limit: 5 });
+    const result = await searchMemory(semantic, snapshot("c1", NOTES).files, "tuner", { limit: 5 });
     assert.equal(result.mode, "keyword");
     assert.equal(result.hits[0]?.path, "projects/string-tuner.md");
+  });
+});
+
+describe("an interrupted step", () => {
+  it("writes the index's state again when only that was lost", async () => {
+    const { kv, semantic } = setup();
+    const put = kv.put.bind(kv);
+    let fail = true;
+    kv.put = async (key: string, ...rest) => {
+      if (fail && key.includes("state")) {
+        fail = false;
+        throw new Error("KV PUT failed: 429 Too Many Requests");
+      }
+      return put(key, ...rest);
+    };
+    const memory = snapshot("c1", NOTES);
+    await assert.rejects(refreshIndex(semantic, memory, 50));
+    assert.equal(await loadState(kv), null);
+    await refreshIndex(semantic, memory, 50);
+    assert.equal((await loadState(kv))?.commit, "c1");
   });
 });
 
@@ -256,16 +284,9 @@ describe("search by meaning", () => {
   async function ready() {
     const s = setup();
     await refreshIndex(s.semantic, snapshot("c1", NOTES), 64);
-    const contents = new Map(Object.entries(NOTES));
-    const search = async (query: string, allow: (path: string) => boolean = () => true) => {
-      let keyword: ReturnType<typeof searchFiles> = [];
-      try {
-        keyword = searchFiles(contents, query);
-      } catch {
-        keyword = [];
-      }
-      return hybridSearch(s.semantic, contents, query, keyword, { allow, limit: 5 });
-    };
+    /** Searches the notes as they are now: `changed` holds the ones saved after the index's last step. */
+    const search = (query: string, options: { visible?: (path: string) => boolean; changed?: Record<string, string> } = {}) =>
+      searchMemory(s.semantic, snapshot("c2", { ...NOTES, ...options.changed }).files, query, { visible: options.visible, limit: 5 });
     return { ...s, search };
   }
 
@@ -283,17 +304,38 @@ describe("search by meaning", () => {
     assert.equal(tuner.hits[0]?.path, "projects/string-tuner.md");
     assert.equal(tuner.hits[0]?.byMeaning, false);
     assert.equal((await search("quantum chromodynamics")).hits.length, 0);
-    const hidden = await search("automobile", (path) => !path.startsWith("notes/"));
+    const hidden = await search("automobile", { visible: (path) => !path.startsWith("notes/") });
     assert.deepEqual(hidden.hits, []);
   });
 
+  it("finds a note saved after the index's last step, and what was added to an old one", async () => {
+    const { search } = await ready();
+    const latency = "# Tuner latency on Android\n\nTuner latency: 40 ms on a Pixel.\n";
+    const created = await search("tuner latency", { changed: { "notes/tuner-latency.md": latency } });
+    assert.equal(created.hits[0]?.path, "notes/tuner-latency.md");
+    assert.ok(created.hits.some((hit) => hit.path === "projects/string-tuner.md"), "next to the indexed note about it");
+    const garage = `${NOTES["notes/garage.md"]}\nThe tuner latency test ran here.\n`;
+    const edited = await search("tuner latency", { changed: { "notes/garage.md": garage } });
+    assert.ok(edited.hits.some((hit) => hit.path === "notes/garage.md"));
+  });
+
+  it("quotes the passage that matched where it is now", async () => {
+    const { search } = await ready();
+    const moved = `# Garage\n\n${"Opening hours and address.\n\n".repeat(8)}Car tyres, brakes.\n`;
+    const longer = await search("automobile", { changed: { "notes/garage.md": moved } });
+    assert.ok(longer.hits[0]!.snippet.length > 0);
+    const tuner = "# String Tuner\n\nShort now.\n";
+    const shorter = await search("microphone calibrated desktop", { changed: { "projects/string-tuner.md": tuner } });
+    for (const hit of shorter.hits) assert.ok(hit.snippet, `${hit.path} has a snippet`);
+  });
+
   it("ranks by similarity plus a small keyword boost, keeps only notes close to the best, and quotes the passage that matched", () => {
-    const contents = new Map([
+    const files = snapshot("c", Object.fromEntries([
       ["a.md", "# A\n\n### First entry\n\nalpha one\n\n### Second entry\n\nalpha two"],
       ["b.md", "# B\n\nbeta"],
       ["c.md", "# C\n\ngamma"],
       ["d.md", "# D\n\ndelta"],
-    ]);
+    ])).files;
     const hits = combine(
       [
         { path: "a.md", score: 10, snippet: "alpha one (the keyword window)" },
@@ -305,12 +347,35 @@ describe("search by meaning", () => {
         { path: "c.md", line: 2, heading: "", score: 0.55 }, // more than 0.1 below the best
         { path: "d.md", line: 2, heading: "", score: 0.3 }, // a weak keyword hit, far below
       ],
-      contents,
-      5,
+      files,
+      { limit: 5, indexed: () => true },
     );
     assert.deepEqual(hits.map((h) => [h.path, h.score, h.byMeaning, h.snippet]), [
       ["b.md", 0.7, true, "beta"],
       ["a.md", 0.67, false, "Second entry · alpha two"],
     ]);
+  });
+});
+
+describe("Workers AI", () => {
+  const vectors = (texts: string[]) => texts.map((text) => Array.from({ length: DIMS }, () => text.length));
+  const ai = (answer: (texts: string[]) => unknown) => {
+    const batches: string[][] = [];
+    const run = async (_model: string, { text }: { text: string[] }) => (batches.push(text), answer(text));
+    return { embed: workersAiEmbed({ run } as unknown as Ai), batches };
+  };
+
+  it("embeds long lists in batches, and gives the vectors back in order", async () => {
+    const texts = Array.from({ length: 70 }, (_, i) => "x".repeat(i + 1));
+    const { embed, batches } = ai((batch) => ({ data: vectors(batch) }));
+    const answer = await embed(texts);
+    assert.deepEqual(batches.map((batch) => batch.length), [32, 32, 6]);
+    assert.deepEqual(answer.map((vector) => vector[0]), texts.map((text) => text.length));
+  });
+
+  it("refuses an answer that isn't one vector of the right size per text", async () => {
+    for (const answer of [null, {}, { data: [] }, { data: [[1, 2, 3]] }, { data: ["no"] }]) {
+      await assert.rejects(ai(() => answer).embed(["one"]), /without the expected embeddings/, JSON.stringify(answer));
+    }
   });
 });

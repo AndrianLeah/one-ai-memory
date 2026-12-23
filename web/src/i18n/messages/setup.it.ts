@@ -4,7 +4,6 @@ export const setupIt = {
   "setup.documentTitle": "Installazione · One AI Memory",
   "setup.top.duration": "Installazione · circa 3 minuti",
   "setup.top.language": "Lingua dell'interfaccia",
-  "setup.newTab": "(si apre in una nuova scheda)",
   "setup.eyebrow": "Passo {n} di 4",
 
   // ---- the rail on the left

@@ -8,53 +8,24 @@
 
 import { byteSize } from "./bytes.ts";
 import { NOTE_LIMIT_DEFAULT } from "./guard.ts";
-import { LAYOUTS } from "./layouts.ts";
+import { CONTEXT_FILE } from "./layouts.ts";
+import { resolveLink } from "./links.ts";
 import { remembered } from "./memo.ts";
-import { fold, statusOf, stripMarkup, summaryOf, titleOf } from "./search.ts";
+import { statusOf, summaryOf, titleOf } from "./search.ts";
+import { type OpenStep, openSteps } from "./sections.ts";
+import { codeFence, fold, splitLines, weightOf, withoutCode } from "./text.ts";
+import { isArchived, isJournal, isLessons, isProject } from "./vocabulary.ts";
 
 type Files = Record<string, { content: string }>;
 type Changes = Record<string, { date?: string | null } | undefined>;
 
-/** Where finished projects go: out of the library's way and out of the index assistants load. */
-export const ARCHIVE_FOLDERS: readonly string[] = [...new Set(Object.values(LAYOUTS).map((layout) => layout.archive))];
-const PROJECT_FOLDERS = Object.values(LAYOUTS).map((layout) => layout.projects);
-const NOTEBOOKS = Object.values(LAYOUTS).map((layout) => layout.lessons);
-const JOURNALS = [...new Set(Object.values(LAYOUTS).map((layout) => layout.journal))];
-
-export const isArchived = (path: string) => ARCHIVE_FOLDERS.some((f) => path.startsWith(f));
-export const isProject = (path: string) => PROJECT_FOLDERS.some((f) => path.startsWith(f)) && !path.split("/").pop()!.startsWith("_");
-
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const plain = (text: string) => stripMarkup(text).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").trim();
 
 // ---- links between notes ---------------------------------------------------------------------
 
-/** A link's target as a memory path: from the memory's root (as the app opens them), else from the note's folder. */
-function resolve(from: string, raw: string, paths: ReadonlySet<string>): string {
-  let target = raw;
-  try {
-    target = decodeURIComponent(raw);
-  } catch {
-    // keep it as written
-  }
-  const clean = (path: string) => {
-    const out: string[] = [];
-    for (const part of path.split("/")) {
-      if (part === "..") out.pop();
-      else if (part && part !== ".") out.push(part);
-    }
-    return out.join("/");
-  };
-  const fromRoot = clean(target);
-  if (paths.has(fromRoot) || target.startsWith("/")) return fromRoot;
-  const folder = from.includes("/") ? from.slice(0, from.lastIndexOf("/") + 1) : "";
-  const relative = clean(folder + target);
-  return paths.has(relative) ? relative : fromRoot;
-}
-
 /** The .md targets a note's text names: its Markdown links (web addresses left out) and the paths in backticks. */
 const linkTargets = remembered((content: string) => ({
-  linked: [...content.matchAll(/\]\(\s*<?([^)\s>]+?\.md)>?(?:#[^)]*)?\s*\)/gi)].map((m) => m[1]!).filter((t) => !/^[a-z][a-z0-9+.-]*:/i.test(t)),
+  linked: [...withoutCode(content).matchAll(/\]\(\s*<?([^)\s>]+?\.md)>?(?:#[^)]*)?\s*\)/gi)].map((m) => m[1]!).filter((t) => !/^[a-z][a-z0-9+.-]*:/i.test(t)),
   mentioned: [...content.matchAll(/`([^`\s]+\.md)`/g)].map((m) => m[1]!),
 }));
 
@@ -64,7 +35,7 @@ export function linksOf(path: string, content: string, paths: ReadonlySet<string
   const broken = new Set<string>();
   const { linked, mentioned } = linkTargets(content);
   for (const raw of linked) {
-    const target = resolve(path, raw, paths);
+    const target = resolveLink(path, raw, paths);
     (paths.has(target) ? links : broken).add(target);
   }
   // A path in backticks is a mention when it names a note; otherwise it is an example ("projects/<name>.md").
@@ -84,30 +55,6 @@ export function backlinksOf(path: string, files: Files): Array<{ path: string; t
 
 // ---- projects, for Today ----------------------------------------------------------------------
 
-/** A "Next steps" heading, in any language the memory can be written in. */
-const NEXT_STEPS = new RegExp(
-  `^#{2,3}\\s+(?:${Object.values(LAYOUTS)
-    .map((layout) => layout.headings.nextSteps.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|")})\\s*$`,
-  "iu",
-);
-
-/** The unticked tasks of a note's "Next steps" section, with their 0-based line. */
-export function openSteps(content: string): Array<{ line: number; text: string }> {
-  const lines = content.split("\n");
-  const start = lines.findIndex((l) => NEXT_STEPS.test(l.trim()));
-  if (start < 0) return [];
-  const depth = /^#+/.exec(lines[start]!.trim())![0].length;
-  const steps: Array<{ line: number; text: string }> = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    const heading = /^(#{1,6})\s/.exec(lines[i]!);
-    if (heading && heading[1]!.length <= depth) break;
-    const task = /^\s*(?:[-*+]|\d+\.)\s+\[ \]\s+(.+)$/.exec(lines[i]!);
-    if (task) steps.push({ line: i, text: plain(task[1]!) });
-  }
-  return steps;
-}
-
 export interface ProjectCard {
   path: string;
   /** To tick a next step or archive the project from Today. */
@@ -116,7 +63,7 @@ export interface ProjectCard {
   status: string | null;
   summary: string | null;
   /** The first open next steps; `open` counts them all. */
-  next: Array<{ line: number; text: string }>;
+  next: OpenStep[];
   open: number;
   updated: string | null;
 }
@@ -167,25 +114,25 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
   const issues: Issue[] = [];
   const live = Object.keys(files).filter((p) => !isArchived(p));
   const paths = new Set(Object.keys(files));
-  const context = files["context.md"]?.content ?? "";
+  const context = files[CONTEXT_FILE]?.content ?? "";
   if (context.length > limits.context * 0.8) {
-    issues.push({ kind: "contextLarge", path: "context.md", percent: Math.round((context.length / limits.context) * 100) });
+    issues.push({ kind: "contextLarge", path: CONTEXT_FILE, percent: Math.round((context.length / limits.context) * 100) });
   }
   if (live.length > limits.index * 0.9) issues.push({ kind: "indexFull", count: live.length, limit: limits.index });
   const bytes = (p: string) => byteSize(files[p]!.content);
   live
-    .filter((p) => p !== "context.md" && bytes(p) > largeNote)
+    .filter((p) => p !== CONTEXT_FILE && bytes(p) > largeNote)
     .sort((a, b) => bytes(b) - bytes(a))
     .slice(0, 5)
     .forEach((path) => issues.push({ kind: "noteLarge", path, kb: Math.round(bytes(path) / 1024) }));
   // A project, or any other note that states a status (a plan, say): what it claims goes out of date.
-  const tracked = (p: string) => isProject(p) || (p !== "context.md" && !p.split("/").pop()!.startsWith("_") && statusOf(files[p]!.content) !== null);
+  const tracked = (p: string) => isProject(p) || (p !== CONTEXT_FILE && !p.split("/").pop()!.startsWith("_") && statusOf(files[p]!.content) !== null);
   for (const path of live.filter(tracked)) {
     const updated = changes[path]?.date;
     if (updated && now - Date.parse(updated) > STALE_DAYS * DAY) issues.push({ kind: "stale", path, days: Math.floor((now - Date.parse(updated)) / DAY) });
   }
   for (const path of live.filter(isProject)) if (!summaryOf(files[path]!.content)) issues.push({ kind: "noSummary", path });
-  for (const path of live.filter((p) => NOTEBOOKS.includes(p) || JOURNALS.some((j) => p.startsWith(j)))) {
+  for (const path of live.filter((p) => isLessons(p) || isJournal(p))) {
     const count = untitledEntries(files[path]!.content);
     if (count) issues.push({ kind: "untitled", path, count });
   }
@@ -197,28 +144,31 @@ export function healthOf(files: Files, changes: Changes, limits: { context: numb
 
 // ---- memories from another assistant ------------------------------------------------------------
 
-/** One memory per line, as ChatGPT and other assistants list them: bullets, numbers and headings dropped, duplicates once. */
-export function importLines(text: string, limit = 100): string[] {
+/** What a memory's length may be, in letters: less says nothing, more is not one memory. */
+const MEMORY_MIN = 8;
+const MEMORY_MAX = 600;
+
+/**
+ * One memory per line, as ChatGPT and other assistants list them: bullets, numbers and headings
+ * dropped, duplicates once. `skipped` counts the lines left out: too short, too long or past the limit.
+ */
+export function importLines(text: string, limit = 100): { lines: string[]; skipped: number } {
   const seen = new Set<string>();
   const lines: string[] = [];
-  let fence = false;
-  for (const raw of text.split(/\r?\n/)) {
-    if (/^\s*(?:```|~~~)/.test(raw)) {
-      fence = !fence;
-      continue;
-    }
-    if (fence || /^\s*#/.test(raw)) continue;
+  let skipped = 0;
+  const inCode = codeFence();
+  for (const raw of splitLines(text)) {
+    if (inCode(raw) || /^\s*#/.test(raw)) continue;
     const line = raw
       .replace(/^\s*(?:[-*+•·]|\d+[.)])\s+/, "")
       .replace(/^\[[ xX]\]\s+/, "")
       .replace(/\s+/g, " ")
       .trim();
-    if (line.length < 8 || line.length > 600) continue;
     const key = fold(line).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-    if (seen.has(key)) continue;
+    if (!key || seen.has(key)) continue;
     seen.add(key);
-    lines.push(line);
-    if (lines.length >= limit) break;
+    if (weightOf(line) < MEMORY_MIN || line.length > MEMORY_MAX || lines.length >= limit) skipped++;
+    else lines.push(line);
   }
-  return lines;
+  return { lines, skipped };
 }

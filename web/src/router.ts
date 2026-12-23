@@ -1,14 +1,9 @@
 /** A tiny router over the History API: the app has six places, no need for more. */
 
 import { type MouseEvent, useSyncExternalStore } from "react";
+import { decoded, parseRoute, type Route } from "./route.ts";
 
-export type Route =
-  | { page: "memory"; path: string | null }
-  | { page: "proposals" }
-  | { page: "activity" }
-  | { page: "connections" }
-  | { page: "connect" }
-  | { page: "settings" };
+export { hrefOf, noteHref, type Route } from "./route.ts";
 
 const listeners = new Set<() => void>();
 /** The address of the page on screen, without the hash: a blocked back button puts it back. */
@@ -52,44 +47,35 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-export function parseRoute(pathname: string): Route {
-  const decoded = decodeURIComponent(pathname);
-  if (decoded === "/proposals") return { page: "proposals" };
-  if (decoded === "/activity") return { page: "activity" };
-  if (decoded === "/connections") return { page: "connections" };
-  if (decoded === "/connections/new") return { page: "connect" };
-  if (decoded === "/settings") return { page: "settings" };
-  if (decoded.startsWith("/memory/")) return { page: "memory", path: decoded.slice("/memory/".length) || null };
-  return { page: "memory", path: null };
+/** The heading the address names, until the note that has it scrolls there. */
+let heading = decoded(location.hash.slice(1));
+
+/** The heading to scroll to on arriving at a note (#…), given once: the note's text comes after its address. */
+export function takeHeading(): string {
+  const id = heading;
+  heading = "";
+  return id;
 }
 
-export function hrefOf(route: Route): string {
-  switch (route.page) {
-    case "proposals":
-      return "/proposals";
-    case "activity":
-      return "/activity";
-    case "connections":
-      return "/connections";
-    case "connect":
-      return "/connections/new";
-    case "settings":
-      return "/settings";
-    case "memory":
-      return route.path ? `/memory/${route.path.split("/").map(encodeURIComponent).join("/")}` : "/";
-  }
+/** Does what would lose the page's unsaved work: at once if there is none, else when the owner agrees to discard it. */
+export function leaveFirst(leave: () => void): void {
+  if (leaveGuard?.dirty()) leaveGuard.ask(leave);
+  else leave();
 }
-
-export const noteHref = (path: string) => hrefOf({ page: "memory", path });
 
 export function navigate(href: string, options: { replace?: boolean } = {}): void {
-  if (href === location.pathname + location.search) return;
+  const [address = "", hash = ""] = href.split("#");
+  if (address === location.pathname + location.search) {
+    if (hash) location.hash = hash; // the browser goes to the heading by itself
+    return;
+  }
   if (leaveGuard?.dirty()) {
     leaveGuard.ask(() => navigate(href, options));
     return;
   }
   if (options.replace) history.replaceState(null, "", href);
   else history.pushState(null, "", href);
+  heading = decoded(hash);
   notify();
   window.scrollTo({ top: 0 });
 }
@@ -104,7 +90,7 @@ export function dropParams(names: readonly string[]): void {
 }
 
 export function useRoute(): Route {
-  const pathname = useSyncExternalStore(subscribe, () => location.pathname);
+  const pathname = useSyncExternalStore(subscribe, () => location.pathname, () => location.pathname);
   return parseRoute(pathname);
 }
 

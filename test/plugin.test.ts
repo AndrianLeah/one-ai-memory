@@ -5,14 +5,16 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-// @ts-expect-error: a plain JavaScript module, run by Claude Code with node.
+import { fileURLToPath } from "node:url";
 import { compactedText, NUDGE_GAP_MS, precompactText, scanTranscript, startText, STOP_REASON, stopDecision } from "../plugins/claude-code/hooks/loop.mjs";
 
-const PLUGIN = "plugins/claude-code";
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const PLUGIN = join(ROOT, "plugins", "claude-code");
 const SCRIPT = join(PLUGIN, "hooks", "loop.mjs");
 
 let ids = 0;
@@ -27,7 +29,7 @@ const transcript = (...lines: string[]) => lines.join("\n") + "\n";
 
 describe("Claude Code plugin: manifests", () => {
   it("lists the plugin in the repository's marketplace, and its hooks run the script", () => {
-    const market = JSON.parse(readFileSync(".claude-plugin/marketplace.json", "utf8"));
+    const market = JSON.parse(readFileSync(join(ROOT, ".claude-plugin", "marketplace.json"), "utf8"));
     assert.equal(market.name, "one-ai-memory");
     assert.deepEqual(market.plugins.map((p: { name: string; source: string }) => [p.name, p.source]), [["one-ai-memory", "./plugins/claude-code"]]);
     assert.equal(JSON.parse(readFileSync(join(PLUGIN, ".claude-plugin", "plugin.json"), "utf8")).name, "one-ai-memory");
@@ -43,10 +45,10 @@ describe("Claude Code plugin: manifests", () => {
 
 describe("Claude Code plugin: what it tells Claude", () => {
   it("asks to read the memory first, with the folder as the project to look for", () => {
-    const text = startText("F:\\Progetti\\string-tuner");
-    assert.match(text, /call the memory_context tool/);
-    assert.match(text, /folder "string-tuner"/);
-    assert.doesNotMatch(startText(""), /folder/);
+    assert.match(startText(""), /call the memory_context tool/);
+    // Whatever computer the session runs on, and whichever one runs this test.
+    for (const cwd of ["F:\\Progetti\\string-tuner", "/home/me/string-tuner", "/home/me/string-tuner/"]) assert.match(startText(cwd), /folder "string-tuner"/, cwd);
+    for (const cwd of ["", "/", "F:\\"]) assert.doesNotMatch(startText(cwd), /folder/, cwd);
     assert.match(compactedText(), /call memory_context again/);
     assert.match(precompactText(), /Keep in the summary/);
   });
@@ -65,13 +67,49 @@ describe("Claude Code plugin: the reminder after a commit", () => {
     assert.equal(scan.savedSince, true);
   });
 
+  it("doesn't count a write the memory refused as something saved", () => {
+    const context = use("mcp__memory__memory_context");
+    const commit = bash("git commit -m x");
+    const refused = use("mcp__memory__memory_write", { path: "context.md" });
+    const text = transcript(context.line, commit.line, result(commit.id), refused.line, result(refused.id, true));
+    assert.equal(scanTranscript(text).savedSince, false);
+    assert.ok(stopDecision({}, text, null));
+
+    const retried = use("mcp__memory__memory_append", { path: "proposals.md" });
+    assert.equal(scanTranscript(text + transcript(retried.line, result(retried.id))).savedSince, true);
+  });
+
   it("recognises commits with options before them, and nothing that only mentions one", () => {
-    for (const command of ["git commit -m x", "cd app && git commit -am x", 'git -c user.name="Andrian Leah" -c user.email=a@b.c commit -q -F msg.txt', "git -C ../repo commit"]) {
-      assert.ok(scanTranscript(transcript(bash(command).line)).lastCommit, command);
-    }
-    for (const command of ["git log --grep commit", "echo git commit", "gh pr create --title commit", "git commit-tree abc"]) {
-      assert.equal(scanTranscript(transcript(bash(command).line)).lastCommit, null, command);
-    }
+    const commits = [
+      "git commit -m x",
+      "cd app && git commit -am x",
+      'git -c user.name="Andrian Leah" -c user.email=a@b.c commit -q -F msg.txt',
+      "git -C ../repo commit",
+      "git --no-pager commit -m x",
+      "git --git-dir=../repo/.git -P commit -m x",
+      "git.exe commit -m x",
+      'GIT_AUTHOR_DATE="2026-01-01 10:00" GIT_EDITOR= git commit -m x',
+      "env GIT_AUTHOR_NAME=me git commit -m x",
+      "time git commit -m x",
+      "sudo git commit -m x",
+      "git add -A && { git commit -m x; }",
+      "if git diff --quiet; then echo clean; else git commit -am x; fi",
+      "if true; then git commit -am x; fi",
+      "for repo in a b; do git commit -am x; done",
+      'git commit -m "Explain --dry-run"',
+      "git commit -m x && npm run release -- 1.0.0 --dry-run",
+    ];
+    for (const command of commits) assert.ok(scanTranscript(transcript(bash(command).line)).lastCommit, command);
+    const others = [
+      "git log --grep commit",
+      "echo git commit",
+      "gh pr create --title commit",
+      "git commit-tree abc",
+      "git --no-pager log commit",
+      "git commit --dry-run",
+      'git commit -m "A message" --dry-run --short',
+    ];
+    for (const command of others) assert.equal(scanTranscript(transcript(bash(command).line)).lastCommit, null, command);
     assert.ok(scanTranscript(transcript(use("PowerShell", { command: "git commit -m x" }).line)).lastCommit);
   });
 
@@ -99,7 +137,7 @@ describe("Claude Code plugin: the reminder after a commit", () => {
     assert.equal(stopDecision({}, "not json\n{\n", null), null);
   });
 
-  it("runs as Claude Code runs it: JSON in, the block out once, its state in the plugin's data folder", () => {
+  it("runs as Claude Code runs it: JSON in, the block out once, its state in the plugin's data folder", async () => {
     const dir = mkdtempSync(join(tmpdir(), "one-ai-memory-plugin-"));
     try {
       const commit = bash("git commit -m x");
@@ -116,6 +154,12 @@ describe("Claude Code plugin: the reminder after a commit", () => {
       assert.equal(run("stop", stop).stdout, "");
 
       assert.match(run("start", { cwd: join(dir, "meshboard") }).stdout, /folder "meshboard"/);
+      // A plugin folder reached through a link (a ~/.claude kept elsewhere).
+      await cp(PLUGIN, join(dir, "plugin"), { recursive: true });
+      symlinkSync(join(dir, "plugin"), join(dir, "linked"), "junction");
+      const linked = spawnSync(process.execPath, [join(dir, "linked", "hooks", "loop.mjs"), "compacted"], { input: "{}", encoding: "utf8" });
+      assert.deepEqual([linked.status, linked.stdout], [0, compactedText()]);
+
       const broken = spawnSync(process.execPath, [SCRIPT, "stop"], { input: "{", encoding: "utf8" });
       assert.deepEqual([broken.status, broken.stdout], [0, ""]);
     } finally {

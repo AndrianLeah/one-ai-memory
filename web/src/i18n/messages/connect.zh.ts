@@ -24,7 +24,6 @@ export const connectZh: Record<keyof typeof connectIt, string> = {
   "connect.copy": "复制",
   "connect.copied": "已复制",
   "connect.copyFailed": "无法复制：文本已选中，你可以自己复制。",
-  "connect.newTab": "（在新标签页中打开）",
   "connect.manual": "想手动操作？",
   "connect.open": "打开已填好内容的{app}",
   "connect.openText": "记忆的名称和地址已经填好：点“{button}”。",

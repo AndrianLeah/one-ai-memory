@@ -16,7 +16,7 @@
  * for the memory's memory_context tool.
  */
 
-import type { t as translate } from "./i18n/index.ts";
+import type { t as translate } from "./i18n/translate.ts";
 
 export type Translate = typeof translate;
 
@@ -68,10 +68,11 @@ export const GROUPS: readonly ClientGroup[] = ["claude", "chatgpt", "gemini", "c
 export type Effort = "click" | "command" | "steps";
 
 /**
- * How the guide's check tells that the connection works (connect.tsx polls /api/connections):
+ * How the guide's check tells that the connection works (pages/connect/connected.ts):
  * "new", an OAuth connection that wasn't there when the guide opened; "token", the token made
  * in the guide has called the memory; "used", an OAuth connection that was already there has
- * called it again (Claude Code on the web uses the Claude connection).
+ * called it again (Claude Code on the web uses the Claude connection). "new" and "used" want an
+ * app of the same assistant.
  */
 export type Check = "new" | "token" | "used";
 
@@ -128,6 +129,11 @@ export interface Client {
   name: (t: Translate) => string;
   /** The app in the check's sentences ("…when {app} connects"), when not its name. */
   short?: (t: Translate) => string;
+  /**
+   * The names the app connects with, and what its owner may call it. Not for the places that come in
+   * with a token or with another app's connection. The first client that matches is the one.
+   */
+  matches?: RegExp;
   initials: string;
   /** Avatar background and initials color (CSS values from tokens.css). */
   color: string;
@@ -294,6 +300,7 @@ export const CLIENTS: readonly Client[] = [
   // ---- Claude ----
   {
     id: "claude",
+    matches: /^(?!.*claude[ -]?code).*(?:claude|anthropic)/i,
     key: "claude",
     group: "claude",
     effort: "click",
@@ -315,6 +322,7 @@ export const CLIENTS: readonly Client[] = [
   },
   {
     id: "claude-code",
+    matches: /claude[ -]?code/i,
     key: "claudeCode",
     group: "claude",
     effort: "command",
@@ -373,6 +381,7 @@ export const CLIENTS: readonly Client[] = [
   // ---- ChatGPT ----
   {
     id: "chatgpt",
+    matches: /^(?!.*codex).*(?:chatgpt|openai|\bgpt)/i,
     key: "chatgpt",
     group: "chatgpt",
     effort: "steps",
@@ -393,6 +402,7 @@ export const CLIENTS: readonly Client[] = [
   },
   {
     id: "codex",
+    matches: /codex/i,
     key: "codex",
     group: "chatgpt",
     effort: "command",
@@ -440,6 +450,7 @@ export const CLIENTS: readonly Client[] = [
   // ---- Gemini ----
   {
     id: "gemini",
+    matches: /gemini|google|antigravity/i,
     key: "gemini",
     group: "gemini",
     effort: "command",
@@ -490,6 +501,7 @@ export const CLIENTS: readonly Client[] = [
   // ---- GitHub Copilot ----
   {
     id: "vscode",
+    matches: /vs ?code|visual studio/i,
     key: "vscode",
     group: "copilot",
     effort: "click",
@@ -510,6 +522,7 @@ export const CLIENTS: readonly Client[] = [
   },
   {
     id: "copilot-cli",
+    matches: /copilot/i,
     key: "copilotCli",
     group: "copilot",
     effort: "command",
@@ -560,6 +573,7 @@ export const CLIENTS: readonly Client[] = [
   // ---- other apps ----
   {
     id: "cursor",
+    matches: /cursor/i,
     key: "cursor",
     group: "other",
     effort: "click",
@@ -584,6 +598,7 @@ export const CLIENTS: readonly Client[] = [
   },
   {
     id: "lmstudio",
+    matches: /lm ?studio/i,
     key: "lmstudio",
     group: "other",
     effort: "click",
@@ -661,6 +676,12 @@ export function isClientId(value: string): value is ClientId {
 
 export function clientById(id: ClientId): Client {
   return CLIENTS.find((client) => client.id === id) ?? CLIENTS[0]!;
+}
+
+/** The app behind a connection, from its names; null when they don't tell. */
+export function clientOf(...names: Array<string | null | undefined>): Client | null {
+  const text = names.filter(Boolean).join(" ");
+  return CLIENTS.find((client) => client.matches?.test(text)) ?? null;
 }
 
 /** The places of the same assistant: the guide's tabs (none for "other apps", or a group of one). */

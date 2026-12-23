@@ -15,10 +15,15 @@
  * Any failure ends quietly: a hook must never get in the way of the session.
  */
 
-import { mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { join, win32 } from "node:path";
+import { fileURLToPath } from "node:url";
+
+/**
+ * @typedef {{ session_id?: string, transcript_path?: string, cwd?: string, stop_hook_active?: boolean }} HookInput What Claude Code sends.
+ * @typedef {{ commit: string, at: number }} ReminderState The last reminder of a session: for which commit, and when.
+ */
 
 /** At most one reminder to save in this time, however many commits follow. */
 export const NUDGE_GAP_MS = 30 * 60_000;
@@ -28,14 +33,22 @@ const STATE_DAYS = 7;
 const MEMORY_TOOL = /^mcp__.+__memory_(context|search|read|history|write|edit|append|delete)$/;
 const WRITE_TOOL = /^mcp__.+__memory_(write|edit|append|delete)$/;
 const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
+/** A word of a command line, quoted parts included. */
+const WORD = `(?:[^\\s"']|"[^"]*"|'[^']*')`;
 /**
- * `git commit` at the start of a command (after a line break, `;`, `&&`, `|` or `(`),
- * also with options before it (`git -C dir commit`, `git -c user.name="A B" commit`).
+ * `git commit` at the start of a command: after a line break, `;`, `&&`, `|`, `(` or `{`, a shell word like
+ * `then`, or variables (`GIT_AUTHOR_DATE=… git commit`); also with git's own options before it
+ * (`git -C dir commit`, `git --no-pager commit`). Not with --dry-run, which commits nothing.
  */
-const GIT_COMMIT = /(?:^|[\n;&|(])\s*git(?:\s+-[cC]\s+(?:[^\s"']|"[^"]*"|'[^']*')+)*\s+commit(?![\w-])/;
+const GIT_COMMIT = new RegExp(
+  `(?:^|[\\n;&|({])[^\\S\\n]*(?:(?:then|do|else|time|env|sudo)\\s+|\\w+=${WORD}*\\s+)*` +
+    `git(?:\\.exe)?(?:\\s+(?:-[cC]\\s+${WORD}+|-[pP]|--[\\w-]+(?:=${WORD}+)?))*\\s+commit(?![\\w-])` +
+    `(?!(?:"[^"]*"|'[^']*'|[^\\n;&|"'])*?\\s--dry-run(?![\\w-]))`,
+);
 
+/** @param {string} cwd */
 export function startText(cwd) {
-  const folder = cwd ? basename(cwd) : "";
+  const folder = win32.basename(cwd); // it splits on "/" too
   return [
     "One AI Memory: before your first answer, call the memory_context tool of the user's shared memory (One AI Memory) and follow the rules it returns.",
     folder ? `This session runs in the folder "${folder}": if the memory's index lists a project by that name, pass it as memory_context's project.` : "",
@@ -62,12 +75,16 @@ export const STOP_REASON =
 /**
  * What a session transcript (JSON lines) says about the memory: whether it used it,
  * and the last commit that went through and whether something was saved after it.
+ * @param {string} text
  */
 export function scanTranscript(text) {
   let order = 0;
   let usedMemory = false;
-  let lastWrite = -1;
+  /** @type {Array<{ id: string, order: number }>} */
+  const writes = [];
+  /** @type {Array<{ id: string, order: number }>} */
   const commits = [];
+  /** @type {Set<string>} */
   const failed = new Set();
   for (const line of text.split("\n")) {
     if (!line.includes('"tool_use"') && !line.includes('"tool_result"')) continue;
@@ -82,31 +99,34 @@ export function scanTranscript(text) {
     for (const block of content) {
       if (block?.type === "tool_use" && typeof block.name === "string") {
         order += 1;
+        const use = { id: String(block.id ?? `use-${order}`), order };
         if (MEMORY_TOOL.test(block.name)) usedMemory = true;
-        if (WRITE_TOOL.test(block.name)) lastWrite = order;
+        if (WRITE_TOOL.test(block.name)) writes.push(use);
         const command = block.input?.command;
-        if (SHELL_TOOLS.has(block.name) && typeof command === "string" && GIT_COMMIT.test(command)) {
-          commits.push({ id: String(block.id ?? `commit-${order}`), order });
-        }
+        if (SHELL_TOOLS.has(block.name) && typeof command === "string" && GIT_COMMIT.test(command)) commits.push(use);
       } else if (block?.type === "tool_result" && block.is_error === true && block.tool_use_id) {
         failed.add(String(block.tool_use_id));
       }
     }
   }
-  const lastCommit = commits.filter((commit) => !failed.has(commit.id)).at(-1) ?? null;
-  return { usedMemory, lastCommit, savedSince: lastCommit !== null && lastWrite > lastCommit.order };
+  const lastCommit = commits.findLast(({ id }) => !failed.has(id)) ?? null;
+  const lastWrite = writes.findLast(({ id }) => !failed.has(id)) ?? null;
+  return { usedMemory, lastCommit, savedSince: lastCommit !== null && lastWrite !== null && lastWrite.order > lastCommit.order };
 }
 
 /**
  * The Stop hook's answer: a block with the reminder, or null to let Claude stop.
- * `state` is what the last reminder of this session left: { commit, at }.
+ * `state` is what the last reminder of this session left.
+ * @param {HookInput} input
+ * @param {string} transcript
+ * @param {ReminderState | null} state
  */
 export function stopDecision(input, transcript, state, now = Date.now()) {
-  if (input?.stop_hook_active) return null;
+  if (input.stop_hook_active) return null;
   const scan = scanTranscript(transcript);
   if (!scan.usedMemory || !scan.lastCommit || scan.savedSince) return null;
   if (state?.commit === scan.lastCommit.id) return null;
-  if (typeof state?.at === "number" && now - state.at < NUDGE_GAP_MS) return null;
+  if (state && now - state.at < NUDGE_GAP_MS) return null;
   return { decision: { decision: "block", reason: STOP_REASON }, state: { commit: scan.lastCommit.id, at: now } };
 }
 
@@ -114,10 +134,12 @@ function stateDir() {
   return process.env.CLAUDE_PLUGIN_DATA || join(tmpdir(), "one-ai-memory-claude-code");
 }
 
+/** @param {string} sessionId */
 function stateFile(sessionId) {
-  return join(stateDir(), `${String(sessionId).replace(/[^\w.-]/g, "_")}.json`);
+  return join(stateDir(), `${sessionId.replace(/[^\w.-]/g, "_")}.json`);
 }
 
+/** @param {string} sessionId @returns {ReminderState | null} */
 function readState(sessionId) {
   try {
     return JSON.parse(readFileSync(stateFile(sessionId), "utf8"));
@@ -126,6 +148,7 @@ function readState(sessionId) {
   }
 }
 
+/** @param {string} sessionId @param {ReminderState} state @param {number} now */
 function writeState(sessionId, state, now) {
   const dir = stateDir();
   mkdirSync(dir, { recursive: true });
@@ -140,6 +163,7 @@ function writeState(sessionId, state, now) {
   }
 }
 
+/** @returns {HookInput} */
 function readInput() {
   try {
     return JSON.parse(readFileSync(0, "utf8") || "{}");
@@ -148,7 +172,8 @@ function readInput() {
   }
 }
 
-export function main(event) {
+/** @param {string | undefined} event */
+function main(event) {
   const input = readInput();
   if (event === "start") return void process.stdout.write(startText(input.cwd || process.cwd()));
   if (event === "compacted") return void process.stdout.write(compactedText());
@@ -163,7 +188,16 @@ export function main(event) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/** Whether node was started with this file: real paths, because the plugin's folder may be reached through a link. */
+function isCommand() {
+  try {
+    return realpathSync(process.argv[1] ?? "") === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (isCommand()) {
   try {
     main(process.argv[2]);
   } catch {

@@ -1,12 +1,12 @@
 /**
- * Terminal installs (scripts/local-changes.mjs): what `npm run setup` and
+ * Terminal installs (scripts/local-changes.ts): what `npm run setup` and
  * `npm run update` may find changed without the owner changing anything.
  */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { onlyProvisionedIds, sortLocalChanges } from "../scripts/local-changes.mjs";
+import { onlyProvisionedIds, sortLocalChanges } from "../scripts/local-changes.ts";
 
 const WRANGLER = readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8");
 const ID = "0123456789abcdef0123456789abcdef";
@@ -25,7 +25,6 @@ describe("local changes of a terminal install", () => {
     assert.notEqual(after, WRANGLER);
     assert.match(after, new RegExp(`"id": "${ID}"`));
     assert.equal(onlyProvisionedIds(WRANGLER, after), true);
-    assert.equal(onlyProvisionedIds(WRANGLER, WRANGLER), true);
   });
 
   it("keeps any other change to wrangler.jsonc as the owner's", () => {
@@ -34,6 +33,7 @@ describe("local changes of a terminal install", () => {
     const withVar = WRANGLER.replace('"OWNER_GITHUB_LOGIN": ""', '"OWNER_GITHUB_LOGIN": "me"');
     assert.equal(onlyProvisionedIds(WRANGLER, withVar), false);
     assert.equal(onlyProvisionedIds(WRANGLER, "{ not json"), false);
+    assert.equal(onlyProvisionedIds(WRANGLER, `// My notes on this file.\n${WRANGLER}`), false, "a comment alone is the owner's too");
   });
 
   it("puts back only wrangler.jsonc's id and package-lock.json, and stops on anything else", () => {

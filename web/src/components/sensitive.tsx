@@ -1,30 +1,11 @@
 /** The sensitive-data guardrail, from the owner's side: warn, then save only if they insist. */
 
 import { useCallback, useRef, useState } from "react";
-import { ApiError } from "../api.ts";
-import { type MessageKey, t, useT } from "../i18n/index.ts";
-import { Button, Dialog, withNodes } from "./ui.tsx";
-
-/** The server names what it found in English (src/guard.ts); the interface says it in its own language. */
-const KINDS: Record<string, MessageKey> = {
-  "a private key": "app.sensitive.kind.privateKey",
-  "a GitHub token": "app.sensitive.kind.githubToken",
-  "an OpenAI/Anthropic-style API key": "app.sensitive.kind.apiKey",
-  "an AWS access key": "app.sensitive.kind.awsKey",
-  "a Google API key": "app.sensitive.kind.googleKey",
-  "a Slack token": "app.sensitive.kind.slackToken",
-  "a Stripe live key": "app.sensitive.kind.stripeKey",
-  "a JSON Web Token": "app.sensitive.kind.jwt",
-  "a password": "app.sensitive.kind.password",
-  "a payment card number": "app.sensitive.kind.card",
-  "an IBAN": "app.sensitive.kind.iban",
-  "an Italian tax code (codice fiscale)": "app.sensitive.kind.taxCode",
-};
-
-export function sensitiveName(kind: string): string {
-  const key = KINDS[kind];
-  return key ? t(key) : kind;
-}
+import { ApiError } from "../api/index.ts";
+import { useT } from "../i18n/index.ts";
+import { sensitiveName } from "../sensitive.ts";
+import { Dialog } from "./dialog.tsx";
+import { Button, withNodes } from "./ui.tsx";
 
 /**
  * Runs a save; if the server says it looks like sensitive data, asks the owner
@@ -72,7 +53,7 @@ export function useSensitiveGuard() {
         </>
       }
     >
-      <p>{withNodes(t("app.sensitive.found"), { kind: <strong>{kind ? sensitiveName(kind) : ""}</strong> })}</p>
+      <p>{withNodes(t("app.sensitive.found"), { kind: <strong>{kind && (sensitiveName(kind) ?? kind)}</strong> })}</p>
       <p className="muted">{t("app.sensitive.advice")}</p>
     </Dialog>
   );

@@ -1,6 +1,6 @@
 /** The starter notes of a memory in Korean, with the words of src/layouts.ts. */
 
-import type { Starter } from "../templates.ts";
+import type { Starter } from "./starter.ts";
 
 export const ko: Starter = {
   answerLanguage: "한국어",

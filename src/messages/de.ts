@@ -1,11 +1,12 @@
-/** German texts for the server's pages and errors: the keys of src/i18n.ts, without the commit subjects. */
-import type { ServerMessages } from "../i18n.ts";
+/** German texts for the server's pages and errors, commit subjects included. */
+
+import type { ServerMessages } from "./it.ts";
 
 export const de: ServerMessages = {
   // API errors
   notFound: "Nicht gefunden.",
   signIn: "Melde dich an, um fortzufahren.",
-  conflict: "Die Notiz hat sich inzwischen geändert, vielleicht hat ein Assistent sie aktualisiert. Lade neu und versuch es noch einmal.",
+  conflict: "Die Notiz hat sich inzwischen geändert, vielleicht hat ein Assistent sie aktualisiert. Sieh sie dir an und versuch es noch einmal.",
   unexpected: "Unerwarteter Serverfehler. Versuch es gleich noch einmal.",
   crossSite: "Anfrage abgelehnt: Änderungen können nur von dieser App kommen.",
   badFormat: "Ungültiges Anfrageformat.",
@@ -15,6 +16,7 @@ export const de: ServerMessages = {
   proposalChanged: "Der Vorschlag hat sich geändert oder wurde schon bearbeitet. Lade die Seite neu.",
   noteMissing: "Diese Notiz gibt es nicht, oder sie wurde gelöscht.",
   noteExists: "Unter diesem Pfad gibt es schon eine Notiz.",
+  noteUnread: "„{path}“ ist im Gedächtnis, wird von diesem Server aber nicht gelesen: über 195 KB groß oder eine Verknüpfung zu einer anderen Datei. Es wurde nichts gespeichert: Ändere sie auf GitHub.",
   noteGone: "Die Notiz gibt es nicht mehr: Vielleicht wurde sie gelöscht.",
   ruleInProposals: "Eine Regel darf nicht in die Vorschlagsdatei.",
   ruleEmpty: "Die Regel ist leer.",
@@ -31,6 +33,14 @@ export const de: ServerMessages = {
   notReady: "Das Gedächtnis ist noch nicht bereit: Schließe die Einrichtung ab.",
   githubRefused:
     "GitHub gibt keinen Zugriff mehr auf das Gedächtnis: Die GitHub-App wurde möglicherweise gesperrt, deinstalliert oder gelöscht. Prüfe github.com/settings/installations.",
+  tooBig: "Die Notiz wäre {size} groß: Das Limit ist {max}. Teile sie in kleinere Notizen auf.",
+  changeMissing: "Diese Änderung ist nicht im Verlauf des Gedächtnisses.",
+  githubTokenRefused: "GitHub akzeptiert GITHUB_TOKEN nicht mehr: Es ist möglicherweise abgelaufen oder sieht das Gedächtnis nicht mehr. Erstelle ein neues und setze es erneut.",
+  githubBusy: "GitHub begrenzt gerade die Anfragen. Versuche es in ein paar Minuten erneut.",
+  memoryMissing: "GitHub findet das Gedächtnis nicht ({repo}, Branch {branch}): Es wurde möglicherweise umbenannt, gelöscht oder aus der GitHub-App entfernt.",
+  memoryEmpty: "Das Repository des Gedächtnisses ({repo}) ist leer: Erstelle eine erste Notiz, zum Beispiel context.md.",
+  storageFailed: "Die Daten des Servers (Cloudflare KV) sind gerade nicht verfügbar: eine Störung oder das Tageslimit des kostenlosen Plans. Nichts ist verloren: Versuche es später erneut.",
+  signInNotConfirmed: "GitHub hat die Anmeldung nicht bestätigt ({reason}). Versuche es erneut.",
   settingsInvalid: "Ungültige Einstellungen.",
   settingsTooMany: "Höchstens {max} geschützte Pfade.",
   settingsBadPath: "Ungültiger Pfad: „{path}“. Verwende zum Beispiel context.md oder rules/.",
@@ -72,7 +82,9 @@ export const de: ServerMessages = {
   setupProfile: "Vorstellung aus der Einrichtung",
   // pages
   signInFailed: "Anmeldung mit GitHub fehlgeschlagen",
-  invalidRequest: "Ungültige Anfrage",
+  invalidRequestTitle: "Ungültige Anfrage",
+  unavailable: "Das Gedächtnis ist nicht verfügbar",
+  profileWritten: "context.md enthält schon etwas anderes, das nach Beginn der Einrichtung geschrieben wurde. Überspringe diesen Schritt: Du kannst sie in der App bearbeiten.",
   retryConnector: "Versuch noch einmal, aus der App zu verbinden.",
   appUnverifiable: "App konnte nicht überprüft werden",
   appUnverifiableText: "Die Angaben der App, die Zugriff verlangt, konnten nicht gelesen werden.",

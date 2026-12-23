@@ -10,7 +10,7 @@
  * at most two more writes per chat.
  */
 
-import type { AppKV, CacheKV } from "./store.ts";
+import { type AppKV, type CacheKV, forgetStored, readStored, writeStored } from "./kv.ts";
 
 /** Chats that started on one day. */
 export interface ChatCounts {
@@ -55,8 +55,8 @@ const iso = (time: number) => new Date(time).toISOString();
 
 export async function recordUse(kv: CacheKV, connectionId: string, seen: Seen = {}, now = Date.now()): Promise<void> {
   try {
-    const next = nextUsage((await kv.get(key(connectionId), "json")) as Usage | null, seen, now);
-    if (next) await kv.put(key(connectionId), JSON.stringify(next), { expirationTtl: TTL_SECONDS });
+    const next = nextUsage((await readStored(kv, key(connectionId))) as Usage | null, seen, now);
+    if (next) await writeStored(kv, key(connectionId), next, { expirationTtl: TTL_SECONDS });
   } catch (error) {
     console.warn("Could not record connection usage", error);
   }
@@ -123,14 +123,18 @@ export function chatsOver(chats: Usage["chats"], days: number, now = Date.now())
   return total;
 }
 
+/** Active periods on each of the last `days` days, oldest first, today last. */
+export const activityOver = (periods: Usage["days"] | undefined, days: number, now = Date.now()): number[] =>
+  Array.from({ length: days }, (_, i) => periods?.[dayOf(now - (days - 1 - i) * DAY_MS)] ?? 0);
+
 export async function readUsage(kv: CacheKV, connectionId: string): Promise<Usage | null> {
   try {
-    return (await kv.get(key(connectionId), "json")) as Usage | null;
+    return (await readStored(kv, key(connectionId))) as Usage | null;
   } catch {
     return null;
   }
 }
 
 export async function forgetUsage(kv: AppKV, connectionId: string): Promise<void> {
-  await kv.delete(key(connectionId));
+  await forgetStored(kv, key(connectionId));
 }

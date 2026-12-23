@@ -1,23 +1,28 @@
 /**
  * Minimal reader for the gzip'd tarballs GitHub serves for a commit
  * (`git archive` output: ustar headers plus pax extended headers for long paths).
- * Only regular files are returned; everything else is skipped.
+ * Files and links are returned; folders are skipped.
  */
+
+import type { Bytes } from "./bytes.ts";
 
 export interface TarEntry {
   path: string;
-  bytes: Uint8Array;
+  /** Empty for a link. */
+  bytes: Bytes;
+  /** A link to another file. */
+  link: boolean;
 }
 
 const BLOCK = 512;
 
-export async function readTarGz(stream: ReadableStream<Uint8Array>): Promise<TarEntry[]> {
+export async function readTarGz(stream: ReadableStream<Bytes>): Promise<TarEntry[]> {
   const unzipped = stream.pipeThrough(new DecompressionStream("gzip"));
   const buffer = new Uint8Array(await new Response(unzipped).arrayBuffer());
   return parseTar(buffer);
 }
 
-export function parseTar(buffer: Uint8Array): TarEntry[] {
+export function parseTar(buffer: Bytes): TarEntry[] {
   const entries: TarEntry[] = [];
   let offset = 0;
   let longPath: string | undefined;
@@ -49,25 +54,26 @@ export function parseTar(buffer: Uint8Array): TarEntry[] {
 
     const path = longPath ?? (prefix ? `${prefix}/${name}` : name);
     longPath = undefined;
-    if (type === "0" || type === "7") entries.push({ path, bytes: data });
+    const link = type === "1" || type === "2";
+    if (link || type === "0" || type === "7") entries.push({ path, bytes: data, link });
   }
   return entries;
 }
 
-function cString(bytes: Uint8Array, start: number, length: number): string {
+function cString(bytes: Bytes, start: number, length: number): string {
   const field = bytes.subarray(start, start + length);
   const end = field.indexOf(0);
   return new TextDecoder().decode(end === -1 ? field : field.subarray(0, end));
 }
 
-function octal(bytes: Uint8Array, start: number, length: number): number {
+function octal(bytes: Bytes, start: number, length: number): number {
   if ((bytes[start]! & 0x80) !== 0) throw new Error("Files larger than 8 GB are not supported.");
   const text = cString(bytes, start, length).trim();
   return text ? Number.parseInt(text, 8) : 0;
 }
 
 /** Pax records are "<byte length> <key>=<value>\n"; lengths count bytes, not characters. */
-function paxRecords(data: Uint8Array): Map<string, string> {
+function paxRecords(data: Bytes): Map<string, string> {
   const records = new Map<string, string>();
   let pos = 0;
   while (pos < data.length) {

@@ -24,7 +24,6 @@ export const connectEn: Record<keyof typeof connectIt, string> = {
   "connect.copy": "Copy",
   "connect.copied": "Copied",
   "connect.copyFailed": "Couldn't copy: the text is selected, so you can copy it yourself.",
-  "connect.newTab": "(opens in a new tab)",
   "connect.manual": "Prefer to do it by hand?",
   "connect.open": "Open {app} with everything filled in",
   "connect.openText": "The memory's name and address are already there: press “{button}”.",

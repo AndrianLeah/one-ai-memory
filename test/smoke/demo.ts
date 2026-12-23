@@ -18,13 +18,17 @@
  * /setup/installed?installation_id=7&setup_action=update) links the copy of the project.
  */
 
-import type { Env } from "../../src/env.ts";
+import type { VersionStatus } from "../../src/api-types.ts";
+import type { Env, WebEnv } from "../../src/env.ts";
 import { type MessageKey, pickLang, t } from "../../src/i18n.ts";
 import { handleMcp, handleTokenMcp, tokenRequest } from "../../src/mcp.ts";
-import { handleSetup, isSetupRoute } from "../../src/setup.ts";
-import { compareVersions, parseVersion, VERSION, VERSION_URL, type VersionState } from "../../src/version.ts";
-import { createSession, handleWeb, isWebRoute, json, type WebEnv } from "../../src/web.ts";
-import type { SearchEngine, SemanticDeps } from "../../src/semantic.ts";
+import { handleSetup, isSetupRoute } from "../../src/setup/index.ts";
+import { compareVersions, parseVersion } from "../../src/release-format.ts";
+import { VERSION, VERSION_URL } from "../../src/version.ts";
+import { json } from "../../src/http.ts";
+import { createSession } from "../../src/session.ts";
+import { handleWeb, isWebRoute } from "../../src/web/index.ts";
+import type { SearchEngine, SemanticDeps } from "../../src/semantic/engine.ts";
 import { FakeGitHub, FakeKV, fakeEmbedder } from "../helpers.ts";
 
 const HOUR = 3_600_000;
@@ -424,7 +428,7 @@ async function demoVersion(request: Request, url: URL, env: WebEnv): Promise<Res
 
   const real = await handleWeb(request, env, { fetch: github.fetch });
   if (!real.ok) return real;
-  const status = (await real.json()) as VersionState;
+  const status = (await real.json()) as VersionStatus;
   const worker = status.updates.worker;
   status.updates =
     state === "enable"

@@ -1,45 +1,45 @@
 /** Unsaved work: leaving it (a link, Back, Cancel, closing the tab) asks the owner first. */
 
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useT } from "../i18n/index.ts";
 import { guardLeaving } from "../router.ts";
-import { Button, Dialog } from "./ui.tsx";
+import { Dialog } from "./dialog.tsx";
+import { Button } from "./ui.tsx";
+
+/** The work a page holds. */
+interface Work {
+  unsaved: () => boolean;
+  /** Gives it up, before leaving: what stays on the page has nothing unsaved any more. */
+  discard: () => void;
+}
 
 /**
- * While `dirty`, leaving the page asks in the app's own dialog ("What you wrote in {title} isn't
- * saved yet"); closing or reloading the tab gets the browser's question, the only one it allows.
- * `ask(leave)` does the same for the page's own Cancel; `release()` lets the page leave on purpose
- * (after deleting, say) without asking; `dialog` goes in the page.
+ * While `work` has something unsaved, what would lose it (leaveFirst() and navigate(), in router.ts) asks in the
+ * app's own dialog ("What you wrote in {title} isn't saved yet"); closing or reloading the tab gets the
+ * browser's question, the only one it allows. `unsaved` is work.unsaved(), as the page was drawn with it.
+ * Gives the dialog, for the page to draw.
  */
-export function useLeaveGuard(dirty: boolean, title: string): { ask: (leave: () => void) => void; release: () => void; dialog: ReactNode } {
+export function useLeaveGuard(work: Work, unsaved: boolean, title: string): ReactNode {
   const t = useT();
   const [pending, setPending] = useState<(() => void) | null>(null);
-  const state = useRef({ dirty, released: false });
-  state.current.dirty = dirty;
-  const holding = () => state.current.dirty && !state.current.released;
 
-  useEffect(() => guardLeaving({ dirty: holding, ask: (leave) => setPending(() => leave) }), []);
+  useEffect(() => guardLeaving({ dirty: work.unsaved, ask: (leave) => setPending(() => leave) }), [work]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
-      if (holding()) event.preventDefault();
+      if (work.unsaved()) event.preventDefault();
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [work, unsaved]);
 
-  const release = () => {
-    state.current.released = true;
-  };
-  const ask = (leave: () => void) => (holding() ? setPending(() => leave) : leave());
   const discard = () => {
-    const leave = pending;
-    release();
     setPending(null);
-    leave?.();
+    work.discard();
+    pending?.();
   };
 
-  const dialog = (
+  return (
     <Dialog
       open={pending !== null}
       onClose={() => setPending(null)}
@@ -58,5 +58,4 @@ export function useLeaveGuard(dirty: boolean, title: string): { ask: (leave: () 
       <p>{t("app.leave.text", { title })}</p>
     </Dialog>
   );
-  return { ask, release, dialog };
 }

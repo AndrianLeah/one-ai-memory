@@ -24,7 +24,6 @@ export const connectJa: Record<keyof typeof connectIt, string> = {
   "connect.copy": "コピー",
   "connect.copied": "コピーしました",
   "connect.copyFailed": "コピーできませんでした。テキストは選択済みなので、ご自分でコピーしてください。",
-  "connect.newTab": "（新しいタブで開きます）",
   "connect.manual": "手動で設定しますか？",
   "connect.open": "入力済みの状態で{app}を開く",
   "connect.openText": "メモリの名前とアドレスはすでに入力されています。「{button}」を押してください。",

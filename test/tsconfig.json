@@ -1,0 +1,10 @@
+{
+  // The tests of the server and of scripts/. Those of the interface, which need a browser's types, are in tsconfig.interface.json.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "../worker-configuration.d.ts"],
+    "allowJs": true
+  },
+  "include": ["**/*.ts", "../src/wasm.d.ts"],
+  "exclude": ["interface-*.test.ts"]
+}

@@ -5,12 +5,13 @@
 
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { saveAccess } from "../src/access.ts";
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp, type McpEnv } from "../src/mcp.ts";
-import { isProtected, parseProtectedPaths } from "../src/tools.ts";
-import { FakeGitHub, FakeKV } from "./helpers.ts";
+import { isProtected, parseProtectedPaths } from "../src/protection.ts";
+import { readUsage } from "../src/usage.ts";
+import { callTool as call, FakeGitHub, FakeKV, mcpClient } from "./helpers.ts";
 
 const READ = ["memory:read"];
 const READ_WRITE = ["memory:read", "memory:write"];
@@ -30,22 +31,46 @@ beforeEach(() => {
   env = { MEMORY_REPO: github.repo, MEMORY_BRANCH: "main", GITHUB_TOKEN: github.token, ALLOWED_GITHUB_USER_ID: "42", OAUTH_KV: kv };
 });
 
-async function connect(scope: string[], who: AuthProps = props): Promise<Client> {
-  const transport = new StreamableHTTPClientTransport(new URL("https://memory.test/mcp"), {
-    fetch: (url, init) => handleMcp(new Request(url, init), env, { props: who, scope }, { fetch: github.fetch }),
-  });
-  const client = new Client({ name: "test-client", version: "1.0.0" });
-  await client.connect(transport);
-  return client;
-}
+const connect = (scope: string[], who: AuthProps = props): Promise<Client> =>
+  mcpClient((request) => handleMcp(request, env, { props: who, scope }, { fetch: github.fetch }));
 
-async function call(client: Client, name: string, args: Record<string, unknown> = {}) {
-  const result = await client.callTool({ name, arguments: args });
-  const content = result.content as Array<{ type: string; text: string }>;
-  return { text: content.map((c) => c.text).join("\n"), isError: result.isError === true };
-}
+/** A request as it arrives, without a client that writes it. */
+const post = (body: string | ReadableStream, who: AuthProps = props): Promise<Response> => {
+  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  const request = new Request("https://memory.test/mcp", { method: "POST", headers, body, duplex: "half" } as RequestInit);
+  return handleMcp(request, env, { props: who, scope: READ }, { fetch: github.fetch });
+};
 
 const versionOf = (text: string) => /version: ([0-9a-f]{40})/.exec(text)?.[1] ?? "";
+
+describe("the body of a request to /mcp", () => {
+  it("is refused over 4 MB without being read to the end", async () => {
+    const chunk = new TextEncoder().encode(" ".repeat(256 * 1024));
+    let sent = 0;
+    const endless = new ReadableStream({
+      pull(controller) {
+        if (sent >= 64) return controller.close();
+        sent++;
+        controller.enqueue(chunk);
+      },
+    });
+    const response = await post(endless);
+    assert.equal(response.status, 413);
+    assert.ok(sent <= 20, `${sent / 4} MB were read`);
+  });
+
+  it("is refused when it isn't JSON", async () => {
+    assert.equal((await post("not json")).status, 400);
+  });
+
+  it("counts in the usage every tool it calls, in order, also in a batch", async () => {
+    const calls = (name: string, id: number) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: name === "memory_search" ? { query: "chitarra" } : {} } });
+    const response = await post(JSON.stringify([calls("memory_search", 1), calls("memory_context", 2)]), { ...props, connectionId: "conn-1" });
+    assert.equal(response.status, 200);
+    const usage = await readUsage(kv, "conn-1");
+    assert.deepEqual(Object.values(usage?.chats ?? {}), [{ chats: 1, loaded: 1, first: 0, saved: 0 }]);
+  });
+});
 
 describe("MCP server", () => {
   it("exposes only read tools to a read-only connection", async () => {
@@ -314,6 +339,27 @@ describe("rules that hold the same way for every client", () => {
     assert.match(text, /Rule proposals waiting for the user's review in proposte\.md: 1\./);
   });
 
+  it("checks an entry's title and a passage in its line for sensitive data", async () => {
+    const client = await connect(READ_WRITE);
+    const titled = await call(client, "memory_append", { path: "lezioni.md", text: "- Problema: x", reason: "Lezione", title: `ghp_${"a1".repeat(16)}` });
+    assert.equal(titled.isError, true);
+    assert.match(titled.text, /the title seems to contain a GitHub token/);
+    await call(client, "memory_write", { path: "note.md", content: "# Note\n\nPassword: DA-FARE\n\nAltro: TODO\n", reason: "Crea la nota" });
+    const joined = await call(client, "memory_edit", { path: "note.md", old_text: "DA-FARE", new_text: "hunter2xyz", reason: "Completa" });
+    assert.equal(joined.isError, true, "the line it completes is a password");
+    assert.equal((await call(client, "memory_edit", { path: "note.md", old_text: "TODO", new_text: "fatto", reason: "Completa" })).isError, false);
+  });
+
+  it("refuses a proposal the owner could not decide on", async () => {
+    const client = await connect(READ_WRITE);
+    const propose = (text: string, more: Record<string, unknown> = {}) => call(client, "memory_append", { path: "proposte.md", text, reason: "Propone una regola", ...more });
+    assert.match((await propose("- Regola: Usa pnpm.\n- Regola: Usa Vitest.")).text, /^Refused: .*one entry per change/i);
+    assert.match((await propose("## Mie proposte\n\n- Regola: Usa pnpm.")).text, /^Refused: /);
+    assert.equal(github.text("proposte.md"), undefined, "nothing was written");
+    assert.equal((await propose("- Regola: Usa pnpm.", { dated: false })).isError, false);
+    assert.match(github.text("proposte.md")!, /^### \d{4}-\d{2}-\d{2} · Claude lavoro\n\n- Regola: Usa pnpm\./m, "an entry always has its heading");
+  });
+
   it("protects configured folders, and can be turned off", async () => {
     env.PROTECTED_PATHS = "context.md, regole/";
     let client = await connect(READ_WRITE);
@@ -417,6 +463,25 @@ describe("editing a passage, loading a project, prompts and notes as resources",
     assert.match((await call(await connect(READ), "memory_context", { project: "Violino" })).text, /No project note matches it/);
   });
 
+  it("changes a passage next to a password the owner let in, which it doesn't touch", async () => {
+    github.externalEdit("rete.md", "# Rete\n\n- vecchio\n- Password: hunter2xyz\n");
+    const client = await connect(READ_WRITE);
+    const edit = (old_text: string, new_text: string) => call(client, "memory_edit", { path: "rete.md", old_text, new_text, reason: "Aggiorna" });
+    assert.equal((await edit("- vecchio\n", "- nuovo\n")).isError, false);
+    assert.equal((await edit("- nuovo\n", "")).isError, false);
+    assert.equal(github.text("rete.md"), "# Rete\n\n- Password: hunter2xyz\n");
+    assert.match((await edit("# Rete\n\n- ", "# Rete\n\n- Wi-Fi ")).text, /a password/, "the line it changes is still checked whole");
+  });
+
+  it("brings a project's lessons, and similar names, also when they are short words of Korean or Chinese", async () => {
+    github.externalEdit("progetti/tuner.md", "# 튜너\n\n기타 튜너.\n");
+    github.externalEdit("lezioni.md", "# Lezioni\n\n### 배터리 · 2026-12-01 · Claude\n\n튜너: 배터리.\n");
+    const client = await connect(READ);
+    assert.match((await call(client, "memory_context", { project: "튜너" })).text, /## Lessons that mention 튜너\n### 배터리/);
+    github.externalEdit("앱/튜너.md", "# 튜너\n");
+    assert.match((await call(await connect(READ), "memory_read", { path: "튜너.md" })).text, /Similar files: 앱\/튜너\.md/);
+  });
+
   it("tells the connections that can write what needs care, and the others nothing", async () => {
     const today = github.now;
     github.now = "2026-01-05T10:00:00Z";
@@ -513,5 +578,94 @@ describe("what the owner lets a connection do", () => {
     const care = /## Needs care\n[\s\S]*?\n\n/.exec((await call(await connect(READ_WRITE, owned), "memory_context")).text)?.[0] ?? "";
     assert.match(care, /- progetti\/lavoro\/app\.md links to manca\.md, which doesn't exist\./);
     assert.doesNotMatch(care, /string-tuner|diario|niente/, "a hidden note is neither broken nor reported");
+  });
+});
+
+describe("when the request can't be answered", () => {
+  /** A tool call as it reaches the server, without a client to turn the answer into an exception. */
+  async function raw(auth: { props: AuthProps; scope: string[] } = { props, scope: READ }) {
+    const request = new Request("https://memory.test/mcp", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "memory_context", arguments: {} } }),
+    });
+    const response = await handleMcp(request, env, auth, { fetch: github.fetch });
+    return { status: response.status, body: (await response.json()) as { jsonrpc: string; error: { message: string } } };
+  }
+
+  it("says in words that the storage doesn't answer, and never opens more than the owner allowed", async () => {
+    const connection = { props: { ...props, connectionId: "conn-1" }, scope: READ_WRITE };
+    for (const failing of ["get connection-access", "get settings", "get install"]) {
+      kv.failing.clear();
+      kv.failing.add(failing);
+      if (failing === "get install") env = { OAUTH_KV: kv }; // a wizard installation, read from KV
+      const { status, body } = await raw(connection);
+      assert.deepEqual([status, body.jsonrpc], [503, "2.0"], failing);
+      assert.match(body.error.message, /Cloudflare KV/, failing);
+    }
+  });
+
+  it("tells a memory not set up yet from another account's connection", async () => {
+    const stranger = await raw({ props: { ...props, githubId: "7" }, scope: READ });
+    assert.equal(stranger.status, 403);
+    assert.match(stranger.body.error.message, /another GitHub account/);
+    env = { OAUTH_KV: kv, ALLOWED_GITHUB_USER_ID: "42" };
+    const early = await raw();
+    assert.notEqual(early.status, 200);
+  });
+
+  it("explains GitHub's refusals inside the tool's answer, where the assistant reads them", async () => {
+    const client = await connect(READ_WRITE);
+    const refusals = [
+      [401, /rejected the server's token/],
+      [403, /refused to/],
+      [404, /found nothing/],
+      [429, /rate limit/],
+    ] as const;
+    for (const [status, text] of refusals) {
+      github.failures.push({ call: "PUT /contents/a.md", status });
+      const refused = await call(client, "memory_write", { path: "a.md", content: "# A\n", reason: "Try" });
+      assert.ok(refused.isError, String(status));
+      assert.match(refused.text, text, String(status));
+    }
+  });
+});
+
+describe("notes other programs made", () => {
+  it("reads, edits and deletes a note whose name new notes couldn't have", async () => {
+    const name = "Idee & bozze (2026).md";
+    github.externalEdit(name, "# Idee\n\nUna.\n");
+    const client = await connect(READ_WRITE);
+    const version = versionOf((await call(client, "memory_read", { path: name })).text);
+    assert.ok(version);
+    const edited = await call(client, "memory_edit", { path: name, old_text: "Una.", new_text: "Due.", reason: "Corregge" });
+    assert.equal(edited.isError, false, edited.text);
+    assert.equal(github.text(name), "# Idee\n\nDue.\n");
+    const gone = await call(client, "memory_delete", { path: name, version: versionOf((await call(client, "memory_read", { path: name })).text), reason: "Via" });
+    assert.equal(gone.isError, false, gone.text);
+    assert.equal(github.text(name), undefined);
+  });
+
+  it("uses the proposals file that is there when the names don't tell the language, like the web app", async () => {
+    github = new FakeGitHub({ "context.md": "# Me\n", "projects/app.md": "# App\n", "proposte.md": "# Proposte\n\n### 2026-12-02 · ChatGPT\n\n- Regola: Usa date ISO\n" });
+    const { text } = await call(await connect(READ_WRITE), "memory_context");
+    assert.match(text, /proposte\.md/);
+    assert.doesNotMatch(text, /proposals\.md/);
+  });
+
+  it("finds no project for a name without letters, instead of the first one", async () => {
+    const { text } = await call(await connect(READ), "memory_context", { project: "!!!" });
+    assert.match(text, /No project note matches it/);
+    assert.doesNotMatch(text, /string-tuner\.md \(the project\)/);
+  });
+
+  it("shows a folder's changes to a connection limited to it, those that touch several folders once", async () => {
+    await saveAccess(kv, "conn-1", { mode: "read", folders: ["progetti/", "diario/"] });
+    github.externalCommit({ "progetti/app.md": "# App\n", "diario/oggi.md": "# Oggi\n" }, "Due cartelle");
+    github.externalEdit("segreto.md", "# Segreto\n", "Altrove");
+    const client = await connect(READ, { ...props, connectionId: "conn-1" });
+    const { text } = await call(client, "memory_history");
+    assert.equal(text.split("Due cartelle").length, 2, text);
+    assert.doesNotMatch(text, /Altrove/);
   });
 });

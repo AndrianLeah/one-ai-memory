@@ -5,7 +5,7 @@
  */
 
 import searchModule from "../../src/search.wasm";
-import { engineOf } from "../../src/semantic.ts";
+import { engineOf } from "../../src/semantic/engine.ts";
 import demo, { useSearchEngine } from "./demo.ts";
 
 useSearchEngine(engineOf(searchModule));

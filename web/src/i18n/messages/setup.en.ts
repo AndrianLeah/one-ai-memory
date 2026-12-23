@@ -6,7 +6,6 @@ export const setupEn: Record<keyof typeof setupIt, string> = {
   "setup.documentTitle": "Setup · One AI Memory",
   "setup.top.duration": "Setup · about 3 minutes",
   "setup.top.language": "Interface language",
-  "setup.newTab": "(opens in a new tab)",
   "setup.eyebrow": "Step {n} of 4",
 
   // ---- the rail on the left

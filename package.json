@@ -12,18 +12,22 @@
   "bugs": "https://github.com/AndrianLeah/one-ai-memory/issues",
   "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
   "scripts": {
     "dev": "vite build && wrangler dev",
     "dev:web": "vite",
     "build": "vite build",
+    "build:dry-run": "vite build && wrangler deploy --dry-run --outdir dist/worker",
     "deploy": "vite build && wrangler deploy",
-    "typecheck": "wrangler types --include-env=false && tsc --noEmit && tsc --noEmit -p web",
+    "typecheck": "wrangler types --include-env=false && tsc --noEmit && tsc --noEmit -p web && tsc --noEmit -p test && tsc --noEmit -p test/tsconfig.interface.json && tsc --noEmit -p scripts",
     "test": "node --test \"test/**/*.test.ts\"",
     "types": "wrangler types --include-env=false",
     "smoke:worker": "vite build && wrangler dev -c test/smoke/wrangler.jsonc test/smoke/worker.ts --port 8788",
     "smoke:client": "node test/smoke/client.ts http://localhost:8788/mcp",
     "demo": "vite build && wrangler dev -c test/smoke/wrangler.jsonc test/smoke/demo-worker.ts --port 8790",
-    "check": "npm run typecheck && npm test && vite build && wrangler deploy --dry-run --outdir dist/worker",
+    "check": "node scripts/check.mjs",
     "setup": "node scripts/setup.mjs",
     "update": "node scripts/update.mjs",
     "release": "node scripts/release.mjs"
@@ -44,6 +48,7 @@
   },
   "devDependencies": {
     "@types/mdast": "4.0.4",
+    "@types/node": "22.20.7",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",

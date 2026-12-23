@@ -1,8 +1,9 @@
 import type { OAuthHelpers } from "@cloudflare/workers-oauth-provider";
+import type { MemoryKV } from "./kv.ts";
 
 export interface Env {
   OAUTH_KV: KVNamespace;
-  /** Workers AI, for search by meaning (src/semantic.ts). Without it, search is by keyword only. */
+  /** Workers AI, for search by meaning (src/semantic/). Without it, search is by keyword only. */
   AI?: Ai;
   /** The web interface (web/, built into dist/web), served as static assets. */
   ASSETS?: Fetcher;
@@ -28,6 +29,28 @@ export interface Env {
   GITHUB_CLIENT_SECRET?: string;
   GITHUB_TOKEN?: string;
 }
+
+/** What says how this memory is set up (src/config.ts): the variables, and where the wizard's answers are. */
+export type ConfigEnv = Partial<
+  Pick<
+    Env,
+    | "PUBLIC_URL"
+    | "MEMORY_REPO"
+    | "MEMORY_BRANCH"
+    | "GITHUB_TOKEN"
+    | "ALLOWED_GITHUB_USER_ID"
+    | "GITHUB_CLIENT_ID"
+    | "GITHUB_CLIENT_SECRET"
+    | "OWNER_GITHUB_LOGIN"
+  >
+> & { OAUTH_KV: MemoryKV };
+
+/** What the web interface and the wizard need of it, so tests can pass their own KV and grants. */
+export type WebEnv = ConfigEnv &
+  Pick<Env, "PROTECTED_PATHS" | "INSTALL_SOURCE"> & {
+    OAUTH_KV: MemoryKV;
+    OAUTH_PROVIDER: Pick<OAuthHelpers, "listUserGrants" | "revokeGrant">;
+  };
 
 /** What one approved connection carries, encrypted inside its tokens. */
 export interface AuthProps {

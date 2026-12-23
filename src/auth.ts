@@ -7,7 +7,7 @@
  *   GET  /callback   GitHub sent the user back: check it is the allowed
  *                    account, then issue the MCP client its tokens
  * The GitHub token is used once to learn who signed in, then revoked: the
- * server never keeps it. Memory access uses the separate GITHUB_TOKEN secret.
+ * server never keeps it. The memory is reached with the GitHub App's own tokens.
  */
 
 import {
@@ -15,12 +15,18 @@ import {
   authorizationErrorRedirect,
   CimdFetchError,
 } from "@cloudflare/workers-oauth-provider";
-import { type Lang, loadRuntime, type Runtime } from "./config.ts";
+import { randomToken } from "./bytes.ts";
+import type { Runtime } from "./config.ts";
 import { type AuthProps, type Env, SCOPE_READ, SCOPE_WRITE } from "./env.ts";
-import { oneLine } from "./guard.ts";
-import { consentPage, htmlHeaders, messagePage } from "./html.ts";
+import { globalFetch } from "./github.ts";
+import { consentPage, messagePage } from "./html.ts";
+import { errorPage, page, redirect } from "./http.ts";
 import { pickLang, t } from "./i18n.ts";
-import { exchangeCode, fetchGithubUser, githubAuthorizeUrl, randomToken, revokeGithubToken, SignInError } from "./signin.ts";
+import type { Lang } from "./layouts.ts";
+import { MAX_NAME } from "./names.ts";
+import { after, type ServerOptions } from "./open-memory.ts";
+import { githubAccount, githubAuthorizeUrl } from "./signin.ts";
+import { oneLine } from "./text.ts";
 
 interface UpstreamData {
   verifier: string;
@@ -28,36 +34,30 @@ interface UpstreamData {
   clientName: string;
 }
 
-function page(html: string, status = 200, headers?: Headers): Response {
-  return new Response(html, { status, headers: htmlHeaders(headers) });
-}
-
-export const authHandler: ExportedHandler<Env> = {
-  async fetch(request, env, ctx) {
-    const { pathname } = new URL(request.url);
-    const lang = pickLang(request);
-    try {
-      const rt = await loadRuntime(env, request.url);
-      // Nobody can connect an assistant before the memory exists.
-      if (!rt.ready || !rt.oauth || !rt.allowedUserId) {
-        return page(messagePage(lang, t(lang, "notSetUp"), t(lang, "notSetUpText")), 503);
-      }
-      if (pathname === "/authorize" && request.method === "GET") return await showConsent(request, env, lang);
-      if (pathname === "/authorize" && request.method === "POST") return await submitConsent(request, env, rt);
-      if (pathname === "/callback" && request.method === "GET") return await finishSignIn(request, env, ctx, rt);
-      return new Response("Not found", { status: 404 });
-    } catch (error) {
-      if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
-      if (error instanceof AuthorizationError) {
-        const reason = error.description.replace(/[.\s]*$/, ".");
-        return page(messagePage(lang, t(lang, "invalidRequest"), `${reason} ${t(lang, "retryConnector")}`), 400);
-      }
-      if (error instanceof CimdFetchError) return page(messagePage(lang, t(lang, "appUnverifiable"), t(lang, "appUnverifiableText")), 400);
-      if (error instanceof SignInError) return page(messagePage(lang, t(lang, "signInFailed"), error.message), 502);
-      throw error;
+/** /authorize and the assistants' /callback, for the configuration the entry read (rt). */
+export async function handleAuth(request: Request, env: Env, rt: Runtime, options: ServerOptions = {}): Promise<Response> {
+  const { pathname } = new URL(request.url);
+  const lang = pickLang(request);
+  try {
+    // Nobody can connect an assistant before the memory exists.
+    if (!rt.ready || !rt.oauth || !rt.allowedUserId) {
+      return page(messagePage(lang, t(lang, "notSetUp"), t(lang, "notSetUpText")), 503);
     }
-  },
-};
+    const route = `${request.method} ${pathname}`;
+    if (route === "GET /authorize") return await showConsent(request, env, lang);
+    if (route === "POST /authorize") return await submitConsent(request, env, rt);
+    if (route === "GET /callback") return await finishSignIn(request, env, rt, options);
+    return new Response("Not found", { status: 404 });
+  } catch (error) {
+    if (error instanceof AuthorizationError && error.redirectTo) return Response.redirect(error.redirectTo, 302);
+    if (error instanceof AuthorizationError) {
+      const reason = error.description.replace(/[.\s]*$/, ".");
+      return page(messagePage(lang, t(lang, "invalidRequestTitle"), `${reason} ${t(lang, "retryConnector")}`), 400);
+    }
+    if (error instanceof CimdFetchError) return page(messagePage(lang, t(lang, "appUnverifiable"), t(lang, "appUnverifiableText")), 400);
+    return errorPage(error, lang);
+  }
+}
 
 async function showConsent(request: Request, env: Env, lang: Lang): Promise<Response> {
   const oauth = env.OAUTH_PROVIDER;
@@ -74,8 +74,7 @@ async function submitConsent(request: Request, env: Env, rt: Runtime): Promise<R
 
   if (form.get("decision") !== "approve") {
     const denied = await oauth.denyConsent(request, handle);
-    denied.headers.set("Location", denied.redirectTo);
-    return new Response(null, { status: 302, headers: denied.headers });
+    return redirect(denied.redirectTo, denied.headers);
   }
 
   const scope = form.get("write") === "on" ? [SCOPE_READ, SCOPE_WRITE] : [SCOPE_READ];
@@ -83,38 +82,32 @@ async function submitConsent(request: Request, env: Env, rt: Runtime): Promise<R
   const { clientName } = await oauth.describeConsent(approved.request);
   const data: UpstreamData = {
     verifier: randomToken(),
-    label: oneLine(String(form.get("label") ?? ""), 40) || oneLine(clientName, 40) || "AI assistant",
+    label: oneLine(String(form.get("label") ?? ""), MAX_NAME) || oneLine(clientName, MAX_NAME) || "AI assistant",
     clientName: oneLine(clientName, 60),
   };
   const { state, headers } = await oauth.beginUpstream(approved.request, { data, headers: approved.headers });
-  headers.set("Location", await githubAuthorizeUrl(rt.oauth!, `${rt.baseUrl}/callback`, state, data.verifier));
-  return new Response(null, { status: 302, headers });
+  return redirect(await githubAuthorizeUrl(rt.oauth!, `${rt.baseUrl}/callback`, state, data.verifier), headers);
 }
 
-async function finishSignIn(request: Request, env: Env, ctx: ExecutionContext, rt: Runtime): Promise<Response> {
+async function finishSignIn(request: Request, env: Env, rt: Runtime, options: ServerOptions): Promise<Response> {
   const oauth = env.OAUTH_PROVIDER;
   const resumed = await oauth.finishUpstream<UpstreamData>(request);
   const params = new URL(request.url).searchParams;
-  const deny = (description: string) => {
-    resumed.headers.set("Location", authorizationErrorRedirect(resumed.request, "access_denied", description));
-    return new Response(null, { status: 302, headers: resumed.headers });
-  };
+  const deny = (description: string) => redirect(authorizationErrorRedirect(resumed.request, "access_denied", description), resumed.headers);
 
   if (params.get("error")) return deny("Sign-in with GitHub was cancelled.");
   const code = params.get("code");
   if (!code) return deny("GitHub returned no authorization code.");
 
-  const githubToken = await exchangeCode(rt.oauth!, code, resumed.data.verifier, `${rt.baseUrl}/callback`);
-  const user = await fetchGithubUser(githubToken);
-  ctx.waitUntil(revokeGithubToken(rt.oauth!, githubToken));
-
-  if (String(user.id) !== rt.allowedUserId) {
+  const answer = { code, verifier: resumed.data.verifier, redirectUri: `${rt.baseUrl}/callback` };
+  const user = await githubAccount(rt.oauth!, answer, options.fetch ?? globalFetch, (revoked) => void after(revoked, options));
+  if (user.id !== rt.allowedUserId) {
     console.warn(`Sign-in refused for GitHub user ${user.login} (${user.id})`);
     return deny("This GitHub account is not allowed to use this memory.");
   }
 
   const props: AuthProps = {
-    githubId: String(user.id),
+    githubId: user.id,
     login: user.login,
     label: resumed.data.label,
     clientName: resumed.data.clientName,
@@ -127,6 +120,5 @@ async function finishSignIn(request: Request, env: Env, ctx: ExecutionContext, r
     scope: resumed.request.scope,
     props,
   });
-  resumed.headers.set("Location", redirectTo);
-  return new Response(null, { status: 302, headers: resumed.headers });
+  return redirect(redirectTo, resumed.headers);
 }

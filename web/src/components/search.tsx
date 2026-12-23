@@ -1,54 +1,28 @@
 /** Ctrl K: search every note, by title and by content. */
 
 import { FileText, Search } from "lucide-react";
-import { type ReactNode, useEffect, useId, useMemo, useRef, useState } from "react";
-import { type MemoryEntry, type MemoryIndex, type SearchHit, request, useApi } from "../api.ts";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { fold } from "../../../src/text.ts";
+import { type MemoryEntry, type SearchHit, request, useApi } from "../api/index.ts";
+import { marked, plainSnippet } from "../highlight.ts";
 import { tn, useT } from "../i18n/index.ts";
-import { stripMarkup } from "../markdown.tsx";
-import { libraryTitle } from "../pages/memory.tsx";
+import { pressed } from "../keys.ts";
+import { libraryTitle } from "../library.ts";
 import { navigate, noteHref } from "../router.ts";
-import { Dialog, Kbd, Tag } from "./ui.tsx";
+import { Dialog } from "./dialog.tsx";
+import { ErrorNote, Kbd, Tag } from "./ui.tsx";
 
-/**
- * A snippet in plain words. The server's window keeps the note's Markdown (assistants read
- * it through memory_search), its lines joined with spaces: headings, quotes, bullets, task
- * boxes, links and emphasis go.
- */
-function plainSnippet(text: string): string {
-  const words = text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/(^|\s)(?:#{1,6}|>|[-*+])(?=\s)/g, "$1")
-    .replace(/\[[ xX]\](?=\s)/g, "");
-  return stripMarkup(words).replace(/\s+/g, " ").trim();
-}
-
-/** The snippet with the query's words in the label weight (accents and case ignored when matching). */
+/** The snippet with the query's words in the label weight. */
 function Highlighted({ text, query }: { text: string; query: string }) {
-  const words = [...new Set(fold(query).split(/\s+/).filter((w) => w.length >= 2))];
-  if (!words.length) return text;
-  // Folding keeps one character per character here (only combining marks go), so offsets match.
-  const folded = fold(text);
-  if (folded.length !== text.length) return text;
-  const marks: Array<[number, number]> = [];
-  for (const word of words) {
-    for (let at = folded.indexOf(word); at !== -1; at = folded.indexOf(word, at + word.length)) marks.push([at, at + word.length]);
-  }
-  if (!marks.length) return text;
-  marks.sort((a, b) => a[0] - b[0]);
-  const parts: ReactNode[] = [];
-  let from = 0;
-  for (const [start, end] of marks) {
-    if (start < from) continue; // overlapping words: the first one wins
-    if (start > from) parts.push(text.slice(from, start));
-    parts.push(
-      <mark key={start} className="search-match">
-        {text.slice(start, end)}
-      </mark>,
-    );
-    from = end;
-  }
-  parts.push(text.slice(from));
-  return <>{parts}</>;
+  return marked(text, query).map((part, i) =>
+    part.found ? (
+      <mark key={i} className="search-match">
+        {part.text}
+      </mark>
+    ) : (
+      part.text
+    ),
+  );
 }
 
 interface Result {
@@ -58,45 +32,59 @@ interface Result {
   byMeaning?: boolean;
 }
 
-const fold = (text: string) => text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
+/** The last answer from the server, and the words it is for. */
+interface Answer {
+  words: string;
+  hits: SearchHit[];
+  error: Error | null;
+}
+
+const NOTHING: Answer = { words: "", hits: [], error: null };
 
 export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [answer, setAnswer] = useState(NOTHING);
+  const [tries, setTries] = useState(0);
   const [active, setActive] = useState(0);
-  const index = useApi<MemoryIndex>(open ? "/api/memory" : null);
+  const index = useApi(open ? "GET /api/memory" : null);
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (open) {
       setQuery("");
-      setHits([]);
+      setAnswer(NOTHING);
       setActive(0);
       setTimeout(() => input.current?.focus(), 0);
     }
   }, [open]);
 
+  const words = query.trim();
+  const searching = words.length >= 2;
   useEffect(() => {
-    const words = query.trim();
-    if (words.length < 2) {
-      setHits([]);
+    if (!searching) {
+      setAnswer(NOTHING);
       return;
     }
     const controller = new AbortController();
+    const { signal } = controller;
     // Keyword hits as you type; after a pause, the same search by meaning too (it takes a moment more).
     let byMeaningArrived = false;
+    const byWords = (next: Omit<Answer, "words">) => {
+      if (!signal.aborted && !byMeaningArrived) setAnswer({ words, ...next });
+    };
     const timer = setTimeout(() => {
-      request<{ hits: SearchHit[] }>("GET", `/api/search?q=${encodeURIComponent(words)}`)
-        .then((result) => !controller.signal.aborted && !byMeaningArrived && setHits(result.hits))
-        .catch(() => !controller.signal.aborted && !byMeaningArrived && setHits([]));
+      request("GET /api/search", { query: { q: words }, signal }).then(
+        ({ hits }) => byWords({ hits, error: null }),
+        (error: Error) => byWords({ hits: [], error }),
+      );
     }, 180);
     const pause = setTimeout(() => {
-      request<{ hits: SearchHit[]; mode: "hybrid" | "keyword" }>("GET", `/api/search?q=${encodeURIComponent(words)}&meaning=1`)
-        .then((result) => {
-          if (controller.signal.aborted || result.mode !== "hybrid") return;
+      request("GET /api/search", { query: { q: words, meaning: 1 }, signal })
+        .then(({ hits, mode }) => {
+          if (signal.aborted || mode !== "hybrid") return;
           byMeaningArrived = true;
-          setHits(result.hits);
+          setAnswer({ words, hits, error: null });
         })
         .catch(() => undefined);
     }, 650);
@@ -105,17 +93,17 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
       clearTimeout(timer);
       clearTimeout(pause);
     };
-  }, [query]);
+  }, [words, searching, tries]);
 
   const results = useMemo<Result[]>(() => {
-    const words = fold(query.trim());
+    const wanted = fold(words);
     const files = index.data?.files ?? [];
     const proposalsFile = index.data?.proposalsFile ?? "";
     // The library's names, so a note is called the same in both places.
     const nameOf = (file: MemoryEntry) => libraryTitle(file, proposalsFile);
-    const byTitle = words
+    const byTitle = wanted
       ? files
-          .filter((f) => fold(`${nameOf(f)} ${f.title ?? ""} ${f.path}`).includes(words))
+          .filter((f) => fold(`${nameOf(f)} ${f.title ?? ""} ${f.path}`).includes(wanted))
           .slice(0, 5)
           .map((f) => ({ path: f.path, title: nameOf(f), snippet: f.path }))
       : files
@@ -124,16 +112,16 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
           .slice(0, 6)
           .map((f) => ({ path: f.path, title: nameOf(f), snippet: f.path }));
     const seen = new Set(byTitle.map((r) => r.path));
-    const byContent = hits
+    const byContent = answer.hits
       .filter((h) => !seen.has(h.path))
       .map((h) => {
         const file = files.find((f) => f.path === h.path);
         return { path: h.path, title: file ? nameOf(file) : (h.title ?? h.path), snippet: plainSnippet(h.snippet), byMeaning: h.byMeaning };
       });
     return [...byTitle, ...byContent];
-  }, [hits, index.data, query]);
+  }, [answer.hits, index.data, words]);
 
-  useEffect(() => setActive(0), [results.length]);
+  useEffect(() => setActive(0), [words, results.length]);
 
   const open_ = (path: string) => {
     onClose();
@@ -144,7 +132,13 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
   // count is spoken (the visible "no notes" line is for the eyes only).
   const listId = useId();
   const optionId = (i: number) => `${listId}-${i}`;
-  const searching = query.trim().length >= 2;
+  const move = (to: number) => {
+    setActive(to);
+    document.getElementById(optionId(to))?.scrollIntoView({ block: "nearest" });
+  };
+  // Nothing was found only once the server has said so.
+  const failed = searching && answer.words === words ? answer.error : null;
+  const empty = searching && answer.words === words && !failed && results.length === 0;
   return (
     <Dialog open={open} onClose={onClose} title={<span className="sr-only">{t("app.search.title")}</span>} wide>
       <div className="search-box">
@@ -161,23 +155,19 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
           aria-controls={listId}
           aria-activedescendant={results[active] ? optionId(active) : undefined}
           onKeyDown={(event) => {
-            if (event.key === "ArrowDown") {
-              event.preventDefault();
-              setActive((a) => Math.min(a + 1, results.length - 1));
-            } else if (event.key === "ArrowUp") {
-              event.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
-            } else if (event.key === "Enter" && results[active]) {
-              event.preventDefault();
-              open_(results[active].path);
-            }
+            if (!results.length) return;
+            if (pressed(event, "ArrowDown")) move(Math.min(active + 1, results.length - 1));
+            else if (pressed(event, "ArrowUp")) move(Math.max(active - 1, 0));
+            else if (pressed(event, "Enter") && results[active]) open_(results[active].path);
+            else return;
+            event.preventDefault();
           }}
         />
         <Kbd>Esc</Kbd>
       </div>
-      <p className="search-caption">{query.trim() ? t("app.search.results") : t("app.search.recent")}</p>
+      <p className="search-caption">{words ? t("app.search.results") : t("app.search.recent")}</p>
       <p className="sr-only" role="status">
-        {!searching ? "" : results.length ? tn("app.search.count", results.length) : t("app.search.empty")}
+        {searching && results.length > 0 ? tn("app.search.count", results.length) : empty ? t("app.search.empty") : ""}
       </p>
       <ul className="search-results" id={listId} role="listbox" aria-label={t("app.search.title")}>
         {results.map((result, i) => (
@@ -202,12 +192,13 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
             </button>
           </li>
         ))}
-        {searching && results.length === 0 && (
+        {empty && (
           <li className="search-empty" role="presentation" aria-hidden>
             {t("app.search.empty")}
           </li>
         )}
       </ul>
+      {failed && <ErrorNote error={failed} onRetry={() => setTries(tries + 1)} />}
     </Dialog>
   );
 }

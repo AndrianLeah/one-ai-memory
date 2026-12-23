@@ -1,11 +1,12 @@
-/** Korean texts for the server's pages and errors: the keys of src/i18n.ts, without the commit subjects. */
-import type { ServerMessages } from "../i18n.ts";
+/** Korean texts for the server's pages and errors, commit subjects included. */
+
+import type { ServerMessages } from "./it.ts";
 
 export const ko: ServerMessages = {
   // API errors
   notFound: "찾을 수 없어요.",
   signIn: "계속하려면 로그인하세요.",
-  conflict: "그사이 노트가 바뀌었어요. 어시스턴트가 수정했을 수 있어요. 새로고침한 다음 다시 시도하세요.",
+  conflict: "그사이 노트가 바뀌었어요. 어시스턴트가 수정했을 수 있어요. 내용을 확인한 다음 다시 시도하세요.",
   unexpected: "서버에서 예기치 않은 오류가 생겼어요. 잠시 후 다시 시도하세요.",
   crossSite: "요청을 거부했어요. 변경은 이 앱에서만 보낼 수 있어요.",
   badFormat: "요청 형식이 올바르지 않아요.",
@@ -15,6 +16,7 @@ export const ko: ServerMessages = {
   proposalChanged: "제안이 바뀌었거나 이미 처리됐어요. 페이지를 새로고침하세요.",
   noteMissing: "이 노트는 없거나 삭제됐어요.",
   noteExists: "이 경로에 이미 노트가 있어요.",
+  noteUnread: "‘{path}’은(는) 메모리에 있지만 이 서버가 읽지 않아요. 195KB를 넘거나 다른 파일로 연결되는 링크예요. 아무것도 저장되지 않았어요. GitHub에서 바꿔 주세요.",
   noteGone: "노트가 더 이상 없어요. 삭제됐을 수 있어요.",
   ruleInProposals: "규칙은 제안 파일에 넣을 수 없어요.",
   ruleEmpty: "규칙이 비어 있어요.",
@@ -31,6 +33,14 @@ export const ko: ServerMessages = {
   notReady: "메모리가 아직 준비되지 않았어요. 설정을 마치세요.",
   githubRefused:
     "GitHub가 더 이상 메모리 접근을 허용하지 않아요. GitHub App이 일시 중지, 제거 또는 삭제됐을 수 있어요. github.com/settings/installations를 확인하세요.",
+  tooBig: "노트가 {size}가 돼요. 최대 {max}까지예요. 더 작은 노트로 나누세요.",
+  changeMissing: "이 변경은 메모리 기록에 없어요.",
+  githubTokenRefused: "GitHub가 더 이상 GITHUB_TOKEN을 받지 않아요. 만료됐거나 메모리를 볼 수 없게 됐을 수 있어요. 새로 만들어 다시 설정하세요.",
+  githubBusy: "GitHub가 요청을 제한하고 있어요. 몇 분 뒤에 다시 시도하세요.",
+  memoryMissing: "GitHub에서 메모리를 찾을 수 없어요({repo}, 브랜치 {branch}). 이름이 바뀌었거나, 삭제됐거나, GitHub App에서 빠졌을 수 있어요.",
+  memoryEmpty: "메모리 저장소({repo})가 비어 있어요. context.md 같은 첫 노트를 만드세요.",
+  storageFailed: "지금은 서버 데이터(Cloudflare KV)를 사용할 수 없어요. 장애이거나 무료 플랜의 하루 한도일 수 있어요. 잃어버린 것은 없으니 나중에 다시 시도하세요.",
+  signInNotConfirmed: "GitHub가 로그인을 확인하지 않았어요({reason}). 다시 시도하세요.",
   settingsInvalid: "올바르지 않은 설정이에요.",
   settingsTooMany: "보호 경로는 최대 {max}개예요.",
   settingsBadPath: "올바르지 않은 경로예요: “{path}”. 예를 들어 context.md 또는 rules/를 사용하세요.",
@@ -75,7 +85,9 @@ export const ko: ServerMessages = {
   setupProfile: "설치 때의 소개",
   // pages
   signInFailed: "GitHub 로그인에 실패했어요",
-  invalidRequest: "올바르지 않은 요청",
+  invalidRequestTitle: "올바르지 않은 요청",
+  unavailable: "메모리를 사용할 수 없어요",
+  profileWritten: "context.md에 설정을 시작한 뒤 작성된 다른 내용이 이미 있어요. 이 단계를 건너뛰세요. 나중에 앱에서 수정할 수 있어요.",
   retryConnector: "앱에서 커넥터를 다시 연결해 보세요.",
   appUnverifiable: "앱을 확인할 수 없어요",
   appUnverifiableText: "접근을 요청한 앱의 정보를 읽을 수 없었어요.",

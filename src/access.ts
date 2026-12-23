@@ -13,9 +13,11 @@
  */
 
 import { normalizePrefix } from "./guard.ts";
-import type { AppKV, CacheKV } from "./store.ts";
+import type { AccessMode } from "./api-types.ts";
+import { type AppKV, type CacheKV, forgetStored, readStored, writeStored } from "./kv.ts";
+import { composed } from "./text.ts";
 
-export type AccessMode = "write" | "propose" | "read";
+export type { AccessMode };
 
 export interface Access {
   mode: AccessMode;
@@ -28,19 +30,19 @@ const MAX_FOLDERS = 50;
 const key = (connectionId: string) => `connection-access:v1:${connectionId}`;
 
 /** Fails loudly: a connection must not get more than the owner set because the setting could not be read. */
-export async function readAccess(kv: CacheKV | undefined, connectionId: string | undefined): Promise<Access | null> {
-  if (!kv || !connectionId) return null;
-  const value = (await kv.get(key(connectionId), "json")) as Partial<Access> | null;
+export async function readAccess(kv: CacheKV, connectionId: string | undefined): Promise<Access | null> {
+  if (!connectionId) return null;
+  const value = (await readStored(kv, key(connectionId))) as Partial<Access> | null;
   if (!value) return null;
   return { mode: MODES.includes(value.mode as AccessMode) ? (value.mode as AccessMode) : "read", folders: Array.isArray(value.folders) ? value.folders : null };
 }
 
 export async function saveAccess(kv: AppKV, connectionId: string, access: Access): Promise<void> {
-  await kv.put(key(connectionId), JSON.stringify(access));
+  await writeStored(kv, key(connectionId), access);
 }
 
 export async function forgetAccess(kv: AppKV, connectionId: string): Promise<void> {
-  await kv.delete(key(connectionId));
+  await forgetStored(kv, key(connectionId));
 }
 
 /** The mode a connection works in: what the owner chose, within what its consent granted. */
@@ -67,6 +69,7 @@ export function parseFolders(input: unknown): string[] | null {
 /** Whether a note is among the ones a connection sees. */
 export function canSee(path: string, folders: readonly string[] | null | undefined, always: readonly string[]): boolean {
   if (!folders) return true;
-  if (always.includes(path)) return true;
-  return folders.some((folder) => (folder === "" ? !path.includes("/") : path.startsWith(folder)));
+  const name = composed(path);
+  if (always.some((file) => composed(file) === name)) return true;
+  return folders.some((folder) => (folder === "" ? !name.includes("/") : name.startsWith(folder)));
 }

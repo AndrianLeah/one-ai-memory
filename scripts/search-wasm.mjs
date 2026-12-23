@@ -19,7 +19,7 @@
 //     out[j] = Σ q8[k] · vectors8[idx[j]·dims + k]     for j < count, k < dims
 //     Int8 dot products for the chosen passages only (idx: Int32 indexes).
 
-import { writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const OP = {
@@ -44,7 +44,9 @@ const OP = {
 };
 const I32 = 0x7f;
 
+/** An unsigned number in LEB128. @param {number} n */
 const uleb = (n) => {
+  /** @type {number[]} */
   const out = [];
   do {
     let byte = n & 0x7f;
@@ -54,7 +56,9 @@ const uleb = (n) => {
   } while (n);
   return out;
 };
+/** A signed number in LEB128. @param {number} n @returns {number[]} */
 const sleb = (n) => {
+  /** @type {number[]} */
   const out = [];
   for (;;) {
     const byte = n & 0x7f;
@@ -63,15 +67,21 @@ const sleb = (n) => {
     out.push(byte | 0x80);
   }
 };
+/** A list: how many items, then the items. @param {number[][]} items */
 const vec = (items) => [...uleb(items.length), ...items.flat()];
+/** @param {number} id @param {number[]} bytes */
 const section = (id, bytes) => [id, ...uleb(bytes.length), ...bytes];
+/** @param {string} text */
 const name = (text) => vec([...text].map((ch) => [ch.charCodeAt(0)]));
 
+/** @param {number} i */
 const get = (i) => [OP.get, i];
+/** @param {number} i */
 const set = (i) => [OP.set, i];
+/** A constant. @param {number} n */
 const c = (n) => [OP.i32, ...sleb(n)];
 const times4 = [...c(2), OP.shl];
-/** for (i = 0; i < limit; i++) { body } */
+/** for (i = 0; i < limit; i++) { body } @param {number} i @param {number} limit @param {number[]} body */
 const forLoop = (i, limit, body) => [
   ...c(0), ...set(i),
   OP.block, 0x40, OP.loop, 0x40,
@@ -111,10 +121,12 @@ const dots = forLoop(6, 0, [
   ...get(5), ...get(6), ...times4, OP.add, ...get(8), ...store32,
 ]);
 
+/** A function's body: how many i32 locals, then its code. @param {number} locals @param {number[]} code */
 const body = (locals, code) => {
   const bytes = [...vec([[...uleb(locals), I32]]), ...code, OP.end];
   return [...uleb(bytes.length), ...bytes];
 };
+/** The type of a function of n i32 parameters and no result. @param {number} n */
 const params = (n) => [0x60, ...vec(Array.from({ length: n }, () => [I32])), 0x00];
 
 /** The module's bytes. */
@@ -129,7 +141,7 @@ export function searchWasm() {
   ]);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const target = new URL("../src/search.wasm", import.meta.url);
   writeFileSync(target, searchWasm());
   console.log(`Wrote ${fileURLToPath(target)} (${searchWasm().length} bytes).`);

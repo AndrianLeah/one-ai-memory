@@ -1,8 +1,9 @@
 /** Small building blocks shared by every page. */
 
-import { type ButtonHTMLAttributes, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef, useSyncExternalStore } from "react";
+import { type ButtonHTMLAttributes, type ComponentProps, Fragment, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { ChevronDown, X } from "lucide-react";
 import { useT } from "../i18n/index.ts";
+import { pressed } from "../keys.ts";
 
 type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
 
@@ -30,7 +31,7 @@ export function useDismiss(open: boolean, close: () => void, root: RefObject<HTM
     if (!open) return;
     const onEvent = (event: MouseEvent | FocusEvent | globalThis.KeyboardEvent) => {
       if (event instanceof globalThis.KeyboardEvent) {
-        if (event.key !== "Escape") return;
+        if (!pressed(event, "Escape")) return;
         close();
         button.current?.focus();
       } else if (!root.current?.contains(event.target as Node)) close();
@@ -84,7 +85,6 @@ export function Segmented<T extends string>({
   onChange,
   label,
   labelledBy,
-  small = false,
 }: {
   value: T;
   options: Array<{ value: T; label: ReactNode }>;
@@ -92,7 +92,6 @@ export function Segmented<T extends string>({
   label: string;
   /** Id of a visible label, when there is one. */
   labelledBy?: string;
-  small?: boolean;
 }) {
   // A radio group: one tab stop (the chosen option), the arrow keys move and choose.
   const group = useRef<HTMLDivElement>(null);
@@ -111,7 +110,7 @@ export function Segmented<T extends string>({
   return (
     <div
       ref={group}
-      className={`segmented${small ? " segmented-small" : ""}`}
+      className="segmented"
       role="radiogroup"
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
@@ -182,58 +181,7 @@ export function Select<T extends string>({
   );
 }
 
-/** A modal dialog (native <dialog>: focus stays inside, Esc closes it). */
-export function Dialog({
-  open,
-  onClose,
-  title,
-  children,
-  footer,
-  wide = false,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: ReactNode;
-  children: ReactNode;
-  footer?: ReactNode;
-  wide?: boolean;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-  return (
-    <dialog
-      ref={ref}
-      className={`dialog${wide ? " dialog-wide" : ""}`}
-      onClose={onClose}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      onClick={(event) => {
-        if (event.target === ref.current) onClose(); // click on the backdrop
-      }}
-    >
-      {open && (
-        <div className="dialog-body">
-          {/* Every dialog can be closed by touch too: phones have no Esc key. */}
-          <div className="dialog-head">
-            <h2 className="dialog-title">{title}</h2>
-            <CloseButton onClick={onClose} />
-          </div>
-          {children}
-          {footer && <div className="dialog-footer">{footer}</div>}
-        </div>
-      )}
-    </dialog>
-  );
-}
-
-function CloseButton({ onClick, className = "dialog-close" }: { onClick: () => void; className?: string }) {
+export function CloseButton({ onClick, className = "dialog-close" }: { onClick: () => void; className?: string }) {
   const t = useT();
   return (
     <button type="button" className={className} aria-label={t("app.common.close")} title={t("app.common.close")} onClick={onClick}>
@@ -254,17 +202,29 @@ export function Loading({ label }: { label?: string }) {
   );
 }
 
-export function ErrorNote({ error, onRetry }: { error: Error; onRetry?: () => void }) {
+/** What went wrong, and a way to try again (`retry`: what the button says, when it is not that). */
+export function ErrorNote({ error, onRetry, retry }: { error: Error; onRetry?: () => void; retry?: string }) {
   const t = useT();
   return (
     <div className="error-note" role="alert">
       <p>{error.message}</p>
       {onRetry && (
         <Button kind="secondary" onClick={onRetry}>
-          {t("app.ui.retry")}
+          {retry ?? t("app.ui.retry")}
         </Button>
       )}
     </div>
+  );
+}
+
+/** A link that opens in a new tab, and says so to screen readers. */
+export function NewTabLink({ children, ...link }: ComponentProps<"a"> & { href: string }) {
+  const t = useT();
+  return (
+    <a {...link} target="_blank" rel="noopener noreferrer">
+      {children}
+      <span className="sr-only"> {t("app.common.newTab")}</span>
+    </a>
   );
 }
 
@@ -279,72 +239,5 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function withNodes(text: string, nodes: Record<string, ReactNode>): ReactNode {
   return text.split(/\{(\w+)\}/).map((part, i) =>
     i % 2 === 0 ? part : <Fragment key={i}>{part in nodes ? nodes[part] : `{${part}}`}</Fragment>,
-  );
-}
-
-// ---- toasts -------------------------------------------------------------------------
-
-interface ToastAction {
-  label: string;
-  run: () => void;
-}
-
-interface Toast {
-  id: number;
-  message: string;
-  tone: "neutral" | "success" | "danger";
-  action?: ToastAction;
-}
-
-let toasts: Toast[] = [];
-let nextId = 1;
-const toastListeners = new Set<() => void>();
-const emit = () => toastListeners.forEach((l) => l());
-
-const dismiss = (id: number) => {
-  toasts = toasts.filter((t) => t.id !== id);
-  emit();
-};
-
-/**
- * A short message at the bottom. An error stays until the owner closes it (it may need reading
- * twice); one with an action ("Undo") stays long enough to reach it; the others go by themselves.
- */
-export function toast(message: string, tone: Toast["tone"] = "neutral", action?: ToastAction): void {
-  const id = nextId++;
-  toasts = [...toasts, { id, message, tone, action }];
-  emit();
-  if (tone !== "danger") setTimeout(() => dismiss(id), action ? 8000 : 3500);
-}
-
-export function Toasts() {
-  const list = useSyncExternalStore(
-    (listener) => {
-      toastListeners.add(listener);
-      return () => toastListeners.delete(listener);
-    },
-    () => toasts,
-  );
-  return (
-    <div className="toasts" role="status" aria-live="polite">
-      {list.map((item) => (
-        <div key={item.id} className={`toast toast-${item.tone}`}>
-          <span className="toast-message">{item.message}</span>
-          {item.action && (
-            <button
-              type="button"
-              className="toast-action"
-              onClick={() => {
-                dismiss(item.id);
-                item.action!.run();
-              }}
-            >
-              {item.action.label}
-            </button>
-          )}
-          {item.tone === "danger" && <CloseButton className="toast-close" onClick={() => dismiss(item.id)} />}
-        </div>
-      ))}
-    </div>
   );
 }

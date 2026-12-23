@@ -6,7 +6,6 @@ export const setupKo: Record<keyof typeof setupIt, string> = {
   "setup.documentTitle": "설정 · One AI Memory",
   "setup.top.duration": "설정 · 약 3분",
   "setup.top.language": "인터페이스 언어",
-  "setup.newTab": "(새 탭에서 열림)",
   "setup.eyebrow": "4단계 중 {n}단계",
 
   // ---- the rail on the left

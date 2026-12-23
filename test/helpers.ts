@@ -4,17 +4,30 @@
  * other address such as version.json and release bundles) and a Map-backed KV.
  */
 
-import { fromBase64, fromUtf8, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
-import type { AppKV } from "../src/store.ts";
+import { readFileSync } from "node:fs";
+import { generateKeyPairSync } from "node:crypto";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { type Bytes, fromBase64, fromUtf8, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
+import { sectionsOf } from "../src/sections.ts";
+import type { MemoryKV } from "../src/kv.ts";
+import { engineOf, type SearchEngine } from "../src/semantic/engine.ts";
+
+/** The rules a note shows, in order, without the "…" of a template. */
+export const rulesOf = (content: string): string[] =>
+  sectionsOf(content)
+    .filter((section) => section.rules)
+    .flatMap((section) => section.items.map((item) => item.text))
+    .filter((rule) => rule && !rule.startsWith("…"));
 
 // ---- tar ----------------------------------------------------------------------
 
-function writeField(block: Uint8Array, offset: number, length: number, text: string): void {
+function writeField(block: Bytes, offset: number, length: number, text: string): void {
   const bytes = utf8(text).subarray(0, length);
   block.set(bytes, offset);
 }
 
-function tarHeader(name: string, size: number, type: string): Uint8Array {
+function tarHeader(name: string, size: number, type: string): Bytes {
   const h = new Uint8Array(512);
   writeField(h, 0, 100, name);
   writeField(h, 100, 8, "0000644\0");
@@ -31,21 +44,21 @@ function tarHeader(name: string, size: number, type: string): Uint8Array {
   return h;
 }
 
-function paxRecord(key: string, value: string): Uint8Array {
+function paxRecord(key: string, value: string): Bytes {
   const rest = utf8(` ${key}=${value}\n`).length;
   let length = rest + String(rest).length;
   if (String(length).length !== String(rest).length) length = rest + String(length).length;
   return utf8(`${length} ${key}=${value}\n`);
 }
 
-function padded(data: Uint8Array): Uint8Array {
+function padded(data: Uint8Array): Bytes {
   const out = new Uint8Array(Math.ceil(data.length / 512) * 512);
   out.set(data);
   return out;
 }
 
-export function buildTar(files: Array<{ path: string; bytes: Uint8Array }>, comment?: string): Uint8Array {
-  const parts: Uint8Array[] = [];
+export function buildTar(files: Array<{ path: string; bytes: Uint8Array; type?: "0" | "2" | "5" }>, comment?: string): Bytes {
+  const parts: Bytes[] = [];
   if (comment) {
     const record = paxRecord("comment", comment);
     parts.push(tarHeader("pax_global_header", record.length, "g"), padded(record));
@@ -57,7 +70,7 @@ export function buildTar(files: Array<{ path: string; bytes: Uint8Array }>, comm
       parts.push(tarHeader("PaxHeader", record.length, "x"), padded(record));
       name = file.path.slice(0, 90);
     }
-    parts.push(tarHeader(name, file.bytes.length, "0"), padded(file.bytes));
+    parts.push(tarHeader(name, file.bytes.length, file.type ?? "0"), padded(file.bytes));
   }
   parts.push(new Uint8Array(1024));
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -69,23 +82,29 @@ export function buildTar(files: Array<{ path: string; bytes: Uint8Array }>, comm
   return out;
 }
 
-export async function gzip(data: Uint8Array): Promise<Uint8Array> {
-  const stream = new Blob([data]).stream().pipeThrough(new CompressionStream("gzip"));
+export async function gzip(data: Uint8Array): Promise<Bytes> {
+  const stream = new Blob([data as Bytes]).stream().pipeThrough(new CompressionStream("gzip"));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
 // ---- KV -----------------------------------------------------------------------
 
-export class FakeKV implements AppKV {
+export class FakeKV implements MemoryKV {
   readonly data = new Map<string, string>();
   /** Values written as bytes (the semantic index). */
   readonly binary = new Map<string, ArrayBuffer>();
   /** The expirationTtl of each key's last write. */
   readonly ttls = new Map<string, number | undefined>();
   puts = 0;
+  /** Operations that fail, as KV does in an outage or past the day's writes: "put tokens:v1" (the start of the key). */
+  readonly failing = new Set<string>();
+  #check(operation: "get" | "put" | "delete", key: string): void {
+    for (const failure of this.failing) if (`${operation} ${key}`.startsWith(failure)) throw new Error(`KV ${operation} failed: 503`);
+  }
   get(key: string, type: "json"): Promise<unknown>;
   get(key: string, type: "arrayBuffer"): Promise<ArrayBuffer | null>;
   async get(key: string, type: "json" | "arrayBuffer"): Promise<unknown> {
+    this.#check("get", key);
     if (type === "arrayBuffer") {
       const bytes = this.binary.get(key);
       return bytes ? bytes.slice(0) : null;
@@ -94,6 +113,7 @@ export class FakeKV implements AppKV {
     return value === undefined ? null : JSON.parse(value);
   }
   async put(key: string, value: string | ArrayBuffer, options?: { expirationTtl?: number }): Promise<void> {
+    this.#check("put", key);
     this.puts++;
     if (typeof value === "string") {
       this.data.set(key, value);
@@ -105,6 +125,7 @@ export class FakeKV implements AppKV {
     this.ttls.set(key, options?.expirationTtl);
   }
   async delete(key: string): Promise<void> {
+    this.#check("delete", key);
     this.data.delete(key);
     this.binary.delete(key);
   }
@@ -169,13 +190,14 @@ export interface FakeCommit {
   date: string;
   changed: string[];
   /** Every file as it was right after this commit. */
-  files: Map<string, Uint8Array>;
+  files: Map<string, Bytes>;
 }
 
 /** A unified diff of two texts, in hunks with three lines of context, like GitHub's. */
 function patchOf(before: string, after: string): string {
-  const a = before ? before.split("\n") : [];
-  const b = after ? after.split("\n") : [];
+  const lines = (text: string) => (text ? text.replace(/\n$/, "").split("\n") : []);
+  const a = lines(before);
+  const b = lines(after);
   const lcs = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
   for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i]![j] = a[i] === b[j] ? lcs[i + 1]![j + 1]! + 1 : Math.max(lcs[i + 1]![j]!, lcs[i]![j + 1]!);
   // Every line with its 0-based position in the old and the new text.
@@ -209,6 +231,16 @@ const json = (status: number, body: unknown) =>
 let counter = 0;
 const newSha = () => (++counter).toString(16).padStart(40, "0");
 
+/** A repository the app is installed on. GitHub's number for it never changes; by default the fake makes it from the name. */
+export interface InstalledFakeRepo {
+  id?: number;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+}
+export const repoIdOf = ({ id, full_name }: Pick<InstalledFakeRepo, "id" | "full_name">): number =>
+  id ?? [...full_name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 1_000_003, 7);
+
 /** The GitHub App side, for the setup wizard: manifest conversion, installations, tokens. */
 export interface FakeApp {
   /** Private key handed out by the manifest conversion (PKCS#1 PEM, like GitHub). */
@@ -222,7 +254,7 @@ export interface FakeApp {
     {
       accountId: number;
       accountLogin: string;
-      repos: Array<{ full_name: string; private: boolean; default_branch: string }>;
+      repos: InstalledFakeRepo[];
       /** "all" when installed on every repository of the account (default "selected"). */
       selection?: "all" | "selected";
     }
@@ -232,13 +264,15 @@ export interface FakeApp {
   tokensIssued: number;
   /** What each token was asked for: the repositories (null: all of the installation's) and the permissions. */
   scopes?: Array<{ repositories: string[] | null; permissions: Record<string, string> }>;
+  /** Names repositories had before the owner renamed them, with their number now: GitHub sends the old name on. */
+  formerNames?: Record<string, number>;
   /** GitHub refuses new tokens (the app was suspended or uninstalled). */
   refuseTokens?: boolean;
   /** Repositories per page of GET /installation/repositories (default: all on one page). */
   pageSize?: number;
 }
 
-function fromBase64Url(text: string): Uint8Array {
+function fromBase64Url(text: string): Bytes {
   const binary = atob(text.replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 }
@@ -247,9 +281,18 @@ function fromBase64Url(text: string): Uint8Array {
 export class FakeGitHub {
   readonly repo = "me/memory";
   readonly token = "test-token";
-  readonly files = new Map<string, Uint8Array>();
+  readonly files = new Map<string, Bytes>();
   readonly commits: FakeCommit[] = [];
   readonly calls: string[] = [];
+  /** The next answers to requests that start like this ("PUT /contents/a.md"): one failure each, in order. */
+  readonly failures: Array<{ call: string; status: number; message?: string }> = [];
+  /** Runs once, just before the next write reaches the branch: someone else may push in between. */
+  beforeWrite: (() => void) | undefined;
+  /** Diffs are left out of commits, as GitHub does for large ones. */
+  withoutPatches = false;
+  readonly #trees = new Map<string, { files: Map<string, Bytes>; changed: string[] }>();
+  readonly #drafts = new Map<string, { tree: string; parent: string; message: string; author: { name: string; email: string } }>();
+  readonly #renames = new Map<string, { from: string; to: string }>();
   /** Date given to the next commits. */
   now = "2026-12-03T10:00:00Z";
   /** Sent back like GitHub does for tokens that expire. */
@@ -325,10 +368,11 @@ export class FakeGitHub {
       if (installation[2] && request.method === "POST") {
         this.calls.push("POST /access_tokens");
         if (app.refuseTokens) return json(403, { message: "This installation has been suspended" });
-        const body = (await request.json().catch(() => ({}))) as { repositories?: string[]; permissions?: Record<string, string> };
-        const names = found.repos.map((r) => r.full_name.split("/")[1]);
-        if (body.repositories?.some((name) => !names.includes(name))) return json(422, { message: "There is at least one repository that does not exist or is not accessible" });
-        (app.scopes ??= []).push({ repositories: body.repositories ?? null, permissions: body.permissions ?? {} });
+        const body = (await request.json().catch(() => ({}))) as { repositories?: string[]; repository_ids?: number[]; permissions?: Record<string, string> };
+        const nameOf = (repo: InstalledFakeRepo) => repo.full_name.split("/")[1]!;
+        const asked = body.repository_ids?.map((wanted) => found.repos.find((r) => repoIdOf(r) === wanted)) ?? body.repositories?.map((name) => found.repos.find((r) => nameOf(r) === name));
+        if (asked?.some((repo) => !repo)) return json(422, { message: "There is at least one repository that does not exist or is not accessible" });
+        (app.scopes ??= []).push({ repositories: asked?.map((repo) => nameOf(repo!)) ?? null, permissions: body.permissions ?? {} });
         app.tokensIssued++;
         app.active = id;
         return json(201, { token: this.token, expires_at: new Date(Date.now() + 3600_000).toISOString() });
@@ -341,12 +385,14 @@ export class FakeGitHub {
       const repos = app.installations.get(app.active ?? -1)?.repos ?? [];
       const size = app.pageSize ?? Math.max(1, repos.length);
       const page = Number(url.searchParams.get("page") ?? 1);
-      const answer = json(200, { total_count: repos.length, repositories: repos.slice((page - 1) * size, page * size) });
+      const answer = json(200, { total_count: repos.length, repositories: repos.slice((page - 1) * size, page * size).map((r) => ({ ...r, id: repoIdOf(r) })) });
       if (page * size < repos.length) {
         answer.headers.set("Link", `<https://api.github.com/installation/repositories?per_page=${size}&page=${page + 1}>; rel="next"`);
       }
       return answer;
     }
+    const former = app.formerNames?.[url.pathname.replace(/^\/repos\//, "")];
+    if (former && request.method === "GET") return json(200, { id: former });
     return null;
   }
 
@@ -371,9 +417,27 @@ export class FakeGitHub {
     this.#commit(message, { name: author, email: "x@example.com" }, [path]);
   }
 
-  #commit(message: string, author: { name: string; email: string }, changed: string[]): FakeCommit {
+  /** Several files in one commit pushed from a computer; null deletes one. */
+  externalCommit(changes: Record<string, string | null>, message = "External commit"): string {
+    for (const [path, content] of Object.entries(changes)) {
+      if (content === null) this.files.delete(path);
+      else this.files.set(path, utf8(content));
+    }
+    return this.#commit(message, { name: "someone", email: "x@example.com" }, Object.keys(changes)).sha;
+  }
+
+  /** A file renamed with git: GitHub reports one file, "renamed", with its name before. */
+  externalRename(from: string, to: string): string {
+    this.files.set(to, this.files.get(from)!);
+    this.files.delete(from);
+    const { sha } = this.#commit(`Rename ${from}`, { name: "someone", email: "x@example.com" }, [from, to]);
+    this.#renames.set(sha, { from, to });
+    return sha;
+  }
+
+  #commit(message: string, author: { name: string; email: string }, changed: string[], sha = newSha()): FakeCommit {
     const commit: FakeCommit = {
-      sha: newSha(),
+      sha,
       parent: this.head ?? null,
       message,
       author,
@@ -402,7 +466,7 @@ export class FakeGitHub {
     const page = this.web.get(url.href);
     if (page) {
       this.webCalls.push(`${request.method} ${url.href}`);
-      return new Response(page.body, { status: page.status ?? 200 });
+      return new Response(page.body as BodyInit, { status: page.status ?? 200 });
     }
     if (url.origin === "https://api.github.com") {
       const answer = await this.#handleApp(request, url);
@@ -429,6 +493,16 @@ export class FakeGitHub {
     if (request.headers.get("authorization") !== `Bearer ${this.token}`) return json(401, { message: "Bad credentials" });
     const route = url.pathname.slice(base.length);
     this.calls.push(`${request.method} ${route}`);
+    const failure = this.failures.findIndex(({ call }) => `${request.method} ${route}`.startsWith(call));
+    if (failure >= 0) {
+      const { status, message } = this.failures.splice(failure, 1)[0]!;
+      return json(status, { message: message ?? "Failure asked for by the test" });
+    }
+    if (request.method === "PUT" || request.method === "DELETE" || request.method === "PATCH") {
+      const interrupt = this.beforeWrite;
+      this.beforeWrite = undefined;
+      interrupt?.();
+    }
 
     if (request.method === "GET" && route === "/commits/main") {
       if (!this.head) return json(409, { message: "Git Repository is empty." });
@@ -436,9 +510,10 @@ export class FakeGitHub {
     }
     if (request.method === "GET" && route.startsWith("/tarball/")) {
       const sha = route.slice("/tarball/".length);
-      if (sha !== this.head) return json(404, { message: "Not Found" });
+      const commit = this.commits.find((c) => c.sha === sha);
+      if (!commit) return json(404, { message: "Not Found" });
       const folder = `me-memory-${sha.slice(0, 7)}`;
-      const entries = [...this.files].map(([path, bytes]) => ({ path: `${folder}/${path}`, bytes }));
+      const entries = [...commit.files].map(([path, bytes]) => ({ path: `${folder}/${path}`, bytes }));
       entries.push({ path: `${folder}/notes.txt`, bytes: utf8("not markdown") });
       entries.push({ path: `${folder}/.github/secret.md`, bytes: utf8("hidden") });
       return new Response(await gzip(buildTar(entries, sha)), { status: 200 });
@@ -447,7 +522,7 @@ export class FakeGitHub {
       const path = url.searchParams.get("path");
       const limit = Number(url.searchParams.get("per_page") ?? 30);
       const page = Number(url.searchParams.get("page") ?? 1);
-      const list = this.commits.filter((c) => !path || c.changed.includes(path)).slice((page - 1) * limit, page * limit);
+      const list = this.commits.filter((c) => !path || c.changed.some((p) => p === path || p.startsWith(`${path}/`))).slice((page - 1) * limit, page * limit);
       return json(
         200,
         list.map((c) => ({ sha: c.sha, commit: { message: c.message, author: { ...c.author, date: c.date } } })),
@@ -457,16 +532,23 @@ export class FakeGitHub {
       const commit = this.commits.find((c) => c.sha === route.slice("/commits/".length));
       if (!commit) return json(422, { message: "No commit found for SHA" });
       const parent = this.commits.find((c) => c.sha === commit.parent);
-      const text = (bytes: Uint8Array | undefined) => (bytes ? fromUtf8(bytes) : "");
+      const text = (bytes: Bytes | undefined) => (bytes ? fromUtf8(bytes) : "");
+      const rename = this.#renames.get(commit.sha);
       return json(200, {
         sha: commit.sha,
         commit: { message: commit.message, author: { ...commit.author, date: commit.date } },
         parents: parent ? [{ sha: parent.sha }] : [],
-        files: commit.changed.map((path) => {
-          const before = parent?.files.get(path);
-          const after = commit.files.get(path);
-          return { filename: path, status: !before ? "added" : !after ? "removed" : "modified", patch: patchOf(text(before), text(after)) };
-        }),
+        files: rename
+          ? [{ filename: rename.to, status: "renamed", previous_filename: rename.from }]
+          : commit.changed.map((path) => {
+              const before = parent?.files.get(path);
+              const after = commit.files.get(path);
+              return {
+                filename: path,
+                status: !before ? "added" : !after ? "removed" : "modified",
+                ...(this.withoutPatches ? {} : { patch: patchOf(text(before), text(after)) }),
+              };
+            }),
       });
     }
     if (request.method === "GET" && route.startsWith("/contents/")) {
@@ -503,6 +585,46 @@ export class FakeGitHub {
         commit: { sha: commit.sha, parents: [{ sha: commit.parent }] },
       });
     }
+    // The git data API: several files in one commit.
+    if (request.method === "GET" && route.startsWith("/git/commits/")) {
+      const commit = this.commits.find((c) => c.sha === route.slice("/git/commits/".length));
+      if (!commit) return json(404, { message: "Not Found" });
+      const tree = `tree-${commit.sha}`;
+      this.#trees.set(tree, { files: commit.files, changed: [] });
+      return json(200, { sha: commit.sha, tree: { sha: tree } });
+    }
+    if (request.method === "POST" && route === "/git/trees") {
+      const body = (await request.json()) as { base_tree: string; tree: Array<{ path: string; content?: string; sha?: string | null }> };
+      const base = this.#trees.get(body.base_tree);
+      if (!base) return json(422, { message: "base_tree is not a tree" });
+      const files = new Map(base.files);
+      for (const { path, content, sha } of body.tree) {
+        if (sha === null) {
+          if (!files.delete(path)) return json(422, { message: "GitRPC::BadObjectState" });
+        } else files.set(path, utf8(content ?? ""));
+      }
+      const sha = newSha();
+      this.#trees.set(sha, { files, changed: body.tree.map((entry) => entry.path) });
+      return json(201, { sha });
+    }
+    if (request.method === "POST" && route === "/git/commits") {
+      const body = (await request.json()) as { message: string; tree: string; parents: string[]; author: { name: string; email: string } };
+      if (!this.#trees.has(body.tree)) return json(422, { message: "Tree SHA does not exist" });
+      const sha = newSha();
+      this.#drafts.set(sha, { tree: body.tree, parent: body.parents[0]!, message: body.message, author: body.author });
+      return json(201, { sha });
+    }
+    if (request.method === "PATCH" && route === "/git/refs/heads/main") {
+      const { sha, force } = (await request.json()) as { sha: string; force?: boolean };
+      const draft = this.#drafts.get(sha);
+      if (!draft || force) return json(422, { message: "Object does not exist" });
+      if (draft.parent !== this.head) return json(422, { message: "Update is not a fast forward" });
+      const { files, changed } = this.#trees.get(draft.tree)!;
+      this.files.clear();
+      for (const [path, bytes] of files) this.files.set(path, bytes);
+      this.#commit(draft.message, draft.author, changed, sha);
+      return json(200, { ref: "refs/heads/main", object: { sha } });
+    }
     return json(404, { message: `No fake for ${request.method} ${route}` });
   }
 }
@@ -530,7 +652,7 @@ export interface FakeGitCommit {
  * of the project the Deploy button makes, that one-click updates commit to.
  */
 export class FakeCodeRepo {
-  readonly blobs = new Map<string, Uint8Array>();
+  readonly blobs = new Map<string, Bytes>();
   readonly trees = new Map<string, Tree>();
   readonly commits = new Map<string, FakeGitCommit>();
   readonly branches = new Map<string, string>();
@@ -574,7 +696,7 @@ export class FakeCodeRepo {
   }
 
   /** The files at the branch's head. */
-  files(): Map<string, Uint8Array> {
+  files(): Map<string, Bytes> {
     const tree = this.trees.get(this.headCommit().tree)!;
     return new Map([...tree].map(([path, entry]) => [path, this.blobs.get(entry.sha)!]));
   }
@@ -602,7 +724,7 @@ export class FakeCodeRepo {
 
   async #blob(bytes: Uint8Array): Promise<string> {
     const sha = await gitBlobSha(bytes);
-    this.blobs.set(sha, bytes);
+    this.blobs.set(sha, bytes as Bytes);
     return sha;
   }
 
@@ -714,4 +836,49 @@ export class FakeCodeRepo {
     }
     return json(404, { message: `No fake for ${method} ${route}` });
   }
+}
+
+/** An MCP client, connected as an app is, whose requests `answer` handles. */
+export async function mcpClient(answer: (request: Request) => Promise<Response>): Promise<Client> {
+  const transport = new StreamableHTTPClientTransport(new URL("https://memory.test/mcp"), { fetch: (url, init) => answer(new Request(url, init)) });
+  const client = new Client({ name: "test-client", version: "1.0.0" });
+  await client.connect(transport);
+  return client;
+}
+
+/** A tool's answer as the assistant reads it. */
+export async function callTool(client: Client, name: string, args: Record<string, unknown> = {}): Promise<{ text: string; isError: boolean }> {
+  const result = await client.callTool({ name, arguments: args });
+  const content = result.content as Array<{ type: string; text: string }>;
+  return { text: content.map((c) => c.text).join("\n"), isError: result.isError === true };
+}
+
+/** A GitHub App's key: the PEM GitHub hands out, and the public half that checks the app's JWTs. */
+export async function appKeyPair(): Promise<{ pem: string; publicKey: CryptoKey }> {
+  const { privateKey, publicKey } = generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: "pkcs1", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "der" },
+  });
+  const verifier = await crypto.subtle.importKey("spki", publicKey, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  return { pem: privateKey, publicKey: verifier };
+}
+
+/** GitHub's side of a sign-in, by the account with this id: the token exchange, the profile, the revocation. */
+export function githubSignIn(id: number, calls: string[] = []): (input: string | URL | Request, init?: RequestInit) => Promise<Response> {
+  return async (input, init) => {
+    const request = new Request(input as string, init);
+    const { pathname } = new URL(request.url);
+    calls.push(`${request.method} ${pathname}`);
+    if (pathname === "/login/oauth/access_token") return Response.json({ access_token: "gho_test" });
+    if (pathname === "/user") return Response.json({ id, login: id === 42 ? "me" : "someone-else" });
+    if (request.method === "DELETE") return new Response(null, { status: 204 });
+    return new Response("Not found", { status: 404 });
+  };
+}
+
+/** The search module as the Worker loads it. Workers' types don't let code compile one: Node does. */
+export function searchEngine(bytes: Uint8Array = readFileSync(new URL("../src/search.wasm", import.meta.url))): SearchEngine {
+  const Module = WebAssembly.Module as unknown as new (bytes: Uint8Array) => WebAssembly.Module;
+  return engineOf(new Module(bytes));
 }

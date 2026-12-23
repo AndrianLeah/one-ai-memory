@@ -1,24 +1,35 @@
 /** The frame around every page: top bar, navigation, search, account, the notices about new versions. */
 
 import { LogOut, Moon, Search, Settings2, Sun } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
-import { type ApiError, type MemoryIndex, request, type Session, type SetupStatus, useApi, whenSignedOut } from "./api.ts";
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type ApiError, request, type Session, useApi, whenSignedOut } from "./api/index.ts";
 import { type MessageKey, tn, useLang, useT } from "./i18n/index.ts";
 import squirrelSmall from "./assets/squirrel-small.webp";
+import { ErrorBoundary } from "./components/error-boundary.tsx";
 import { SearchDialog } from "./components/search.tsx";
-import { ErrorNote, IconButton, Kbd, Loading, Toasts, useDismiss, withNodes } from "./components/ui.tsx";
-import { SecurityBanner, updateAvailable, useInstallationReturn, useUpdatedToast } from "./components/updates.tsx";
-import { ActivityPage } from "./pages/activity.tsx";
-import { ConnectPage } from "./pages/connect.tsx";
-import { ConnectionsPage } from "./pages/connections.tsx";
+import { ErrorNote, IconButton, Kbd, Loading, useDismiss, withNodes } from "./components/ui.tsx";
+import { useInstallationReturn } from "./components/updates/link-copy.ts";
+import { SecurityBanner, useUpdatedToast } from "./components/updates/notices.tsx";
+import { draftToOpen } from "./memory/draft.ts";
 import { LoginPage } from "./pages/login.tsx";
-import { MemoryPage } from "./pages/memory.tsx";
-import { ProposalsPage } from "./pages/proposals.tsx";
-import { SettingsPage } from "./pages/settings.tsx";
-import { SetupPage } from "./pages/setup.tsx";
-import { hrefOf, onLinkClick, type Route, useRoute } from "./router.ts";
+import { hrefOf, navigate, noteHref, onLinkClick, type Route, useRoute } from "./router.ts";
 import { changeTheme, useTheme } from "./theme.ts";
-import { useProgress, useVersion } from "./version.ts";
+import { updateAvailable, useProgress, useVersion } from "./version.ts";
+
+// Each page's code comes when it opens. The sign-in page is not among them: it shows when requests are refused.
+const ActivityPage = lazy(async () => ({ default: (await import("./pages/activity.tsx")).ActivityPage }));
+const ConnectPage = lazy(async () => ({ default: (await import("./pages/connect.tsx")).ConnectPage }));
+const ConnectionsPage = lazy(async () => ({ default: (await import("./pages/connections.tsx")).ConnectionsPage }));
+const MemoryPage = lazy(async () => ({ default: (await import("./pages/memory.tsx")).MemoryPage }));
+const ProposalsPage = lazy(async () => ({ default: (await import("./pages/proposals.tsx")).ProposalsPage }));
+const SettingsPage = lazy(async () => ({ default: (await import("./pages/settings.tsx")).SettingsPage }));
+const SetupPage = lazy(async () => ({ default: (await import("./pages/setup.tsx")).SetupPage }));
+
+const CENTERED_LOADING = (
+  <div className="center-page">
+    <Loading />
+  </div>
+);
 
 /*
  * No remount on a language change: every component re-renders through useT(),
@@ -26,20 +37,24 @@ import { useProgress, useVersion } from "./version.ts";
  * signed-out state (showing a stale app instead of the sign-in page).
  */
 export function App() {
-  const setup = useApi<SetupStatus>("/api/setup");
+  const setup = useApi("GET /api/setup");
   if (!setup.data) {
     // Without the status, the wizard or the app could both be wrong: say so and offer to retry.
     return <div className="center-page">{setup.error ? <ErrorNote error={setup.error} onRetry={setup.reload} /> : <Loading />}</div>;
   }
   // A fresh installation: the wizard until the memory is ready.
   if (setup.data.mode === "wizard" && setup.data.step !== "done") {
-    return <SetupPage status={setup.data} reload={setup.reload} />;
+    return (
+      <Suspense fallback={CENTERED_LOADING}>
+        <SetupPage status={setup.data} reload={setup.reload} />
+      </Suspense>
+    );
   }
   return <SignedInApp />;
 }
 
 function SignedInApp() {
-  const session = useApi<Session>("/api/session");
+  const session = useApi("GET /api/session");
   const [signedOut, setSignedOut] = useState(false);
   useEffect(() => whenSignedOut(() => setSignedOut(true)), []);
 
@@ -52,11 +67,7 @@ function SignedInApp() {
       </div>
     );
   }
-  return (
-    <div className="center-page">
-      <Loading />
-    </div>
-  );
+  return CENTERED_LOADING;
 }
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
@@ -74,7 +85,7 @@ function Shell({ session }: { session: Session }) {
   const t = useT();
   const lang = useLang();
   const route = useRoute();
-  const index = useApi<MemoryIndex>("/api/memory");
+  const index = useApi("GET /api/memory");
   const [searchOpen, setSearchOpen] = useState(false);
   const { dark } = useTheme();
   const proposals = index.data?.proposals ?? 0;
@@ -84,6 +95,12 @@ function Shell({ session }: { session: Session }) {
   const newVersion = updateAvailable(version.data, progress);
   useUpdatedToast(version.data);
   useInstallationReturn();
+
+  // Signing in again lands on Today: back to the note whose text was left unsaved when the session ended.
+  useEffect(() => {
+    const draft = draftToOpen();
+    if (draft && location.pathname === "/") navigate(noteHref(draft.path), { replace: true });
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -214,15 +231,18 @@ function Shell({ session }: { session: Session }) {
       </header>
       <main id="main" className="page">
         <SecurityBanner status={version.data} />
-        {route.page === "memory" && <MemoryPage path={route.path} index={index} />}
-        {route.page === "proposals" && <ProposalsPage />}
-        {route.page === "activity" && <ActivityPage />}
-        {route.page === "connections" && <ConnectionsPage />}
-        {route.page === "connect" && <ConnectPage />}
-        {route.page === "settings" && <SettingsPage />}
+        <ErrorBoundary of={routeKey}>
+          <Suspense fallback={<Loading />}>
+            {route.page === "memory" && <MemoryPage path={route.path} index={index} />}
+            {route.page === "proposals" && <ProposalsPage />}
+            {route.page === "activity" && <ActivityPage />}
+            {route.page === "connections" && <ConnectionsPage />}
+            {route.page === "connect" && <ConnectPage />}
+            {route.page === "settings" && <SettingsPage />}
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <Toasts />
     </div>
   );
 }
@@ -244,7 +264,7 @@ function AccountMenu({ session }: { session: Session }) {
   useDismiss(open, useCallback(() => setOpen(false), []), root, button);
 
   const logout = async () => {
-    await request("POST", "/api/logout").catch(() => undefined);
+    await request("POST /api/logout").catch(() => undefined);
     location.assign("/");
   };
 

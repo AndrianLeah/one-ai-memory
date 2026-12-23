@@ -1,8 +1,9 @@
 /**
  * The memory's own words in each language it can be written in: its folders and special
  * files, the section headings and proposal labels the server reads, and how a new memory's
- * repository is named. Pure data, shared with the web interface (web/src/pages/memory.tsx);
- * the starter notes written with these words are in src/memory/<code>.ts.
+ * repository is named. Pure data: src/vocabulary.ts reads notes with it, for the server and
+ * the web interface alike. The starter notes written with these words are in
+ * src/memory/<code>.ts.
  */
 
 export const MEMORY_LANGS = ["it", "en", "de", "es", "fr", "ja", "ko", "pt", "zh"] as const;
@@ -10,6 +11,9 @@ export type Lang = (typeof MEMORY_LANGS)[number];
 
 /** A proposal's fields, as src/proposals.ts reads them. */
 export type Field = "rule" | "target" | "when" | "why" | "replaces" | "remove" | "group";
+
+/** The first note every assistant reads: it has the same name in every language. */
+export const CONTEXT_FILE = "context.md";
 
 export interface Layout {
   context: string;
@@ -23,13 +27,17 @@ export interface Layout {
   /** A month's journal heading; {month} is the month and the year, as the language writes them. */
   journalHeading: string;
   /** Section headings the server reads, without the "## ". */
-  headings: { globalRules: string; projectRules: string; status: string; nextSteps: string };
+  headings: { globalRules: string; projectRules: string; status: string; nextSteps: string; decisions: string };
   /** The word a heading of rules starts or ends with ("Regole del progetto", "Project rules"). */
   rulesWord: string;
+  /** The label a lesson's first line starts with, as the starter lessons file shows it. */
+  problem: string;
   /** A proposal's labels, as the starter proposals file shows them; "when" and "why" also end a rule line. */
   labels: Record<Field, string>;
   /** Other words an assistant may write for those labels, lower case. */
   aliases: Record<string, Field>;
+  /** What a password is called in a note, lower case: src/guard.ts refuses the value written after one. */
+  passwordWords: string[];
   /** How the language ends a sentence, puts a label before its text, and separates sentences. */
   period: string;
   colon: string;
@@ -40,7 +48,7 @@ export interface Layout {
 
 export const LAYOUTS: Record<Lang, Layout> = {
   it: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "proposte.md",
     lessons: "lezioni.md",
     projects: "progetti/",
@@ -48,8 +56,9 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "progetti/_modello.md",
     archive: "archivio/",
     journalHeading: "# Diario di {month}",
-    headings: { globalRules: "Regole globali", projectRules: "Regole del progetto", status: "Stato", nextSteps: "Prossimi passi" },
+    headings: { globalRules: "Regole globali", projectRules: "Regole del progetto", status: "Stato", nextSteps: "Prossimi passi", decisions: "Decisioni" },
     rulesWord: "Regole",
+    problem: "Problema",
     labels: { rule: "Regola", replaces: "Sostituisce", remove: "Togli", target: "Dove", group: "Sezione", when: "Quando", why: "Perché" },
     aliases: {
       "nuova regola": "rule",
@@ -62,6 +71,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
       file: "target",
       gruppo: "group",
     },
+    passwordWords: ["password", "parola chiave", "parola d'ordine"],
     period: ".",
     colon: ": ",
     space: " ",
@@ -72,7 +82,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   en: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "proposals.md",
     lessons: "lessons.md",
     projects: "projects/",
@@ -80,8 +90,9 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "projects/_template.md",
     archive: "archive/",
     journalHeading: "# Journal, {month}",
-    headings: { globalRules: "Global rules", projectRules: "Project rules", status: "Status", nextSteps: "Next steps" },
+    headings: { globalRules: "Global rules", projectRules: "Project rules", status: "Status", nextSteps: "Next steps", decisions: "Decisions" },
     rulesWord: "Rules",
+    problem: "Problem",
     labels: { rule: "Rule", replaces: "Replaces", remove: "Remove", target: "Where", group: "Section", when: "When", why: "Why" },
     aliases: {
       "new rule": "rule",
@@ -92,6 +103,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
       delete: "remove",
       group: "group",
     },
+    passwordWords: ["password", "passwd", "pwd", "passphrase"],
     period: ".",
     colon: ": ",
     space: " ",
@@ -102,7 +114,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   de: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "vorschläge.md",
     lessons: "erkenntnisse.md",
     projects: "projekte/",
@@ -110,10 +122,12 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "projekte/_vorlage.md",
     archive: "archiv/",
     journalHeading: "# Tagebuch, {month}",
-    headings: { globalRules: "Globale Regeln", projectRules: "Projektregeln", status: "Stand", nextSteps: "Nächste Schritte" },
+    headings: { globalRules: "Globale Regeln", projectRules: "Projektregeln", status: "Stand", nextSteps: "Nächste Schritte", decisions: "Entscheidungen" },
     rulesWord: "Regeln",
+    problem: "Problem",
     labels: { rule: "Regel", replaces: "Ersetzt", remove: "Entfernen", target: "Wo", group: "Abschnitt", when: "Wann", why: "Warum" },
     aliases: { "neue regel": "rule", ersetze: "replaces", "statt": "replaces", entferne: "remove", löschen: "remove", datei: "target", gruppe: "group" },
+    passwordWords: ["passwort", "kennwort"],
     period: ".",
     colon: ": ",
     space: " ",
@@ -124,7 +138,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   es: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "propuestas.md",
     lessons: "lecciones.md",
     projects: "proyectos/",
@@ -132,8 +146,9 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "proyectos/_plantilla.md",
     archive: "archivo/",
     journalHeading: "# Diario, {month}",
-    headings: { globalRules: "Reglas globales", projectRules: "Reglas del proyecto", status: "Estado", nextSteps: "Próximos pasos" },
+    headings: { globalRules: "Reglas globales", projectRules: "Reglas del proyecto", status: "Estado", nextSteps: "Próximos pasos", decisions: "Decisiones" },
     rulesWord: "Reglas",
+    problem: "Problema",
     labels: { rule: "Regla", replaces: "Sustituye", remove: "Quitar", target: "Dónde", group: "Sección", when: "Cuándo", why: "Por qué" },
     aliases: {
       "nueva regla": "rule",
@@ -147,6 +162,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
       cuando: "when",
       "por que": "why",
     },
+    passwordWords: ["contraseña"],
     period: ".",
     colon: ": ",
     space: " ",
@@ -157,7 +173,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   fr: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "propositions.md",
     lessons: "leçons.md",
     projects: "projets/",
@@ -165,8 +181,9 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "projets/_modèle.md",
     archive: "archives/",
     journalHeading: "# Journal, {month}",
-    headings: { globalRules: "Règles globales", projectRules: "Règles du projet", status: "État", nextSteps: "Prochaines étapes" },
+    headings: { globalRules: "Règles globales", projectRules: "Règles du projet", status: "État", nextSteps: "Prochaines étapes", decisions: "Décisions" },
     rulesWord: "Règles",
+    problem: "Problème",
     labels: { rule: "Règle", replaces: "Remplace", remove: "Retirer", target: "Où", group: "Section", when: "Quand", why: "Pourquoi" },
     aliases: {
       "nouvelle règle": "rule",
@@ -178,6 +195,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
       fichier: "target",
       groupe: "group",
     },
+    passwordWords: ["mot de passe"],
     period: ".",
     colon: " : ",
     space: " ",
@@ -188,7 +206,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   ja: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "提案.md",
     lessons: "教訓.md",
     projects: "プロジェクト/",
@@ -196,10 +214,12 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "プロジェクト/_テンプレート.md",
     archive: "アーカイブ/",
     journalHeading: "# {month}の日誌",
-    headings: { globalRules: "グローバルルール", projectRules: "プロジェクトのルール", status: "現状", nextSteps: "次のステップ" },
+    headings: { globalRules: "グローバルルール", projectRules: "プロジェクトのルール", status: "現状", nextSteps: "次のステップ", decisions: "決定事項" },
     rulesWord: "ルール",
+    problem: "問題",
     labels: { rule: "ルール", replaces: "置き換え", remove: "削除", target: "場所", group: "セクション", when: "適用条件", why: "理由" },
     aliases: { 新しいルール: "rule", 置換: "replaces", 変更: "replaces", ファイル: "target", グループ: "group", いつ: "when", 条件: "when" },
+    passwordWords: ["パスワード"],
     period: "。",
     colon: "：",
     space: "",
@@ -210,7 +230,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   ko: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "제안.md",
     lessons: "교훈.md",
     projects: "프로젝트/",
@@ -218,10 +238,12 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "프로젝트/_템플릿.md",
     archive: "보관함/",
     journalHeading: "# {month} 일지",
-    headings: { globalRules: "전역 규칙", projectRules: "프로젝트 규칙", status: "현재 상태", nextSteps: "다음 단계" },
+    headings: { globalRules: "전역 규칙", projectRules: "프로젝트 규칙", status: "현재 상태", nextSteps: "다음 단계", decisions: "결정" },
     rulesWord: "규칙",
+    problem: "문제",
     labels: { rule: "규칙", replaces: "대체", remove: "삭제", target: "위치", group: "섹션", when: "적용 조건", why: "이유" },
     aliases: { "새 규칙": "rule", 변경: "replaces", 파일: "target", 그룹: "group", 언제: "when", 조건: "when" },
+    passwordWords: ["비밀번호"],
     period: ".",
     colon: ": ",
     space: " ",
@@ -232,7 +254,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   pt: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "propostas.md",
     lessons: "lições.md",
     projects: "projetos/",
@@ -240,10 +262,12 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "projetos/_modelo.md",
     archive: "arquivo/",
     journalHeading: "# Diário, {month}",
-    headings: { globalRules: "Regras globais", projectRules: "Regras do projeto", status: "Situação", nextSteps: "Próximos passos" },
+    headings: { globalRules: "Regras globais", projectRules: "Regras do projeto", status: "Situação", nextSteps: "Próximos passos", decisions: "Decisões" },
     rulesWord: "Regras",
+    problem: "Problema",
     labels: { rule: "Regra", replaces: "Substitui", remove: "Remover", target: "Onde", group: "Seção", when: "Quando", why: "Por quê" },
     aliases: { "nova regra": "rule", substituir: "replaces", "em vez de": "replaces", excluir: "remove", arquivo: "target", secao: "group", grupo: "group", "por que": "why" },
+    passwordWords: ["senha", "palavra-passe"],
     period: ".",
     colon: ": ",
     space: " ",
@@ -254,7 +278,7 @@ export const LAYOUTS: Record<Lang, Layout> = {
     },
   },
   zh: {
-    context: "context.md",
+    context: CONTEXT_FILE,
     proposals: "提议.md",
     lessons: "经验.md",
     projects: "项目/",
@@ -262,10 +286,12 @@ export const LAYOUTS: Record<Lang, Layout> = {
     projectTemplate: "项目/_模板.md",
     archive: "归档/",
     journalHeading: "# {month}日志",
-    headings: { globalRules: "全局规则", projectRules: "项目规则", status: "现状", nextSteps: "下一步" },
+    headings: { globalRules: "全局规则", projectRules: "项目规则", status: "现状", nextSteps: "下一步", decisions: "决定" },
     rulesWord: "规则",
+    problem: "问题",
     labels: { rule: "规则", replaces: "替换", remove: "删除", target: "位置", group: "章节", when: "适用场景", why: "原因" },
     aliases: { 新规则: "rule", 取代: "replaces", 修改: "replaces", 文件: "target", 分组: "group", 何时: "when", 理由: "why" },
+    passwordWords: ["密码", "口令"],
     period: "。",
     colon: "：",
     space: "",

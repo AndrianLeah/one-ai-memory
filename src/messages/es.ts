@@ -1,11 +1,12 @@
-/** Spanish texts for the server's pages and errors: the keys of src/i18n.ts, without the commit subjects. */
-import type { ServerMessages } from "../i18n.ts";
+/** Spanish texts for the server's pages and errors, commit subjects included. */
+
+import type { ServerMessages } from "./it.ts";
 
 export const es: ServerMessages = {
   // API errors
   notFound: "No encontrado.",
   signIn: "Inicia sesión para continuar.",
-  conflict: "La nota cambió mientras tanto, quizá la actualizó un asistente. Recarga e inténtalo de nuevo.",
+  conflict: "La nota cambió mientras tanto, quizá la actualizó un asistente. Revísala e inténtalo de nuevo.",
   unexpected: "Error inesperado del servidor. Inténtalo de nuevo en un momento.",
   crossSite: "Solicitud rechazada: los cambios solo pueden venir de esta app.",
   badFormat: "Formato de solicitud no válido.",
@@ -15,6 +16,7 @@ export const es: ServerMessages = {
   proposalChanged: "La propuesta cambió o ya se gestionó. Recarga la página.",
   noteMissing: "Esta nota no existe, o se eliminó.",
   noteExists: "Ya existe una nota con esta ruta.",
+  noteUnread: "«{path}» está en la memoria, pero este servidor no la lee: pasa de 195 KB, o es un enlace a otro archivo. No se ha guardado nada: cámbiala en GitHub.",
   noteGone: "La nota ya no existe: quizá se eliminó.",
   ruleInProposals: "Una regla no puede ir en el archivo de propuestas.",
   ruleEmpty: "La regla está vacía.",
@@ -31,6 +33,14 @@ export const es: ServerMessages = {
   notReady: "La memoria aún no está lista: termina la configuración.",
   githubRefused:
     "GitHub ya no da acceso a la memoria: puede que la GitHub App se haya suspendido, desinstalado o eliminado. Revisa github.com/settings/installations.",
+  tooBig: "La nota ocuparía {size}: el límite es {max}. Divídela en notas más pequeñas.",
+  changeMissing: "Este cambio no está en el historial de la memoria.",
+  githubTokenRefused: "GitHub ya no acepta GITHUB_TOKEN: puede que haya caducado o que ya no vea la memoria. Crea uno nuevo y vuelve a configurarlo.",
+  githubBusy: "GitHub está limitando las peticiones. Inténtalo de nuevo en unos minutos.",
+  memoryMissing: "GitHub no encuentra la memoria ({repo}, rama {branch}): puede que se haya renombrado, eliminado o quitado de la GitHub App.",
+  memoryEmpty: "El repositorio de la memoria ({repo}) está vacío: crea una primera nota, por ejemplo context.md.",
+  storageFailed: "Los datos del servidor (Cloudflare KV) no están disponibles ahora: una avería, o el límite diario del plan gratuito. No se ha perdido nada: inténtalo más tarde.",
+  signInNotConfirmed: "GitHub no confirmó el inicio de sesión ({reason}). Inténtalo de nuevo.",
   settingsInvalid: "Ajustes no válidos.",
   settingsTooMany: "Como máximo {max} rutas protegidas.",
   settingsBadPath: "Ruta no válida: “{path}”. Usa por ejemplo context.md o rules/.",
@@ -70,7 +80,9 @@ export const es: ServerMessages = {
   setupSeed: "Preparar la memoria",
   setupProfile: "Presentación desde la instalación",
   signInFailed: "Falló el inicio de sesión con GitHub",
-  invalidRequest: "Solicitud no válida",
+  invalidRequestTitle: "Solicitud no válida",
+  unavailable: "La memoria no está disponible",
+  profileWritten: "context.md ya contiene otra cosa, escrita después de empezar la configuración. Omite este paso: podrás editarlo desde la app.",
   retryConnector: "Intenta conectar de nuevo desde la app.",
   appUnverifiable: "No se pudo verificar la app",
   appUnverifiableText: "No se pudieron leer los datos de la app que pide acceso.",
