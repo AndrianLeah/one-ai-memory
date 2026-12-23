@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, describe, it } from "node:test";
 import { saveAccess } from "../src/access.ts";
+import { StorageError } from "../src/errors.ts";
 import { bearerToken, handleTokenMcp, type McpEnv, tokenRequest } from "../src/mcp.ts";
 import { saveName } from "../src/names.ts";
 import { createToken, findToken, hashToken, isToken, listTokens, MAX_TOKENS, regenerateToken, renewToken, revokeToken, TOKEN_TTL_SECONDS } from "../src/tokens.ts";
@@ -97,12 +98,10 @@ describe("token storage", () => {
 
   it("keeps answering when the renewal write fails (KV's daily writes used up)", async () => {
     const created = (await createToken(kv, OWNER, "Codex cloud", NOW))!;
-    const full = Object.assign(Object.create(kv) as FakeKV, {
-      put: () => Promise.reject(new Error("KV put() limit exceeded for the day.")),
-    });
-    const found = (await findToken(full, created.token))!;
+    kv.failing.add("put");
+    const found = (await findToken(kv, created.token))!;
     assert.equal(found.connectionId, created.connectionId);
-    await renewToken(full, created.token, found, NOW + 25 * HOUR); // does not throw
+    await renewToken(kv, created.token, found, NOW + 25 * HOUR); // does not throw
   });
 
   it("counts each owner's tokens on their own (after a change of owner)", async () => {
@@ -161,6 +160,20 @@ describe("token storage", () => {
     assert.equal(await regenerateToken(kv, "no-such-connection", NOW), null);
   });
 
+  it("keeps the old token working until the new one is in the list", async () => {
+    const created = (await createToken(kv, OWNER, "Codex cloud", NOW))!;
+    kv.failing.add("put tokens:v1");
+    await assert.rejects(regenerateToken(kv, created.connectionId, NOW + HOUR));
+    assert.equal((await findToken(kv, created.token))?.connectionId, created.connectionId);
+    assert.deepEqual((await listTokens(kv)).map((t) => t.connectionId), [created.connectionId]);
+
+    kv.failing.clear();
+    kv.failing.add("delete token:v1");
+    const token = (await regenerateToken(kv, created.connectionId, NOW + HOUR))!; // the old record stays, and doesn't work
+    assert.equal(await findToken(kv, created.token), null);
+    assert.equal((await findToken(kv, token))?.connectionId, created.connectionId);
+  });
+
   it("revokes a token, and drops expired entries from the list", async () => {
     const a = (await createToken(kv, OWNER, "Codex cloud", NOW))!;
     const b = (await createToken(kv, OWNER, "Antigravity", NOW + 1))!;
@@ -171,6 +184,17 @@ describe("token storage", () => {
     assert.equal(await findToken(kv, a.token), null);
     assert.equal(await revokeToken(kv, a.connectionId), false);
     assert.equal(await revokeToken(kv, b.connectionId), false, "an expired token is gone already");
+  });
+
+  it("revokes a token whole or not at all, so that trying again works", async () => {
+    const { token, connectionId } = (await createToken(kv, OWNER, "Codex cloud", NOW))!;
+    kv.failing.add("put tokens:v1");
+    await assert.rejects(revokeToken(kv, connectionId), StorageError);
+    assert.equal((await findToken(kv, token))?.connectionId, connectionId, "still listed, and still working");
+    kv.failing.clear();
+    kv.failing.add("delete ");
+    assert.equal(await revokeToken(kv, connectionId), true, "a record left behind opens nothing, and expires on its own");
+    assert.equal(await findToken(kv, token), null);
   });
 
   it("keeps both of two tokens created one after the other", async () => {

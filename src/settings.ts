@@ -4,19 +4,18 @@
  * from the PROTECTED_PATHS variable in wrangler.jsonc.
  */
 
+import type { NoteSizeMode, SettingsChange } from "./api-types.ts";
 import { MAX_FILE_BYTES, NOTE_LIMIT_DEFAULT, NOTE_LIMIT_MIN } from "./guard.ts";
-import { HttpError } from "./i18n.ts";
-import type { AppKV, CacheKV } from "./store.ts";
-import { normalizeProtectedPath, parseProtectedPaths } from "./tools.ts";
-
-export type NoteSizeMode = "warn" | "refuse";
+import { HttpError } from "./errors.ts";
+import { normalizeProtectedPath, parseProtectedPaths, protectedName } from "./protection.ts";
+import { type AppKV, type CacheKV, readStored, writeStored } from "./kv.ts";
 
 export interface Settings {
   /** Lowercased files ("context.md") and folders ("regole/") that only the owner changes. */
   protectedPaths: string[];
   /** Refuse writes that look like secrets or sensitive data, unless the user insists (allow_sensitive). */
   blockSensitive: boolean;
-  /** Search by meaning too (src/semantic.ts): on until the owner turns it off. */
+  /** Search by meaning too (src/semantic/): on until the owner turns it off. */
   semanticSearch: boolean;
   /** The size per note, in bytes: past it a note is listed under Needs care ("warn") or a write is refused ("refuse"). */
   noteSizeLimit: number;
@@ -35,7 +34,8 @@ const validLimit = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= NOTE_LIMIT_MIN && value <= MAX_FILE_BYTES;
 const validMode = (value: unknown): value is NoteSizeMode => value === "warn" || value === "refuse";
 
-export async function loadSettings(kv: CacheKV | undefined, protectedDefault: string | undefined): Promise<LoadedSettings> {
+/** A failed read is an error: the defaults would drop a protection the owner set, and saving them would lose the rest. */
+export async function loadSettings(kv: CacheKV, protectedDefault: string | undefined): Promise<LoadedSettings> {
   const fallback: LoadedSettings = {
     protectedPaths: parseProtectedPaths(protectedDefault),
     blockSensitive: true,
@@ -44,13 +44,7 @@ export async function loadSettings(kv: CacheKV | undefined, protectedDefault: st
     noteSizeMode: "warn",
     source: "default",
   };
-  if (!kv) return fallback;
-  let saved: Partial<Settings> | null;
-  try {
-    saved = (await kv.get(KEY, "json")) as Partial<Settings> | null;
-  } catch {
-    return fallback; // fail closed: an unreadable entry never removes a protection
-  }
+  const saved = (await readStored(kv, KEY)) as Partial<Settings> | null;
   if (!saved || typeof saved !== "object") return fallback;
   return {
     protectedPaths: Array.isArray(saved.protectedPaths)
@@ -65,45 +59,51 @@ export async function loadSettings(kv: CacheKV | undefined, protectedDefault: st
   };
 }
 
-/** Validates and stores new settings; returns them as they will apply. */
-export async function saveSettings(
-  kv: AppKV,
-  input: { protectedPaths?: unknown; blockSensitive?: unknown; semanticSearch?: unknown; noteSizeLimit?: unknown; noteSizeMode?: unknown },
-  current: Pick<Settings, "semanticSearch" | "noteSizeLimit" | "noteSizeMode"> = {
-    semanticSearch: true,
-    noteSizeLimit: NOTE_LIMIT_DEFAULT,
-    noteSizeMode: "warn",
-  },
-): Promise<Settings> {
-  if (!Array.isArray(input.protectedPaths) || typeof input.blockSensitive !== "boolean") {
-    throw new HttpError(400, "settingsInvalid");
-  }
-  if (input.semanticSearch !== undefined && typeof input.semanticSearch !== "boolean") throw new HttpError(400, "settingsInvalid");
-  if (input.noteSizeMode !== undefined && !validMode(input.noteSizeMode)) throw new HttpError(400, "settingsInvalid");
+/** What the interface sends: any setting, or entries to add to and take from the protected ones. Checked here. */
+export type SettingsInput = { [K in keyof SettingsChange]?: unknown };
+
+/**
+ * The settings with a change, checked; what it leaves out stays as it is in `current`. `notes`: the
+ * paths of the notes that are there, read only when an entry has a name new notes couldn't have.
+ */
+export async function changedSettings(input: SettingsInput, current: Settings, notes: () => Promise<readonly string[]>): Promise<Settings> {
+  const wrong = (["blockSensitive", "semanticSearch"] as const).some((key) => input[key] !== undefined && typeof input[key] !== "boolean");
+  if (wrong || (input.noteSizeMode !== undefined && !validMode(input.noteSizeMode))) throw new HttpError(400, "settingsInvalid");
   if (input.noteSizeLimit !== undefined && !validLimit(input.noteSizeLimit)) {
     throw new HttpError(400, "settingsNoteSize", { min: String(NOTE_LIMIT_MIN / 1024), max: String(Math.floor(MAX_FILE_BYTES / 1024)) });
   }
-  if (input.protectedPaths.length > MAX_PROTECTED) throw new HttpError(400, "settingsTooMany", { max: String(MAX_PROTECTED) });
-  const protectedPaths = [
-    ...new Set(
-      input.protectedPaths.map((entry) => {
-        if (typeof entry !== "string") throw new HttpError(400, "settingsInvalid");
-        try {
-          return normalizeProtectedPath(entry);
-        } catch {
-          throw new HttpError(400, "settingsBadPath", { path: entry.slice(0, 200) });
-        }
-      }),
-    ),
-  ];
-  // An older page sends neither search by meaning nor the note size: they stay as they were.
-  const settings: Settings = {
+  const entriesOf = (entries: unknown) => protectedEntries(entries, current.protectedPaths, notes);
+  const removed = new Set(await entriesOf(input.removeProtected));
+  const listed = input.protectedPaths === undefined ? current.protectedPaths : await entriesOf(input.protectedPaths);
+  const protectedPaths = [...new Set([...listed.filter((path) => !removed.has(path)), ...(await entriesOf(input.addProtected))])];
+  if (protectedPaths.length > MAX_PROTECTED) throw new HttpError(400, "settingsTooMany", { max: String(MAX_PROTECTED) });
+  return {
     protectedPaths,
-    blockSensitive: input.blockSensitive,
+    blockSensitive: typeof input.blockSensitive === "boolean" ? input.blockSensitive : current.blockSensitive,
     semanticSearch: typeof input.semanticSearch === "boolean" ? input.semanticSearch : current.semanticSearch,
     noteSizeLimit: validLimit(input.noteSizeLimit) ? input.noteSizeLimit : current.noteSizeLimit,
     noteSizeMode: validMode(input.noteSizeMode) ? input.noteSizeMode : current.noteSizeMode,
   };
-  await kv.put(KEY, JSON.stringify(settings));
-  return settings;
+}
+
+export const saveSettings = (kv: AppKV, settings: Settings): Promise<void> => writeStored(kv, KEY, settings);
+
+/**
+ * A list of protected files and folders as the owner typed them, each checked; none when it is left out.
+ * An entry already in the list, and the name of any note that is there, are always good ones.
+ */
+async function protectedEntries(input: unknown, current: readonly string[], notes: () => Promise<readonly string[]>): Promise<string[]> {
+  if (input === undefined) return [];
+  if (!Array.isArray(input) || !input.every((entry) => typeof entry === "string")) throw new HttpError(400, "settingsInvalid");
+  const entries: string[] = [];
+  for (const entry of input) {
+    const name = protectedName(entry);
+    try {
+      entries.push(current.includes(name) ? name : normalizeProtectedPath(entry));
+    } catch {
+      if (!(await notes()).some((path) => protectedName(path) === name)) throw new HttpError(400, "settingsBadPath", { path: entry.slice(0, 200) });
+      entries.push(name);
+    }
+  }
+  return entries;
 }

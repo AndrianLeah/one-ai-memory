@@ -39,7 +39,7 @@
   },
   // Everything else is set up from the browser, by the wizard at the Worker's
   // address. For a manual setup instead (OAuth App + fine-grained token), see
-  // the README: GITHUB_TOKEN, MEMORY_REPO, ALLOWED_GITHUB_USER_ID,
+  // TECHNICAL.md#manual-installation: GITHUB_TOKEN, MEMORY_REPO, ALLOWED_GITHUB_USER_ID,
   // GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET and the optional PUBLIC_URL,
   // MEMORY_BRANCH and PROTECTED_PATHS, all set with `npx wrangler secret put`.
   // Not as variables in the dashboard: every `wrangler deploy` replaces those

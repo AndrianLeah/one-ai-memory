@@ -1,6 +1,6 @@
 /** The starter notes of a memory in Simplified Chinese, with the words of src/layouts.ts. */
 
-import type { Starter } from "../templates.ts";
+import type { Starter } from "./starter.ts";
 
 export const zh: Starter = {
   answerLanguage: "简体中文",

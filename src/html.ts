@@ -4,7 +4,7 @@ import type { ConsentDescription } from "@cloudflare/workers-oauth-provider";
 import type { Lang } from "./config.ts";
 import { t } from "./i18n.ts";
 
-export const escapeHtml = (value: string): string =>
+const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const STYLE = `

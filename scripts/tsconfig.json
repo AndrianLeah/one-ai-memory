@@ -1,0 +1,10 @@
+{
+  // Everything Node runs outside the tests: the commands, the plugin's hook and Vite's settings.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "../worker-configuration.d.ts"],
+    "allowJs": true,
+    "checkJs": true
+  },
+  "include": ["*.ts", "*.mjs", "../plugins/claude-code/hooks/*.mjs", "../vite.config.ts"]
+}

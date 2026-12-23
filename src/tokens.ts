@@ -7,7 +7,8 @@
  * used at least once every 90 days: KV forgets the record otherwise.
  */
 
-import type { AppKV, CacheKV } from "./store.ts";
+import { randomToken, sha256Hex } from "./bytes.ts";
+import { type AppKV, type CacheKV, forgetStored, readStored, writeStored } from "./kv.ts";
 
 export const TOKEN_PREFIX = "oam_";
 export const MAX_TOKENS = 20;
@@ -40,10 +41,8 @@ export function isToken(value: string): boolean {
   return TOKEN_PATTERN.test(value);
 }
 
-export async function hashToken(token: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
-  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+/** Tokens are kept by their sha256 only. */
+export const hashToken = (token: string): Promise<string> => sha256Hex(token);
 
 /** null when the owner already has MAX_TOKENS tokens (a previous owner's don't count). */
 export async function createToken(
@@ -58,7 +57,7 @@ export async function createToken(
   const hash = await hashToken(token);
   const at = new Date(now).toISOString();
   const record: TokenRecord = { connectionId: crypto.randomUUID(), label, githubId: owner.githubId, login: owner.login, createdAt: at, renewedAt: at };
-  await kv.put(recordKey(hash), JSON.stringify(record), { expirationTtl: TOKEN_TTL_SECONDS });
+  await writeStored(kv, recordKey(hash), record, { expirationTtl: TOKEN_TTL_SECONDS });
   await writeList(kv, [...live.map(({ entry }) => entry), { connectionId: record.connectionId, hash, createdAt: at }]);
   return { token, connectionId: record.connectionId };
 }
@@ -67,7 +66,7 @@ export async function createToken(
 export async function findToken(kv: CacheKV, token: string): Promise<TokenRecord | null> {
   if (!isToken(token)) return null;
   const hash = await hashToken(token);
-  const [value, list] = await Promise.all([kv.get(recordKey(hash), "json"), kv.get(LIST_KEY, "json")]);
+  const [value, list] = await Promise.all([readStored(kv, recordKey(hash)), readStored(kv, LIST_KEY)]);
   const record = recordOf(value);
   // The list is what Connections shows and what Revoke rewrites: a record it doesn't hold
   // (one a location still caches after a revoke, or one lost when two writes raced) never
@@ -85,7 +84,7 @@ export async function findToken(kv: CacheKV, token: string): Promise<TokenRecord
 export async function renewToken(kv: CacheKV, token: string, record: TokenRecord, now = Date.now()): Promise<void> {
   if (now - Date.parse(record.renewedAt) < RENEW_AFTER_MS) return;
   try {
-    await kv.put(recordKey(await hashToken(token)), JSON.stringify({ ...record, renewedAt: new Date(now).toISOString() }), {
+    await writeStored(kv, recordKey(await hashToken(token)), { ...record, renewedAt: new Date(now).toISOString() }, {
       expirationTtl: TOKEN_TTL_SECONDS,
     });
   } catch (error) {
@@ -110,9 +109,10 @@ export async function regenerateToken(kv: AppKV, connectionId: string, now = Dat
   const token = newToken();
   const hash = await hashToken(token);
   const record: TokenRecord = { ...target.record, renewedAt: new Date(now).toISOString() };
-  await kv.put(recordKey(hash), JSON.stringify(record), { expirationTtl: TOKEN_TTL_SECONDS });
-  await kv.delete(recordKey(target.entry.hash));
+  await writeStored(kv, recordKey(hash), record, { expirationTtl: TOKEN_TTL_SECONDS });
+  // Then the list, which decides the token that works. The old record goes last: without it a failed write would leave no token at all.
   await writeList(kv, live.map(({ entry }) => (entry === target.entry ? { ...entry, hash } : entry)));
+  await forgetStored(kv, recordKey(target.entry.hash));
   return token;
 }
 
@@ -121,22 +121,23 @@ export async function revokeToken(kv: AppKV, connectionId: string): Promise<bool
   const live = await liveTokens(kv);
   const target = live.find(({ entry }) => entry.connectionId === connectionId);
   if (!target) return false;
-  await kv.delete(recordKey(target.entry.hash));
+  // The list decides which tokens work: once out of it, the record opens nothing and expires on its own.
   await writeList(kv, live.filter((item) => item !== target).map(({ entry }) => entry));
+  await forgetStored(kv, recordKey(target.entry.hash));
   return true;
 }
 
 async function liveTokens(kv: CacheKV): Promise<Array<{ entry: TokenEntry; record: TokenRecord }>> {
-  const value = await kv.get(LIST_KEY, "json");
+  const value = await readStored(kv, LIST_KEY);
   const entries = (Array.isArray(value) ? value : []).filter(
     (entry): entry is TokenEntry => typeof entry?.connectionId === "string" && typeof entry?.hash === "string" && typeof entry?.createdAt === "string",
   );
-  const records = await Promise.all(entries.map(async (entry) => recordOf(await kv.get(recordKey(entry.hash), "json"))));
+  const records = await Promise.all(entries.map(async (entry) => recordOf(await readStored(kv, recordKey(entry.hash)))));
   return entries.flatMap((entry, i) => (records[i] ? [{ entry, record: records[i] }] : []));
 }
 
 async function writeList(kv: CacheKV, entries: TokenEntry[]): Promise<void> {
-  await kv.put(LIST_KEY, JSON.stringify(entries));
+  await writeStored(kv, LIST_KEY, entries);
 }
 
 function recordOf(value: unknown): TokenRecord | null {
@@ -145,12 +146,4 @@ function recordOf(value: unknown): TokenRecord | null {
   return record && fields.every((field) => typeof record[field] === "string") ? (record as TokenRecord) : null;
 }
 
-function newToken(): string {
-  return TOKEN_PREFIX + base64url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-function base64url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
+const newToken = (): string => TOKEN_PREFIX + randomToken();

@@ -4,14 +4,20 @@
  * Reads use a snapshot of the whole repository at the branch's latest commit:
  * one small request for the commit id, then the snapshot from the KV cache or,
  * on a miss, one tarball download (so even a large memory stays far below the
- * Workers subrequest limit). Writes go through GitHub's Contents API, which
- * turns every change into a commit and refuses to overwrite a file whose
- * version (blob sha) is not the one the caller read.
+ * Workers subrequest limit). A note is written through GitHub's Contents API,
+ * which turns every change into a commit and refuses to overwrite a file whose
+ * version (blob sha) is not the one the caller read; several notes that change
+ * together go in one commit through the Git Data API, so none is ever left
+ * half done.
  */
 
 import { fromUtf8, gitBlobSha, toBase64, utf8 } from "./bytes.ts";
-import { assertSize, MAX_FILE_BYTES, MemoryError } from "./guard.ts";
+import { ConflictError, HttpError, MemoryError } from "./errors.ts";
+import { type CommitAuthor, encodePath, GITHUB_API, type GithubFetch, githubHeaders, globalFetch } from "./github.ts";
+import { assertSize, MAX_FILE_BYTES } from "./guard.ts";
+import type { CacheKV } from "./kv.ts";
 import { readTarGz } from "./tar.ts";
+import { eolOf } from "./text.ts";
 
 export interface MemoryFile {
   content: string;
@@ -22,13 +28,10 @@ export interface MemoryFile {
 export interface Snapshot {
   commit: string;
   files: Record<string, MemoryFile>;
+  /** Notes that are there and aren't read: too large, or links to other files. Nothing may be written in their place. */
+  unread: string[];
   /** When this server first saw the commit (ISO time): about when the memory last changed. Missing when cached by an earlier version. */
   at?: string;
-}
-
-export interface CommitAuthor {
-  name: string;
-  email: string;
 }
 
 export interface CommitInfo {
@@ -53,19 +56,22 @@ export interface CommitDetail extends CommitInfo {
 }
 
 export interface WriteResult {
-  version: string | null;
+  /** The note's new version. */
+  version: string;
   commit: string;
 }
 
-/** The part of KVNamespace the store uses, so tests can pass a Map-backed fake. */
-export interface CacheKV {
-  get(key: string, type: "json"): Promise<unknown>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+/** One note of a commit: its new content, or null to delete it. */
+export interface NoteChange {
+  path: string;
+  content: string | null;
+  /** The version that was read; none for a note that must not exist yet. */
+  version?: string;
 }
 
-/** The part of KVNamespace the web interface uses (settings, sessions, usage). */
-export interface AppKV extends CacheKV {
-  delete(key: string): Promise<void>;
+export interface CommitOptions {
+  message: string;
+  author: CommitAuthor;
 }
 
 /** The last commit that touched a file. */
@@ -79,20 +85,16 @@ export interface StoreOptions {
   branch: string;
   token: string;
   cache?: CacheKV;
-  fetch?: (input: string, init?: RequestInit) => Promise<Response>;
+  fetch?: GithubFetch;
   /** How the server reaches GitHub, for error messages that point to the right place: the GitHub App (default) or GITHUB_TOKEN. */
   access?: "app" | "token";
   /** Called after every successful write (the search index follows the memory). */
   onChange?: () => void;
 }
 
-/** The file changed (or appeared) since the caller read it. */
-export class ConflictError extends MemoryError {
-  override name = "ConflictError";
-}
-
-const API = "https://api.github.com";
 const SNAPSHOT_TTL_SECONDS = 7 * 24 * 3600;
+/** How often a write starts again when someone else wrote to the repository meanwhile. */
+const WRITE_ATTEMPTS = 3;
 
 /**
  * The last snapshots this isolate cached, by their KV key: a request in a warm isolate
@@ -124,7 +126,7 @@ export class GitHubStore {
   readonly branch: string;
   readonly #token: string;
   readonly #cache: CacheKV | undefined;
-  readonly #fetch: (input: string, init?: RequestInit) => Promise<Response>;
+  readonly #fetch: GithubFetch;
   readonly #access: "app" | "token";
   readonly #onChange: (() => void) | undefined;
   #snapshot: Snapshot | undefined;
@@ -139,7 +141,7 @@ export class GitHubStore {
     this.branch = options.branch || "main";
     this.#token = options.token;
     this.#cache = options.cache;
-    this.#fetch = options.fetch ?? ((input, init) => fetch(input, init));
+    this.#fetch = options.fetch ?? globalFetch;
     this.#access = options.access ?? "app";
     this.#onChange = options.onChange;
   }
@@ -161,13 +163,14 @@ export class GitHubStore {
     const response = await this.#request(`/tarball/${commit}`);
     if (!response.ok || !response.body) return this.#fail(response, "download the memory");
     const files: Record<string, MemoryFile> = {};
+    const unread: string[] = [];
     for (const entry of await readTarGz(response.body)) {
       const path = entry.path.split("/").slice(1).join("/"); // drop GitHub's "<owner>-<repo>-<sha>/" folder
-      if (!/\.md$/i.test(path) || entry.bytes.byteLength > MAX_FILE_BYTES) continue;
-      if (path.split("/").some((segment) => segment.startsWith("."))) continue;
-      files[path] = { content: fromUtf8(entry.bytes), version: await gitBlobSha(entry.bytes) };
+      if (!/\.md$/i.test(path) || path.split("/").some((segment) => segment.startsWith("."))) continue;
+      if (entry.link || entry.bytes.byteLength > MAX_FILE_BYTES) unread.push(path);
+      else files[path] = { content: fromUtf8(entry.bytes), version: await gitBlobSha(entry.bytes) };
     }
-    const snapshot: Snapshot = { commit, files, at: new Date().toISOString() };
+    const snapshot: Snapshot = { commit, files, unread, at: new Date().toISOString() };
     await this.#cachePut(snapshot);
     return (this.#snapshot = snapshot);
   }
@@ -203,7 +206,7 @@ export class GitHubStore {
         .map((path, i) => `f${i}: history(first: 1, path: ${JSON.stringify(path)}) { nodes { committedDate author { name } } }`)
         .join(" ");
       const query = `query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { object(expression: $ref) { ... on Commit { ${fields} } } } }`;
-      const response = await this.#call(`${API}/graphql`, {
+      const response = await this.#call(`${GITHUB_API}/graphql`, {
         method: "POST",
         body: JSON.stringify({ query, variables: { owner, name, ref: commit } }),
         headers: { "Content-Type": "application/json" },
@@ -228,11 +231,19 @@ export class GitHubStore {
     return changes;
   }
 
-  async headCommit(): Promise<string> {
+  /** The last commit of the branch, as GitHub answers: 409 for a repository without any. */
+  async #head(): Promise<Response> {
     const response = await this.#request(`/commits/${encodeURIComponent(this.branch)}`, {}, "application/vnd.github.sha");
+    if (response.status === 422) throw this.#missing("read the latest commit"); // no branch has this name
+    return response;
+  }
+
+  async headCommit(): Promise<string> {
+    const response = await this.#head();
     if (response.status === 409) {
       throw new MemoryError(
         `The memory repository ${this.repo} is empty. Create a first commit on "${this.branch}" (for example a context.md file).`,
+        new HttpError(409, "memoryEmpty", { repo: this.repo }),
       );
     }
     if (!response.ok) return this.#fail(response, "read the latest commit");
@@ -243,7 +254,7 @@ export class GitHubStore {
 
   /** True for a repository without any commit yet (as just created on github.com). */
   async isEmpty(): Promise<boolean> {
-    const response = await this.#request(`/commits/${encodeURIComponent(this.branch)}`, {}, "application/vnd.github.sha");
+    const response = await this.#head();
     if (response.status === 409) return true;
     if (!response.ok) return this.#fail(response, "read the latest commit");
     return false;
@@ -271,7 +282,7 @@ export class GitHubStore {
   /** One commit, with the files it changed and their diffs. */
   async commit(sha: string): Promise<CommitDetail> {
     const response = await this.#request(`/commits/${encodeURIComponent(sha)}`);
-    if (response.status === 404 || response.status === 422) throw new MemoryError(`Change ${sha.slice(0, 7)} not found.`);
+    if (response.status === 404 || response.status === 422) throw new MemoryError(`Change ${sha.slice(0, 7)} not found.`, new HttpError(404, "changeMissing"));
     if (!response.ok) return this.#fail(response, "read a change");
     const body = (await response.json()) as {
       sha: string;
@@ -300,82 +311,122 @@ export class GitHubStore {
   // ---- writes --------------------------------------------------------------
 
   /** Creates the file (no version) or replaces it (version = the one that was read). */
-  async put(
-    path: string,
-    content: string,
-    options: { version?: string; message: string; author: CommitAuthor },
-  ): Promise<WriteResult> {
+  async put(path: string, content: string, options: CommitOptions & { version?: string }): Promise<WriteResult> {
     assertSize(content);
-    const base = await this.snapshot();
-    const body: Record<string, unknown> = {
-      message: options.message,
-      content: toBase64(utf8(content)),
-      branch: this.branch,
-      author: options.author,
-    };
-    if (options.version) body.sha = options.version;
-    const response = await this.#request(`/contents/${encodePath(path)}`, {
-      method: "PUT",
-      body: JSON.stringify(body),
-      headers: { "Content-Type": "application/json" },
-    });
-    if (response.status === 409 || response.status === 422) {
-      const detail = await errorMessage(response);
-      if (!options.version && /sha/i.test(detail)) {
-        throw new ConflictError(
-          `"${path}" already exists. Read it with memory_read and pass its version to replace it, or use memory_append.`,
-        );
-      }
+    const result = await this.#write("PUT", path, options.version, { message: options.message, content: toBase64(utf8(content)), author: options.author });
+    if (!result) {
       throw new ConflictError(
-        `"${path}" changed since you read it (another assistant may have updated it). ` +
-          "Read it again with memory_read, merge your change into the new content and retry with the new version.",
+        options.version
+          ? `"${path}" changed since you read it (another assistant may have updated it). ` +
+              "Read it again with memory_read, merge your change into the new content and retry with the new version."
+          : `"${path}" already exists. Read it with memory_read and pass its version to replace it, or use memory_append.`,
       );
     }
-    if (!response.ok) return this.#fail(response, `save ${path}`);
-    const result = (await response.json()) as ContentsResponse;
-    const version = result.content?.sha ?? (await gitBlobSha(utf8(content)));
-    await this.#advance(base, result.commit, path, { content, version });
-    return { version, commit: result.commit.sha };
+    const version = result.body.content?.sha ?? (await gitBlobSha(utf8(content)));
+    await this.#advance(result.base, result.body.commit, { [path]: { content, version } });
+    return { version, commit: result.body.commit.sha };
   }
 
-  /** Appends a block at the end of the file (creating it if needed), retrying on concurrent edits. */
+  async remove(path: string, options: CommitOptions & { version: string }): Promise<{ commit: string }> {
+    const result = await this.#write("DELETE", path, options.version, { message: options.message, author: options.author });
+    if (!result) throw new ConflictError(`"${path}" changed since you read it. Read it again before deleting it.`);
+    await this.#advance(result.base, result.body.commit, { [path]: null });
+    return { commit: result.body.commit.sha };
+  }
+
+  /** Appends a block at the end of the file (creating it if needed), starting again on concurrent edits. */
   async append(
     path: string,
     block: string,
-    options: { message: string; author: CommitAuthor; check?: (next: string, before: string | undefined) => void },
+    options: CommitOptions & { check?: (next: string, before: string | undefined) => void },
   ): Promise<WriteResult & { created: boolean }> {
     for (let attempt = 1; ; attempt++) {
       const current = await this.read(path);
-      const next = current ? `${current.content.replace(/\s+$/, "")}\n\n${block}\n` : `${block}\n`;
+      const eol = eolOf(current?.content ?? "");
+      const added = block.replace(/\r?\n/g, eol);
+      const next = current ? `${current.content.replace(/\s+$/, "")}${eol}${eol}${added}${eol}` : `${added}${eol}`;
       options.check?.(next, current?.content);
       try {
         const result = await this.put(path, next, { message: options.message, author: options.author, version: current?.version });
         return { ...result, created: !current };
       } catch (error) {
-        if (!(error instanceof ConflictError) || attempt >= 3) throw error;
-        this.#snapshot = undefined; // someone else wrote in between: read the new state and try again
+        if (!(error instanceof ConflictError) || attempt >= WRITE_ATTEMPTS) throw error;
+        this.invalidate(); // someone else wrote in between: read the new state and try again
       }
     }
   }
 
-  async remove(path: string, options: { version: string; message: string; author: CommitAuthor }): Promise<WriteResult> {
-    const base = await this.snapshot();
-    const response = await this.#request(`/contents/${encodePath(path)}`, {
-      method: "DELETE",
-      body: JSON.stringify({ message: options.message, sha: options.version, branch: this.branch, author: options.author }),
-      headers: { "Content-Type": "application/json" },
-    });
-    if (response.status === 404) throw new MemoryError(`"${path}" does not exist.`);
-    if (response.status === 409 || response.status === 422) {
-      throw new ConflictError(`"${path}" changed since you read it. Read it again before deleting it.`);
+  /**
+   * Writes and deletes several notes in one commit: all of them, or none. A note that changed since
+   * its version was read refuses the whole commit; when only other notes changed, it starts again on
+   * top of them.
+   */
+  async commitFiles(changes: readonly NoteChange[], options: CommitOptions): Promise<{ commit: string; versions: Record<string, string | null> }> {
+    for (const { content } of changes) if (content !== null) assertSize(content);
+    for (let attempt = 1; ; attempt++) {
+      const base = await this.snapshot();
+      for (const { path } of changes) assertRead(base, path);
+      const changed = changes.find(({ path, version }) => base.files[path]?.version !== version);
+      if (changed) throw new ConflictError(`"${changed.path}" changed since it was read. Nothing was saved.`);
+      const commit = await this.#commitOnTop(base, changes, options);
+      if (commit) {
+        const files: Record<string, MemoryFile | null> = {};
+        for (const { path, content } of changes) files[path] = content === null ? null : { content, version: await gitBlobSha(utf8(content)) };
+        await this.#advance(base, { sha: commit, parents: [{ sha: base.commit }] }, files);
+        return { commit, versions: Object.fromEntries(Object.entries(files).map(([path, file]) => [path, file?.version ?? null])) };
+      }
+      if (attempt >= WRITE_ATTEMPTS) throw new ConflictError("The memory kept changing during the write. Nothing was saved: try again.");
+      this.invalidate();
     }
-    if (!response.ok) return this.#fail(response, `delete ${path}`);
-    const result = (await response.json()) as ContentsResponse;
-    await this.#advance(base, result.commit, path, null);
-    return { version: null, commit: result.commit.sha };
+  }
+
+  /** Adds the notes that aren't there yet, and changes none of the others. In an empty repository the first one creates the branch. */
+  async seed(notes: Record<string, string>, options: CommitOptions): Promise<void> {
+    let missing = Object.entries(notes);
+    let base: Snapshot = { commit: "", files: {}, unread: [], at: "" };
+    if (await this.isEmpty()) {
+      const [path, content] = missing.shift()!;
+      const response = await this.#send(`/contents/${encodePath(path)}`, "PUT", { message: options.message, content: toBase64(utf8(content)), author: options.author });
+      if (!response.ok) return this.#fail(response, `create ${path}`);
+      const { commit } = (await response.json()) as ContentsResponse;
+      await this.#advance(base, { sha: commit.sha, parents: [{ sha: "" }] }, { [path]: { content, version: await gitBlobSha(utf8(content)) } });
+    }
+    base = await this.snapshot();
+    missing = missing.filter(([path]) => !base.files[path] && !base.unread.includes(path));
+    if (missing.length) await this.commitFiles(missing.map(([path, content]) => ({ path, content })), options);
+  }
+
+  /** A commit whose only parent is the snapshot's; null when the branch is no longer there. */
+  async #commitOnTop(base: Snapshot, changes: readonly NoteChange[], { message, author }: CommitOptions): Promise<string | null> {
+    const action = "save the change";
+    const parent = await this.#json<{ tree: { sha: string } }>(`/git/commits/${base.commit}`, action);
+    const tree = changes.map(({ path, content }) => ({ path, mode: "100644", type: "blob", ...(content === null ? { sha: null } : { content }) }));
+    const { sha: treeSha } = await this.#json<{ sha: string }>("/git/trees", action, "POST", { base_tree: parent.tree.sha, tree });
+    const { sha } = await this.#json<{ sha: string }>("/git/commits", action, "POST", { message, tree: treeSha, parents: [base.commit], author });
+    const response = await this.#send(`/git/refs/heads/${encodePath(this.branch)}`, "PATCH", { sha, force: false });
+    if (response.status === 409 || response.status === 422) return null;
+    if (!response.ok) return this.#fail(response, action);
+    return sha;
   }
 
   // ---- internals -----------------------------------------------------------
+
+  /**
+   * One write through the Contents API. GitHub answers 409 both when the note changed and when the
+   * branch moved under another one: null for the first, a new attempt for the second.
+   */
+  async #write(method: "PUT" | "DELETE", path: string, version: string | undefined, body: Record<string, unknown>): Promise<{ base: Snapshot; body: ContentsResponse } | null> {
+    for (let attempt = 1; ; attempt++) {
+      const base = await this.snapshot();
+      assertRead(base, path);
+      const response = await this.#send(`/contents/${encodePath(path)}`, method, { ...body, branch: this.branch, ...(version ? { sha: version } : {}) });
+      if (response.ok) return { base, body: (await response.json()) as ContentsResponse };
+      if (method === "DELETE" && response.status === 404) throw new MemoryError(`"${path}" does not exist.`, new HttpError(404, "noteMissing"));
+      if (response.status !== 409 && response.status !== 422) return this.#fail(response, `${method === "PUT" ? "save" : "delete"} ${path}`);
+      this.invalidate();
+      if (attempt >= WRITE_ATTEMPTS || (await this.read(path))?.version !== version) return null;
+    }
+  }
 
   /**
    * After a write, derive the next snapshot from the previous one instead of
@@ -385,8 +436,7 @@ export class GitHubStore {
   async #advance(
     base: Snapshot,
     commit: ContentsResponse["commit"],
-    path: string,
-    file: MemoryFile | null,
+    changes: Record<string, MemoryFile | null>,
   ): Promise<void> {
     this.#onChange?.();
     const parents = commit.parents ?? [];
@@ -395,15 +445,17 @@ export class GitHubStore {
       return;
     }
     const files = { ...base.files };
-    if (file) files[path] = file;
-    else delete files[path];
-    const next: Snapshot = { commit: commit.sha, files, at: new Date().toISOString() };
+    for (const [path, file] of Object.entries(changes)) {
+      if (file) files[path] = file;
+      else delete files[path];
+    }
+    const next: Snapshot = { commit: commit.sha, files, unread: base.unread, at: new Date().toISOString() };
     this.#snapshot = next;
     await this.#cachePut(next);
   }
 
   #cacheKey(commit: string): string {
-    return `memory-snapshot:v1:${this.repo}:${commit}`;
+    return `memory-snapshot:v2:${this.repo}:${commit}`;
   }
 
   async #cacheGet(commit: string): Promise<Snapshot | undefined> {
@@ -432,32 +484,50 @@ export class GitHubStore {
     }
   }
 
+  #send(path: string, method: string, body: unknown): Promise<Response> {
+    return this.#request(path, { method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" } });
+  }
+
+  /** An answer that must be there: anything else is a failure to `action`. */
+  async #json<T>(path: string, action: string, method = "GET", body?: unknown): Promise<T> {
+    const response = body === undefined ? await this.#request(path) : await this.#send(path, method, body);
+    if (!response.ok) return this.#fail(response, action);
+    return (await response.json()) as T;
+  }
+
   #request(path: string, init: RequestInit = {}, accept = "application/vnd.github+json"): Promise<Response> {
-    return this.#call(`${API}/repos/${this.repo}${path}`, init, accept);
+    return this.#call(`${GITHUB_API}/repos/${this.repo}${path}`, init, accept);
   }
 
   async #call(url: string, init: RequestInit = {}, accept = "application/vnd.github+json"): Promise<Response> {
-    const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${this.#token}`);
-    headers.set("Accept", accept);
-    headers.set("X-GitHub-Api-Version", "2022-11-28");
-    headers.set("User-Agent", "one-ai-memory");
+    const headers = githubHeaders(this.#token, { ...Object.fromEntries(new Headers(init.headers)), Accept: accept });
     const response = await this.#fetch(url, { ...init, headers });
     const expiration = response.headers.get("github-authentication-token-expiration");
     if (expiration) this.tokenExpiration = expiration;
     return response;
   }
 
+  #missing(action: string): MemoryError {
+    return new MemoryError(
+      this.#access === "app"
+        ? `GitHub found nothing while trying to ${action}. The repository ${this.repo} (branch ${this.branch}) may have been renamed, deleted, or removed from the GitHub App's installation.`
+        : `GitHub found nothing while trying to ${action}. Check MEMORY_REPO (${this.repo}) and MEMORY_BRANCH (${this.branch}).`,
+      new HttpError(503, "memoryMissing", { repo: this.repo, branch: this.branch }),
+    );
+  }
+
   async #fail(response: Response, action: string): Promise<never> {
     const detail = await errorMessage(response);
     const suffix = detail ? `: ${detail}` : "";
     const app = this.#access === "app";
+    const refused = new HttpError(503, app ? "githubRefused" : "githubTokenRefused");
     switch (response.status) {
       case 401:
         throw new MemoryError(
           app
             ? `GitHub rejected the server's access while trying to ${action}. The GitHub App may have been suspended, uninstalled or deleted: see https://github.com/settings/installations.`
             : `GitHub rejected the server's token while trying to ${action}. GITHUB_TOKEN may be expired or revoked.`,
+          refused,
         );
       case 403:
       case 429:
@@ -465,21 +535,23 @@ export class GitHubStore {
           app
             ? `GitHub refused to ${action} (${response.status}${suffix}). The GitHub App may no longer have access to ${this.repo} (see https://github.com/settings/installations), or a rate limit was hit.`
             : `GitHub refused to ${action} (${response.status}${suffix}). The token may lack Contents access to ${this.repo}, or a rate limit was hit.`,
+          response.status === 429 || /rate limit/i.test(detail) ? new HttpError(503, "githubBusy") : refused,
         );
       case 404:
-        throw new MemoryError(
-          app
-            ? `GitHub found nothing while trying to ${action}. The repository ${this.repo} (branch ${this.branch}) may have been renamed, deleted, or removed from the GitHub App's installation.`
-            : `GitHub found nothing while trying to ${action}. Check MEMORY_REPO (${this.repo}) and MEMORY_BRANCH (${this.branch}).`,
-        );
+        throw this.#missing(action);
       default:
         throw new Error(`GitHub error ${response.status} while trying to ${action}${suffix}`);
     }
   }
 }
 
-function encodePath(path: string): string {
-  return path.split("/").map(encodeURIComponent).join("/");
+/** Refuses a change to a note the server hasn't read: it would write over words nobody here has seen. */
+function assertRead({ unread }: Snapshot, path: string): void {
+  if (!unread.includes(path)) return;
+  throw new MemoryError(
+    `"${path}" is in the repository, but this server doesn't read it: it is over ${MAX_FILE_BYTES / 1000} KB, or a link to another file. Nothing was saved: only the user can change it, on GitHub.`,
+    new HttpError(409, "noteUnread", { path }),
+  );
 }
 
 async function errorMessage(response: Response): Promise<string> {

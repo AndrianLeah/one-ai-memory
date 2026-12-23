@@ -1,8 +1,8 @@
 import squirrel from "../assets/squirrel.webp";
-import { Select } from "../components/ui.tsx";
-import { LANGUAGE_OPTIONS, type Lang, type MessageKey, setLang, useLang, useT } from "../i18n/index.ts";
+import { LanguageSelect } from "../components/language-select.tsx";
+import { type MessageKey, useT } from "../i18n/index.ts";
 
-/** Why the last sign-in failed: the server sends ?signin=<reason> (src/web.ts). */
+/** Why the last sign-in failed: the server sends ?signin=<reason> (src/session.ts). */
 const REASONS: Record<string, MessageKey> = {
   denied: "app.login.reason.denied",
   expired: "app.login.reason.expired",
@@ -11,13 +11,12 @@ const REASONS: Record<string, MessageKey> = {
 
 export function LoginPage() {
   const t = useT();
-  const lang = useLang();
   const reason = REASONS[new URLSearchParams(location.search).get("signin") ?? ""];
   const message = reason ? t(reason) : undefined;
   return (
     <div className="login">
       <div className="login-lang">
-        <Select<Lang> fit label={t("app.login.language")} value={lang} onChange={setLang} options={LANGUAGE_OPTIONS} />
+        <LanguageSelect fit label={t("app.login.language")} />
       </div>
       <main className="login-card">
         <img className="login-logo" src={squirrel} alt="" width={128} height={128} />

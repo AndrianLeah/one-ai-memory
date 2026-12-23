@@ -1,17 +1,16 @@
 /** Input checks shared by every tool: paths, sizes, secrets, one-line text. */
 
+import type { SensitiveKind } from "./api-types.ts";
 import { byteSize } from "./bytes.ts";
+import { HttpError, MemoryError } from "./errors.ts";
+import { LAYOUTS } from "./layouts.ts";
+import { anyOf, fold } from "./text.ts";
 
 export const MAX_FILE_BYTES = 200_000;
 /** The longest a rule's line may be, When and Why included: a longer one is refused, never cut. */
 export const MAX_RULE_LENGTH = 600;
 const MAX_PATH_LENGTH = 200;
 const MAX_DEPTH = 6;
-
-/** An error whose message is safe and useful to show to the AI client. */
-export class MemoryError extends Error {
-  override name = "MemoryError";
-}
 
 /**
  * Normalizes a memory path: relative, forward slashes, no hidden or parent
@@ -88,6 +87,57 @@ function codiceFiscaleValid(code: string): boolean {
   return String.fromCharCode(65 + (sum % 26)) === code[15];
 }
 
+/** How cards are written: in groups of digits as on the card, with the security code sometimes right after. */
+const CARD_GROUPS = new Set(["4,4,4,4", "4,4,4,4,3", "4,6,5", "4,6,4"]);
+/** American Express, Visa, Mastercard and the other networks, by the first digits. */
+const CARD_START = /^(?:[3-6]|2(?:22[1-9]|2[3-9]|[3-6]|7[01]|720))/;
+const isCard = (digits: string) => digits.length >= 13 && digits.length <= 19 && CARD_START.test(digits) && luhnValid(digits);
+
+/** A card number in a run of digits: the whole run, one group of it, or groups as cards have them, whatever follows. */
+function holdsCard(run: string): boolean {
+  const groups = run.split(/[ -]/);
+  if (isCard(groups.join("")) || groups.some(isCard)) return true;
+  return groups.some((_, i) =>
+    [3, 4, 5].some((n) => {
+      const part = groups.slice(i, i + n);
+      return CARD_GROUPS.has(part.map((group) => group.length).join()) && isCard(part.join(""));
+    }),
+  );
+}
+
+const IBAN_MIN = 15;
+const IBAN_MAX = 34;
+
+/** An IBAN at the start of a run of capitals and digits: whole, or up to one of its spaces (a BIC may follow). */
+function holdsIban(run: string): boolean {
+  let iban = "";
+  // No more of the run than an IBAN with a space after each character: a line of a dump can be long.
+  for (const part of run.slice(0, 2 * IBAN_MAX + 1).split(" ")) {
+    iban += part;
+    if (iban.length > IBAN_MAX) return false;
+    if (iban.length >= IBAN_MIN && ibanValid(iban)) return true;
+  }
+  return false;
+}
+
+/**
+ * The words for a password, which most languages also write inside another ("Datenbankpasswort", "路由器密码").
+ * Only the short ones of our alphabet must start a word (a Portuguese "resenha" is a review), and
+ * "1Password" is the app.
+ */
+const PASSWORD_WORDS = Object.values(LAYOUTS).flatMap((layout) => layout.passwordWords.map(fold));
+const isLatin = (word: string) => /^[a-z]/.test(word);
+const isShort = (word: string) => isLatin(word) && word.length < 6;
+const PASSWORD_WORD = [
+  `(?<![\\p{L}\\p{N}])(?:${anyOf(PASSWORD_WORDS.filter(isShort))})`,
+  `(?<!\\d)(?:${anyOf(PASSWORD_WORDS.filter((word) => isLatin(word) && !isShort(word)))})`,
+  `(?:${anyOf(PASSWORD_WORDS.filter((word) => !isLatin(word)))})`,
+].join("|");
+/** "Password: …" in every language, also as a variable (DB_PASSWORD=…), in bold or in a table; the value is the last group. */
+const PASSWORD = new RegExp(`(?:${PASSWORD_WORD})(?:[*_\`"']*\\s*[:=：]|[*_\`"' ]*\\|)[\\s*_\`"']*(\\S{6,})`, "gu");
+/** Letters and digits together, and neither a folder ("pwd: /home/me2") nor the app that keeps it ("Password: 1Password"). */
+const isPassword = (value: string) => /\d/.test(value) && /\p{L}/u.test(value) && !/^(?:[~/]|[a-z]:[\\/]|1password)/.test(value);
+
 const anyMatch = (text: string, pattern: RegExp, valid: (match: string) => boolean) =>
   [...text.matchAll(pattern)].some((m) => valid(m[0]));
 
@@ -97,7 +147,7 @@ const anyMatch = (text: string, pattern: RegExp, valid: (match: string) => boole
  * to avoid false alarms; free-text sensitive data (health, other people's
  * details) cannot be detected reliably and is covered by the usage rules.
  */
-const SENSITIVE: ReadonlyArray<readonly [string, (text: string) => boolean]> = [
+const SENSITIVE: ReadonlyArray<readonly [SensitiveKind, (text: string) => boolean]> = [
   ["a private key", (t) => /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(t)],
   ["a GitHub token", (t) => /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/.test(t)],
   ["a One AI Memory token", (t) => /\boam_[A-Za-z0-9_-]{40,}/.test(t)],
@@ -107,24 +157,11 @@ const SENSITIVE: ReadonlyArray<readonly [string, (text: string) => boolean]> = [
   ["a Slack token", (t) => /\bxox[abposr]-[A-Za-z0-9-]{10,}/.test(t)],
   ["a Stripe live key", (t) => /\b[rs]k_live_[A-Za-z0-9]{20,}/.test(t)],
   ["a JSON Web Token", (t) => /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/.test(t)],
-  ["a password", (t) => /\b(?:password|passwd|pwd|parola chiave)\s*[:=]\s*(?=\S*\d)(?=\S*[A-Za-z])\S{6,}/i.test(t)],
-  [
-    "a payment card number",
-    (t) =>
-      anyMatch(t, /\b[3-6](?:[ -]?\d){12,18}\b/g, (m) => {
-        const digits = m.replace(/\D/g, "");
-        return digits.length >= 13 && digits.length <= 19 && luhnValid(digits);
-      }),
-  ],
-  [
-    "an IBAN",
-    (t) =>
-      // Case-sensitive on purpose: IBANs are written in capitals, ordinary prose is not.
-      anyMatch(t, /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,30}\b/g, (m) => {
-        const iban = m.replace(/ /g, "");
-        return iban.length >= 15 && iban.length <= 34 && ibanValid(iban);
-      }),
-  ],
+  ["a password", (t) => [...fold(t).matchAll(PASSWORD)].some((match) => isPassword(match[1]!))],
+  // Only our alphabet's letters make another code of it: Japanese and Korean go on right after a number.
+  ["a payment card number", (t) => anyMatch(t, /(?<![A-Za-z0-9_])\d+(?:[ -]\d+)*(?![A-Za-z0-9_])/g, holdsCard)],
+  // Case-sensitive on purpose: IBANs are written in capitals, ordinary prose is not.
+  ["an IBAN", (t) => anyMatch(t, /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]){11,}\b/g, holdsIban)],
   [
     "an Italian tax code (codice fiscale)",
     (t) =>
@@ -137,7 +174,7 @@ const SENSITIVE: ReadonlyArray<readonly [string, (text: string) => boolean]> = [
 ];
 
 /** Returns what kind of secret or sensitive data the text seems to contain, or null. */
-export function findSecret(text: string): string | null {
+export function findSecret(text: string): SensitiveKind | null {
   for (const [kind, detect] of SENSITIVE) if (detect(text)) return kind;
   return null;
 }
@@ -173,9 +210,12 @@ export function assertNoSecret(text: string, where: string): void {
 }
 
 export function assertSize(content: string): void {
-  const bytes = new TextEncoder().encode(content).byteLength;
+  const bytes = byteSize(content);
   if (bytes > MAX_FILE_BYTES) {
-    throw new MemoryError(`The file would be ${bytes} bytes; the limit is ${MAX_FILE_BYTES}. Split it into smaller files.`);
+    throw new MemoryError(
+      `The file would be ${bytes} bytes; the limit is ${MAX_FILE_BYTES}. Split it into smaller files.`,
+      new HttpError(400, "tooBig", { size: formatKb(bytes), max: formatKb(MAX_FILE_BYTES) }),
+    );
   }
 }
 
@@ -197,15 +237,4 @@ export function assertNoteLimit(path: string, content: string, before: string | 
     `Refused: "${path}" would be ${formatKb(bytes)}, and the owner of this memory limits notes to ${formatKb(limit)}. ` +
       "Split it: move the rarely needed parts into a note of their own, linked from it, then retry.",
   );
-}
-
-/** Collapses text to a single printable line, whatever its length. */
-export function singleLine(text: string): string {
-  return text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, " ").replace(/\s+/g, " ").trim();
-}
-
-/** Collapses text to a single printable line of at most `max` characters. */
-export function oneLine(text: string, max: number): string {
-  const line = singleLine(text);
-  return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }

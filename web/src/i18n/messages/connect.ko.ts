@@ -24,7 +24,6 @@ export const connectKo: Record<keyof typeof connectIt, string> = {
   "connect.copy": "복사",
   "connect.copied": "복사됨",
   "connect.copyFailed": "복사하지 못했어요. 텍스트를 선택해 두었으니 직접 복사하세요.",
-  "connect.newTab": "(새 탭에서 열림)",
   "connect.manual": "직접 하고 싶으세요?",
   "connect.open": "모든 내용이 채워진 {app} 열기",
   "connect.openText": "메모리의 이름과 주소가 이미 들어 있어요. “{button}”을(를) 누르세요.",

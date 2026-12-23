@@ -5,32 +5,23 @@
  */
 
 import assert from "node:assert/strict";
-import { generateKeyPairSync } from "node:crypto";
 import { beforeEach, describe, it } from "node:test";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { forgetTokens, installationToken, type Lang, loadRuntime, readInstallation, writeInstallation } from "../src/config.ts";
+import { MAX_FILE_BYTES } from "../src/guard.ts";
 import { appJwt, appManifest, appName, installationRepos, pemToPkcs8 } from "../src/githubapp.ts";
 import { handleMcp } from "../src/mcp.ts";
-import { decisionOf, formatRule, insertRule, rulesOf } from "../src/proposals.ts";
-import { forgetAppChecks, handleSetup } from "../src/setup.ts";
-import { buildContext, memoryLangOf, proposalsFileOf, starterFiles } from "../src/templates.ts";
-import { createSession, handleWeb, type WebEnv } from "../src/web.ts";
-import { type FakeApp, FakeGitHub, FakeKV } from "./helpers.ts";
+import { decisionOf, formatRule } from "../src/proposals.ts";
+import { insertRule } from "../src/sections.ts";
+import { forgetAppChecks, handleSetup } from "../src/setup/index.ts";
+import { buildContext, starterFiles } from "../src/templates.ts";
+import { layoutOf, memoryLangOf } from "../src/vocabulary.ts";
+import type { WebEnv } from "../src/env.ts";
+import { createSession } from "../src/session.ts";
+import { handleWeb } from "../src/web/index.ts";
+import { appKeyPair, callTool, type FakeApp, FakeGitHub, FakeKV, mcpClient, rulesOf } from "./helpers.ts";
 
 const BASE = "https://memory.test";
-const { privateKey: PEM, publicKey: PUBLIC_PEM } = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  privateKeyEncoding: { type: "pkcs1", format: "pem" },
-  publicKeyEncoding: { type: "spki", format: "pem" },
-});
-const publicKey = await crypto.subtle.importKey(
-  "spki",
-  Uint8Array.from(atob(PUBLIC_PEM.replace(/-----[A-Z ]+-----|\s+/g, "")), (c) => c.charCodeAt(0)),
-  { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-  false,
-  ["verify"],
-);
+const { pem: PEM, publicKey } = await appKeyPair();
 
 let github: FakeGitHub;
 let kv: FakeKV;
@@ -194,7 +185,7 @@ describe("setup wizard", () => {
     assert.equal(profile.status, 200, JSON.stringify(profile.data));
     const context = github.text("context.md")!;
     assert.match(context, /- Nome: Andrian\n- Lavoro: Sviluppo app\n- Lingua delle risposte: italiano/);
-    assert.deepEqual(rulesOf(context, "context.md"), ["Rispondi in italiano.", "Usa TypeScript."]);
+    assert.deepEqual(rulesOf(context), ["Rispondi in italiano.", "Usa TypeScript."]);
     assert.equal((await call("GET", "/api/setup", { cookie: session })).data.step, "connect");
 
     assert.equal((await call("POST", "/api/setup/finish", { cookie: session })).status, 200);
@@ -211,14 +202,9 @@ describe("setup wizard", () => {
     const me = await handleWeb(new Request(`${BASE}/api/session`, { headers: { Cookie: session } }), env, { fetch: github.fetch });
     assert.equal(((await me.json()) as { memoryLang: string }).memoryLang, "it");
     assert.equal(github.count("GET /commits/main"), heads);
-    const transport = new StreamableHTTPClientTransport(new URL(`${BASE}/mcp`), {
-      fetch: (url, init) =>
-        handleMcp(new Request(url, init), env, { props: { githubId: "42", login: "me", label: "Claude", clientName: "Claude" }, scope: ["memory:read"] }, { fetch: github.fetch }),
-    });
-    const client = new Client({ name: "test", version: "1.0.0" });
-    await client.connect(transport);
-    const result = await client.callTool({ name: "memory_context", arguments: {} });
-    assert.match((result.content as Array<{ text: string }>)[0]!.text, /- Nome: Andrian/);
+    const auth = { props: { githubId: "42", login: "me", label: "Claude", clientName: "Claude" }, scope: ["memory:read"] };
+    const client = await mcpClient((request) => handleMcp(request, env, auth, { fetch: github.fetch }));
+    assert.match((await callTool(client, "memory_context")).text, /- Nome: Andrian/);
     await client.close();
   });
 
@@ -276,6 +262,49 @@ describe("setup wizard", () => {
     ]);
   });
 
+  it("finds a renamed memory again by its number, and keeps up with its name and default branch", async () => {
+    const session = await createApp();
+    app.installations.get(7)!.repos = [{ id: 501, full_name: "me/memory", private: true, default_branch: "main" }];
+    await install(session);
+    const known = (await readInstallation(kv))!;
+    assert.deepEqual([known.repo, known.repoId, known.branch], ["me/memory", 501, "main"]);
+
+    app.installations.get(7)!.repos = [{ id: 501, full_name: "me/notes", private: true, default_branch: "trunk" }];
+    app.formerNames = { "me/memory": 501 };
+    const { repoId: _, ...older } = known; // set up before the number was kept: GitHub still knows the old name
+    for (const installation of [known, older]) {
+      await writeInstallation(kv, installation);
+      const status = await call("POST", "/api/setup/recheck", { cookie: session });
+      assert.deepEqual([status.data.step, status.data.repo, status.data.error], ["profile", "me/notes", null]);
+      const now = (await readInstallation(kv))!;
+      assert.deepEqual([now.repo, now.repoId, now.branch], ["me/notes", 501, "trunk"]);
+    }
+  });
+
+  it("writes the introduction once: a page left open on that step never replaces what was written since", async () => {
+    const session = await createApp("en");
+    await install(session);
+    const profile = { name: "Andrian", rules: ["Answer in English"] };
+    assert.equal((await call("POST", "/api/setup/profile", { cookie: session, body: profile })).status, 200);
+    // The same answers sent twice: nothing to write, nothing wrong.
+    const commits = github.commits.length;
+    assert.equal((await call("POST", "/api/setup/profile", { cookie: session, body: profile })).status, 200);
+    assert.equal(github.commits.length, commits);
+
+    github.externalEdit("context.md", "# About me\n\nRules written since.\n");
+    await call("POST", "/api/setup/finish", { cookie: session });
+    const late = await call("POST", "/api/setup/profile", { cookie: session, body: { name: "Someone" } });
+    assert.deepEqual([late.status, late.data.code], [409, "profileWritten"]);
+    assert.equal(github.text("context.md"), "# About me\n\nRules written since.\n");
+    assert.equal((await call("POST", "/api/setup/profile", { cookie: session, body: { skip: true } })).status, 200, "skipping still works");
+  });
+
+  it("writes the missing starter notes in one commit, after the one that creates the branch", async () => {
+    await install(await createApp("en"));
+    assert.equal(github.commits.length, 2);
+    assert.ok(github.commits.every((c) => c.message.startsWith("Start the memory") || /via: me · setup/.test(c.message)));
+  });
+
   it("lets the owner choose among several private repositories", async () => {
     const session = await createApp();
     app.installations.get(7)!.repos = [
@@ -298,6 +327,17 @@ describe("setup wizard", () => {
     await install(session);
     assert.equal(github.text("context.md"), "# Chi sono\n\nAndrian.\n");
     assert.ok(github.files.has("proposte.md") && github.files.has("lezioni.md"));
+    assert.equal((await call("GET", "/api/setup", { cookie: session })).data.step, "connect");
+  });
+
+  it("leaves alone, and counts, the notes of an existing memory that are too large to be read here", async () => {
+    const large = `# Chi sono\n\n${"x".repeat(MAX_FILE_BYTES)}\n`;
+    github = new FakeGitHub({ "context.md": large, "lezioni.md": large });
+    github.app = app;
+    const session = await createApp("en");
+    await install(session);
+    assert.deepEqual([github.text("context.md"), github.text("lezioni.md")], [large, large]);
+    assert.ok(github.files.has("proposte.md"), "their names tell the memory's language");
     assert.equal((await call("GET", "/api/setup", { cookie: session })).data.step, "connect");
   });
 
@@ -390,6 +430,25 @@ describe("setup wizard", () => {
     assert.deepEqual([resumed.data.step, resumed.data.error], ["connect", null]);
   });
 
+  it("never takes a storage failure for a new installation", async () => {
+    await install(await createApp());
+    kv.failing.add("get install:v1");
+    const status = await call("GET", "/api/setup");
+    assert.deepEqual([status.status, status.data.code, status.data.step], [503, "storageFailed", undefined]);
+  });
+
+  it("accepts the same owner's new app after they renamed their account", async () => {
+    await createApp();
+    app.clientId = "Iv23liAnotherApp"; // the old app is gone
+    forgetAppChecks();
+    app.owner.login = "me-renamed"; // OWNER_GITHUB_LOGIN and the installation still say "me"
+    const start = await call("POST", "/api/setup/github", { body: { lang: "it" } });
+    const state = new URL(start.data.action).searchParams.get("state")!;
+    const back = await call("GET", `/setup/github/callback?code=conv123&state=${state}`, { cookie: cookieOf(start.headers, "__Host-oam-setup") });
+    assert.equal(new URL(back.headers.get("Location")!).origin, "https://github.com", String(back.headers.get("Location")));
+    assert.equal((await readInstallation(kv))?.owner?.login, "me-renamed");
+  });
+
   it("keeps the web interface's sign-out and session working when GitHub refuses the app", async () => {
     const session = await createApp();
     await install(session);
@@ -461,15 +520,18 @@ describe("two languages", () => {
   it("formats, places and recognises rules in English too", () => {
     assert.equal(formatRule({ rule: "Use pnpm", when: "installing", why: "the lockfile is pnpm" }, "en"), "Use pnpm. When: installing. Why: the lockfile is pnpm.");
     assert.equal(insertRule("# P\n", "projects/p.md", "Use Expo.", "en"), "# P\n\n## Project rules\n\n- Use Expo.\n");
-    assert.deepEqual(rulesOf(buildContext("en"), "context.md"), ["Answer in English. Why: it is my working language.", "Do not store sensitive data in the memory.", "Before proposing code, read the project's rules."]);
+    assert.deepEqual(rulesOf(buildContext("en")), ["Answer in English. Why: it is my working language.", "Do not store sensitive data in the memory.", "Before proposing code, read the project's rules."]);
     assert.deepEqual(decisionOf("Proposal approved: Use pnpm."), { decision: "approved", rule: "Use pnpm." });
     assert.deepEqual(decisionOf("Proposta scartata: Usa npm."), { decision: "discarded", rule: "Usa npm." });
     assert.equal(decisionOf("Aggiorna lo stato"), null);
   });
 
   it("finds the proposals file of either language", () => {
-    assert.equal(proposalsFileOf(["context.md", "proposte.md"], "en"), "proposte.md");
-    assert.equal(proposalsFileOf(["context.md"], "en"), "proposals.md");
+    assert.equal(layoutOf(undefined, ["context.md", "proposte.md"]).proposals, "proposte.md");
+    assert.equal(layoutOf(undefined, ["context.md"]).proposals, "proposals.md");
+    // The names tie between two languages: English, with the proposals file that is there.
+    const tied = layoutOf(undefined, ["context.md", "projects/app.md", "proposte.md"]);
+    assert.deepEqual([tied.lang, tied.projects, tied.proposals], ["en", "projects/", "proposte.md"]);
     assert.equal(Object.keys(starterFiles("it")).length, 4);
     assert.deepEqual([memoryLangOf(["context.md", "progetti/a.md"]), memoryLangOf(["lessons.md"]), memoryLangOf(["context.md"])], ["it", "en", null]);
   });

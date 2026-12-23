@@ -14,7 +14,9 @@
     {
       "src": "https://andrianleah.github.io/one-ai-memory/one-ai-memory.svg",
       "mimeType": "image/svg+xml",
-      "sizes": ["any"]
+      "sizes": [
+        "any"
+      ]
     }
   ],
   "remotes": [

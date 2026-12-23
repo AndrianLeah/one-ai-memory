@@ -41,7 +41,7 @@ How it works inside, for those who want to know. The [README](README.md) covers 
 
 - **One user.** Only the GitHub account named at deploy time can set up, sign in or connect assistants. It's checked by numeric ID, so renaming the account changes nothing.
 - **Minimal access to GitHub.** A private GitHub App installed on the memory repository only (and, for one-click updates, your copy of the project), using one-hour tokens that can read and write one repository's files and nothing else. Public repositories are refused as the memory, and your copy of the project is never used as one. The app's key and a cache of your notes live in your Cloudflare KV, so keep that account safe.
-- **Standard OAuth.** Cloudflare's official library, with PKCE; tokens are stored only as hashes. Unused connections expire after 90 days, web sessions after 30.
+- **Standard OAuth.** Cloudflare's official library, with PKCE; tokens are stored only as hashes. Connections expire after 90 days without use, web sessions after 30 without use.
 - **Tokens for cloud agents, one per connection.** See below: shown once, stored only as hashes, with the same access, folders and history as any connection.
 - **Sensitive data refused.** Passwords, API keys, tokens, private keys, card numbers, IBANs and Italian tax codes are blocked, using checksums to avoid false alarms. You can allow a single write on purpose, and the commit records it. Free-form personal data (health, details about others) can't be detected, so the rules forbid it instead, and the filter doesn't clean what is already in the git history.
 - **Search by meaning stays in your account.** With it on, the text of your notes goes to Workers AI, in your own Cloudflare account, to be turned into vectors; nothing goes to a third party.
@@ -84,7 +84,7 @@ Without the guided setup: use your own OAuth App and fine-grained token instead 
 
 1. Create a GitHub OAuth App with the callback URL `https://<your-worker>/callback`.
 2. Create a fine-grained token for the memory repository only, with *Contents* set to read and write.
-3. Make sure the repository has at least one commit, for example a `context.md` (the starter files are in [`src/templates.ts`](src/templates.ts)).
+3. Make sure the repository has at least one commit, for example a `context.md` (the starter files are in [`src/memory/`](src/memory), one file per language).
 4. Save each value with `npx wrangler secret put <NAME>`:
 
 | Secret | Value |

@@ -5,26 +5,18 @@
 
 import { ArrowUpRight, Star } from "lucide-react";
 import { useT } from "../i18n/index.ts";
-import { withNodes } from "./ui.tsx";
+import { NewTabLink, withNodes } from "./ui.tsx";
 
 const REPO = "https://github.com/AndrianLeah/one-ai-memory";
 const AUTHOR = "https://github.com/AndrianLeah";
 const LICENSE = `${REPO}/blob/main/LICENSE`;
 
-function External({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
-}
-
 function StarButton({ label }: { label: string }) {
   return (
-    <a className="btn btn-secondary star-btn" href={REPO} target="_blank" rel="noopener noreferrer">
+    <NewTabLink className="btn btn-secondary star-btn" href={REPO}>
       <Star size={16} aria-hidden />
       {label}
-    </a>
+    </NewTabLink>
   );
 }
 
@@ -36,7 +28,7 @@ export function StarInvite() {
       <p className="star-invite-text">{t("app.credits.invite")}</p>
       <StarButton label={t("app.credits.starShort")} />
       <p className="credits-line">
-        {withNodes(t("app.credits.by"), { author: <External href={AUTHOR}>Andrian Leah</External> })} · {t("app.credits.openSource")}
+        {withNodes(t("app.credits.by"), { author: <NewTabLink href={AUTHOR}>Andrian Leah</NewTabLink> })} · {t("app.credits.openSource")}
       </p>
     </aside>
   );
@@ -48,12 +40,12 @@ export function Credits() {
   return (
     <div className="credits">
       <p className="credits-line">
-        {withNodes(t("app.credits.by"), { author: <External href={AUTHOR}>Andrian Leah</External> })} ·{" "}
-        <External href={LICENSE}>{t("app.credits.license")}</External> ·{" "}
-        <External href={REPO}>
+        {withNodes(t("app.credits.by"), { author: <NewTabLink href={AUTHOR}>Andrian Leah</NewTabLink> })} ·{" "}
+        <NewTabLink href={LICENSE}>{t("app.credits.license")}</NewTabLink> ·{" "}
+        <NewTabLink href={REPO}>
           {t("app.credits.code")}
           <ArrowUpRight size={14} aria-hidden className="credits-arrow" />
-        </External>
+        </NewTabLink>
       </p>
       <StarButton label={t("app.credits.star")} />
     </div>

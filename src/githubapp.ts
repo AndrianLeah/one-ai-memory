@@ -5,6 +5,10 @@
  * here, signed with the app's private key, so nothing ever has to be renewed.
  */
 
+import { type Bytes, fromBase64, toBase64Url, utf8 } from "./bytes.ts";
+import { GithubAccessError } from "./errors.ts";
+import { GITHUB_API, type GithubFetch, githubHeaders } from "./github.ts";
+
 export interface AppCredentials {
   id: number;
   slug: string;
@@ -21,22 +25,8 @@ export interface AppOwner {
   login: string;
 }
 
-export type GithubFetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-const API = "https://api.github.com";
-const USER_AGENT = "one-ai-memory";
-
-function headers(extra: Record<string, string> = {}): Headers {
-  return new Headers({
-    Accept: "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": USER_AGENT,
-    ...extra,
-  });
-}
-
 /** A server on this machine (a local test), not a deployed one. */
-export function isLocalOrigin(origin: string): boolean {
+function isLocalOrigin(origin: string): boolean {
   const host = new URL(origin).hostname;
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
 }
@@ -73,7 +63,7 @@ export function appManifest(origin: string, ownerLogin: string, description: str
 /** Exchanges the manifest flow's code for the new app's credentials. */
 export async function convertManifest(code: string, fetchImpl: GithubFetch): Promise<{ app: AppCredentials; owner: AppOwner & { type: string } }> {
   if (!/^[\w-]{1,100}$/.test(code)) throw new Error("Invalid manifest code.");
-  const response = await fetchImpl(`${API}/app-manifests/${code}/conversions`, { method: "POST", headers: headers() });
+  const response = await fetchImpl(`${GITHUB_API}/app-manifests/${code}/conversions`, { method: "POST", headers: githubHeaders(null) });
   if (!response.ok) throw new Error(`GitHub refused the app creation (${response.status}).`);
   const body = (await response.json()) as {
     id: number;
@@ -104,19 +94,6 @@ export async function convertManifest(code: string, fetchImpl: GithubFetch): Pro
 
 // ---- RS256 app JWT -------------------------------------------------------------------
 
-function base64ToBytes(text: string): Uint8Array {
-  const binary = atob(text);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
 /** DER length octets. */
 function derLength(length: number): number[] {
   if (length < 0x80) return [length];
@@ -125,7 +102,7 @@ function derLength(length: number): number[] {
   return [0x80 | out.length, ...out];
 }
 
-function der(tag: number, content: Uint8Array): Uint8Array {
+function der(tag: number, content: Bytes): Bytes {
   const length = derLength(content.length);
   const out = new Uint8Array(1 + length.length + content.length);
   out[0] = tag;
@@ -134,7 +111,7 @@ function der(tag: number, content: Uint8Array): Uint8Array {
   return out;
 }
 
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Bytes[]): Bytes {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let offset = 0;
   for (const part of parts) {
@@ -145,9 +122,9 @@ function concat(...parts: Uint8Array[]): Uint8Array {
 }
 
 /** GitHub hands out PKCS#1 ("BEGIN RSA PRIVATE KEY"); WebCrypto only imports PKCS#8. */
-export function pemToPkcs8(pem: string): Uint8Array {
+export function pemToPkcs8(pem: string): Bytes {
   const body = pem.replace(/-----(BEGIN|END) [A-Z ]+-----/g, "").replace(/\s+/g, "");
-  const bytes = base64ToBytes(body);
+  const bytes = fromBase64(body);
   if (/BEGIN PRIVATE KEY/.test(pem)) return bytes; // already PKCS#8
   const version = new Uint8Array([0x02, 0x01, 0x00]);
   // AlgorithmIdentifier: rsaEncryption (1.2.840.113549.1.1.1) with NULL parameters.
@@ -168,28 +145,17 @@ function importKey(pem: string): Promise<CryptoKey> {
 
 /** A short-lived JWT that authenticates as the app itself. */
 export async function appJwt(app: Pick<AppCredentials, "clientId" | "pem">, now = Date.now()): Promise<string> {
-  const encoder = new TextEncoder();
-  const header = base64Url(encoder.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const header = toBase64Url(utf8(JSON.stringify({ alg: "RS256", typ: "JWT" })));
   const issued = Math.floor(now / 1000) - 60; // allows for clock drift, as GitHub recommends
-  const payload = base64Url(encoder.encode(JSON.stringify({ iat: issued, exp: issued + 540, iss: app.clientId })));
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await importKey(app.pem), encoder.encode(`${header}.${payload}`));
-  return `${header}.${payload}.${base64Url(new Uint8Array(signature))}`;
+  const payload = toBase64Url(utf8(JSON.stringify({ iat: issued, exp: issued + 540, iss: app.clientId })));
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", await importKey(app.pem), utf8(`${header}.${payload}`));
+  return `${header}.${payload}.${toBase64Url(new Uint8Array(signature))}`;
 }
 
 // ---- installations ---------------------------------------------------------------------
 
-/** GitHub refused the app's access: the app was deleted, suspended or uninstalled, or its key revoked. */
-export class GithubAccessError extends Error {
-  readonly status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "GithubAccessError";
-    this.status = status;
-  }
-}
-
 async function appGet(app: Pick<AppCredentials, "clientId" | "pem">, path: string, fetchImpl: GithubFetch): Promise<Response> {
-  return fetchImpl(`${API}${path}`, { headers: headers({ Authorization: `Bearer ${await appJwt(app)}` }) });
+  return fetchImpl(`${GITHUB_API}${path}`, { headers: githubHeaders(await appJwt(app)) });
 }
 
 /**
@@ -256,9 +222,14 @@ export interface InstallationToken {
 /** What a token scoped to one repository may do with its files. */
 export type ContentsAccess = "write" | "read";
 
+/** One repository, by its name ("owner/name") and, when known, by the id that stays when the owner renames it. */
+export interface RepoRef {
+  fullName: string;
+  id?: number;
+}
+
 /**
- * An installation token. With `repo` (the name without the owner), it can read
- * and write that repository only (only read it with `access` "read"); without,
+ * An installation token. With `repo`, it can read and write that repository only (only read it with `access` "read"); without,
  * it can only list the repositories the owner gave the app (to choose the memory
  * during setup).
  */
@@ -266,16 +237,16 @@ export async function createInstallationToken(
   app: AppCredentials,
   installationId: number,
   fetchImpl: GithubFetch,
-  repo?: string,
+  repo?: RepoRef,
   access: ContentsAccess = "write",
 ): Promise<InstallationToken> {
   const jwt = await appJwt(app);
   const scope = repo
-    ? { repositories: [repo], permissions: { contents: access, metadata: "read" } }
+    ? { ...(repo.id ? { repository_ids: [repo.id] } : { repositories: [repo.fullName.split("/")[1]!] }), permissions: { contents: access, metadata: "read" } }
     : { permissions: { metadata: "read" } };
-  const response = await fetchImpl(`${API}/app/installations/${installationId}/access_tokens`, {
+  const response = await fetchImpl(`${GITHUB_API}/app/installations/${installationId}/access_tokens`, {
     method: "POST",
-    headers: headers({ Authorization: `Bearer ${jwt}`, "Content-Type": "application/json" }),
+    headers: githubHeaders(jwt, { "Content-Type": "application/json" }),
     body: JSON.stringify(scope),
   });
   if (response.status === 401 || response.status === 403 || response.status === 404 || response.status === 422) {
@@ -288,6 +259,8 @@ export async function createInstallationToken(
 }
 
 export interface InstalledRepo {
+  /** GitHub's number for it: the same whatever its name becomes. */
+  id: number;
   fullName: string;
   private: boolean;
   defaultBranch: string;
@@ -296,14 +269,22 @@ export interface InstalledRepo {
 /** The repositories the owner gave the app access to (every page). */
 export async function installationRepos(token: string, fetchImpl: GithubFetch): Promise<InstalledRepo[]> {
   const repos: InstalledRepo[] = [];
-  let next: string | null = `${API}/installation/repositories?per_page=100`;
+  let next: string | null = `${GITHUB_API}/installation/repositories?per_page=100`;
   for (let page = 0; next && page < 20; page++) {
-    const response: Response = await fetchImpl(next, { headers: headers({ Authorization: `Bearer ${token}` }) });
+    const response: Response = await fetchImpl(next, { headers: githubHeaders(token) });
     if (!response.ok) throw new Error(`GitHub refused to list the repositories (${response.status}).`);
-    const body = (await response.json()) as { repositories?: Array<{ full_name: string; private: boolean; default_branch?: string }> };
-    repos.push(...(body.repositories ?? []).map((r) => ({ fullName: r.full_name, private: r.private, defaultBranch: r.default_branch || "main" })));
+    const body = (await response.json()) as { repositories?: Array<{ id: number; full_name: string; private: boolean; default_branch?: string }> };
+    repos.push(...(body.repositories ?? []).map((r) => ({ id: r.id, fullName: r.full_name, private: r.private, defaultBranch: r.default_branch || "main" })));
     next = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get("Link") ?? "")?.[1] ?? null;
-    if (next && !next.startsWith(`${API}/`)) next = null;
+    if (next && !next.startsWith(`${GITHUB_API}/`)) next = null;
   }
   return repos;
+}
+
+/** The id of a repository by a name it had once: GitHub sends old names on to the repository. null when it can't tell. */
+export async function repoIdNow(fullName: string, token: string, fetchImpl: GithubFetch): Promise<number | null> {
+  const response = await fetchImpl(`${GITHUB_API}/repos/${fullName}`, { headers: githubHeaders(token) });
+  if (!response.ok) return null;
+  const { id } = (await response.json()) as { id?: unknown };
+  return typeof id === "number" ? id : null;
 }

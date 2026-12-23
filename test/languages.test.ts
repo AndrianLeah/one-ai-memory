@@ -6,12 +6,27 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { openSteps } from "../src/health.ts";
+import { t } from "../src/i18n.ts";
 import { LAYOUTS, MEMORY_LANGS } from "../src/layouts.ts";
-import { formatRule, insertRule, parseProposals, rulesOf } from "../src/proposals.ts";
+import { decisionOf, formatRule, parseProposals } from "../src/proposals.ts";
 import { statusOf } from "../src/search.ts";
-import { buildContext, memoryLangOf, STARTERS, starterFiles } from "../src/templates.ts";
-import { memoryProtocol, type Session } from "../src/tools.ts";
+import { insertRule, openSteps } from "../src/sections.ts";
+import { buildContext, STARTERS, starterFiles } from "../src/templates.ts";
+import { memoryProtocol } from "../src/tools/protocol.ts";
+import { findSecret } from "../src/guard.ts";
+import { fold } from "../src/text.ts";
+import {
+  isDecisionsHeading,
+  isNextStepsHeading,
+  isRulesHeading,
+  isRulesSectionOf,
+  isStatusHeading,
+  layoutOf,
+  memoryLangOf,
+  splitRule,
+  withoutProblemLabel,
+} from "../src/vocabulary.ts";
+import { rulesOf } from "./helpers.ts";
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const heading = (title: string) => new RegExp(`^## ${escape(title)}$`, "m");
@@ -31,17 +46,46 @@ for (const lang of MEMORY_LANGS) {
 
     it("has the sections and names the server reads", () => {
       assert.match(files[layout.context]!, heading(layout.headings.globalRules));
-      for (const title of [layout.headings.status, layout.headings.nextSteps, layout.headings.projectRules]) assert.match(project, heading(title));
+      for (const title of [layout.headings.status, layout.headings.nextSteps, layout.headings.projectRules, layout.headings.decisions]) assert.match(project, heading(title));
       for (const name of [layout.proposals, layout.lessons, layout.projects, layout.journal, layout.projectTemplate]) {
         assert.ok(starter.context.includes(name), `the memory map names ${name}`);
       }
       for (const placeholder of ["{name}", "{work}", "{answerLanguage}", "{rules}"]) assert.equal(times(starter.context, placeholder), 1, placeholder);
     });
 
+    it("has its section headings recognized however they are typed", () => {
+      const { headings } = layout;
+      const typed = (title: string) => [title, fold(title), title.normalize("NFD"), `${title}:`, `${title} (2026)`];
+      for (const title of typed(headings.status)) assert.ok(isStatusHeading(title), title);
+      for (const title of typed(headings.nextSteps)) assert.ok(isNextStepsHeading(title), title);
+      for (const title of typed(headings.decisions)) assert.ok(isDecisionsHeading(title), title);
+      for (const title of typed(headings.globalRules)) assert.ok(isRulesHeading(title) && isRulesSectionOf(layout.context, title), title);
+      for (const title of typed(headings.projectRules)) assert.ok(isRulesHeading(title) && isRulesSectionOf(layout.projectTemplate, title), title);
+      for (const title of [headings.status, headings.nextSteps, headings.decisions]) assert.ok(!isRulesHeading(title), title);
+      assert.ok(!isStatusHeading(`${headings.status}xyz`), "only whole words");
+    });
+
+    it("has its rules and lessons taken apart by their labels", () => {
+      const { colon, period, space, problem, labels } = layout;
+      const line = formatRule({ rule: "Keep it short", when: "always", why: "time" }, lang);
+      assert.deepEqual(splitRule(line), { rule: `Keep it short${period}`, when: "always", why: "time" });
+      assert.deepEqual(splitRule(`Keep it short${period}${space}${fold(labels.why)}${colon}time`), { rule: `Keep it short${period}`, when: "", why: "time" });
+      assert.ok(starter.lessons.includes(problem), "the lessons file shows the label");
+      assert.equal(withoutProblemLabel(`**${problem}${colon.trim()}** npm fails`), "npm fails");
+      assert.equal(withoutProblemLabel(`${problem}${colon}npm fails`), "npm fails");
+    });
+
+    it("has a password spotted by its words for it, wherever it is written", () => {
+      for (const word of layout.passwordWords) {
+        for (const text of [`${word}: hunter2xyz`, `**${word}:** hunter2xyz`, `| ${word} | hunter2xyz |`, `${word}：hunter2xyz`]) assert.equal(findSecret(text), "a password", text);
+        assert.equal(findSecret(`${word}: 1Password`), null, "where it is kept can be written");
+      }
+    });
+
     it("fills the profile in once, and starts with its default rules", () => {
       const context = buildContext(lang, { name: "Ada", work: "{rules}" });
       assert.equal(times(context, "{rules}"), 1, "the owner's text is not read as a placeholder");
-      assert.deepEqual(rulesOf(context, layout.context), starter.defaultRules);
+      assert.deepEqual(rulesOf(context), starter.defaultRules);
       assert.ok(starter.defaultRules[0]!.includes(`${layout.labels.why}${layout.colon}`), "the first rule says why, in the rule format");
     });
 
@@ -76,17 +120,22 @@ for (const lang of MEMORY_LANGS) {
       const { labels, colon, period, space } = layout;
       const line = formatRule({ rule: "Keep it short", when: "always", why: "time" }, lang);
       assert.equal(line, `Keep it short${period}${space}${labels.when}${colon}always${period}${space}${labels.why}${colon}time${period}`);
-      assert.ok(rulesOf(insertRule(files[layout.context]!, layout.context, line, lang), layout.context).includes(line));
-      assert.ok(rulesOf(insertRule(project, layout.projectTemplate, line, lang), layout.projectTemplate).includes(line));
+      assert.ok(rulesOf(insertRule(files[layout.context]!, layout.context, line, lang)).includes(line));
+      assert.ok(rulesOf(insertRule(project, layout.projectTemplate, line, lang)).includes(line));
       assert.match(insertRule("# X\n", layout.context, line, lang), heading(layout.headings.globalRules), "a missing section gets the language's heading");
     });
 
     it("tells assistants where its projects are and where a rule's scope is, in its words", () => {
-      const session = { githubId: "1", login: "me", label: "Test", clientName: "test", canWrite: true, protectedPaths: [layout.context] };
-      const protocol = memoryProtocol({ ...session, projectsFolder: layout.projects, proposalsFile: layout.proposals } as Session);
+      const settings = { protectedPaths: [layout.context], blockSensitive: true, semanticSearch: true, noteSizeLimit: 16_384, noteSizeMode: "warn" as const };
+      const protocol = memoryProtocol({ mode: "write", folders: null, settings, layout: layoutOf(lang, []) });
       assert.ok(protocol.includes(`${layout.projects}<name>.md`), "the projects folder");
       assert.ok(protocol.includes(`"${layout.labels.when}"`), "the scope label");
       assert.ok(protocol.includes(layout.proposals), "the proposals file");
+    });
+
+    it("recognizes the owner's decisions on proposals in the history", () => {
+      assert.deepEqual(decisionOf(`${t(lang, "proposalApproved")}: Keep it short`), { decision: "approved", rule: "Keep it short" });
+      assert.deepEqual(decisionOf(`${t(lang, "proposalDiscarded")}: Keep it short`), { decision: "discarded", rule: "Keep it short" });
     });
 
     it("shows a project's status and its open next steps", () => {

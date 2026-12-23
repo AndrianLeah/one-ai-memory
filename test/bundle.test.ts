@@ -1,5 +1,5 @@
 /**
- * The update bundle (scripts/bundle.mjs): built from this repository's HEAD and
+ * The update bundle (scripts/bundle.ts): built from this repository's HEAD and
  * from a throwaway repository with release tags, then read back with the
  * Worker's own tar reader.
  */
@@ -12,25 +12,13 @@ import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import {
-  buildBundle,
-  bundleFileName,
-  compareVersions,
-  createTar,
-  isManaged,
-  isSafePath,
-  MANIFEST_PATH,
-  parseVersion,
-  removedPaths,
-} from "../scripts/bundle.mjs";
+import { type Bundle, buildBundle, bundleFileName, createTar, type ReleaseManifest, removedPaths } from "../scripts/bundle.ts";
 import { gitBlobSha } from "../src/bytes.ts";
+import { isManagedPath, isReleaseVersion, isVersion, RELEASE_FILE } from "../src/release-format.ts";
 import { parseTar } from "../src/tar.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const UNMANAGED = /^(docs|design|\.github)\//i;
-
-type Manifest = { schema: number; version: string; files: Record<string, { sha: string; mode: string }>; removed: string[] };
-type Bundle = ReturnType<typeof buildBundle>;
 
 function git(args: string[], cwd: string, env?: NodeJS.ProcessEnv, input?: string | Buffer): string {
   const result = spawnSync("git", args, { cwd, env, input, encoding: "utf8", maxBuffer: 1 << 28 });
@@ -49,36 +37,20 @@ function lsTree(ref: string, cwd: string): Map<string, { mode: string; sha: stri
   return tree;
 }
 
-function unpack(bundle: Bundle): { manifest: Manifest; entries: ReturnType<typeof parseTar> } {
+function unpack(bundle: Bundle): { manifest: ReleaseManifest; entries: ReturnType<typeof parseTar> } {
   const entries = parseTar(new Uint8Array(gunzipSync(bundle.bytes)));
-  assert.equal(entries[0]?.path, MANIFEST_PATH, "the release json comes first");
-  const manifest = JSON.parse(new TextDecoder().decode(entries[0]!.bytes)) as Manifest;
+  assert.equal(entries[0]?.path, RELEASE_FILE, "the release json comes first");
+  const manifest = JSON.parse(new TextDecoder().decode(entries[0]!.bytes)) as ReleaseManifest;
   return { manifest, entries: entries.slice(1) };
 }
 
 const isGitCheckout = spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: ROOT }).status === 0;
 
 describe("versions and paths", () => {
-  it("parses and compares x.y.z versions only", () => {
-    assert.deepEqual(parseVersion("0.10.2"), [0, 10, 2]);
-    for (const bad of ["1.2", "01.2.3", "1.2.3-beta", "v1.2.3", " 1.2.3", ""]) assert.equal(parseVersion(bad), null, bad);
-    assert.ok(compareVersions("0.10.0", "0.9.9") > 0);
-    assert.ok(compareVersions("1.0.0", "1.0.1") < 0);
-    assert.equal(compareVersions("2.3.4", "2.3.4"), 0);
-    assert.throws(() => compareVersions("1.0", "1.0.0"));
-  });
-
-  it("manages every path except docs/, design/ and .github/, whatever the case", () => {
-    for (const path of ["src/index.ts", "package.json", "docsy/x.md", "web/docs/a.ts", "scripts/release.mjs", "CHANGELOG.md"]) assert.ok(isManaged(path), path);
-    // A file named like one of those folders is not managed either: it would replace the folder in a copy.
-    for (const path of ["docs/version.json", "design/icons/x.svg", ".github/workflows/ci.yml", "Docs/index.html", ".GitHub/x", "docs", "DESIGN", ".github", MANIFEST_PATH]) {
-      assert.ok(!isManaged(path), path);
-    }
-  });
-
-  it("accepts only the paths the server accepts", () => {
-    assert.ok(isSafePath("src/a b/città.ts"));
-    for (const bad of ["", "/abs", "a/../b", "./a", "a//b", "a\\b", ".git/config", "x/.GIT/y", "a\nb"]) assert.ok(!isSafePath(bad), JSON.stringify(bad));
+  it("releases exactly x.y.z, though installations read versions more leniently", () => {
+    for (const version of ["0.0.0", "0.10.2", "12.0.7"]) assert.ok(isReleaseVersion(version), version);
+    for (const loose of ["01.2.3", "1.2.3-beta"]) assert.deepEqual([isVersion(loose), isReleaseVersion(loose)], [true, false], loose);
+    for (const bad of ["1.2", "v1.2.3", " 1.2.3", "1.2.3\n", "", null, 1]) assert.equal(isReleaseVersion(bad), false, JSON.stringify(bad));
   });
 
   it("lists every managed path of earlier releases that is gone now, once, sorted", () => {
@@ -98,7 +70,7 @@ describe("tar writer", () => {
       { path: "empty", bytes: new Uint8Array(0), mode: "100644" },
     ];
     assert.ok(long.length > 100);
-    const tar = createTar(files, { mtime: 1_700_000_000 });
+    const tar = createTar(files, 1_700_000_000);
     assert.equal(tar.length % 10240, 0, "padded to whole tar records");
     const entries = parseTar(new Uint8Array(tar));
     assert.deepEqual(
@@ -111,7 +83,7 @@ describe("tar writer", () => {
 
 describe("bundle of this repository's HEAD", { skip: !isGitCheckout && "not a git checkout" }, () => {
   let bundle: Bundle;
-  let manifest: Manifest;
+  let manifest: ReleaseManifest;
   let entries: ReturnType<typeof parseTar>;
   let tree: Map<string, { mode: string; sha: string }>;
 
@@ -126,7 +98,7 @@ describe("bundle of this repository's HEAD", { skip: !isGitCheckout && "not a gi
     assert.equal(manifest.schema, 1);
     assert.equal(manifest.version, "9.9.9");
     // Without release tags, only the managed files deleted somewhere in HEAD's history.
-    assert.ok(manifest.removed.every((path) => isManaged(path) && !manifest.files[path]), manifest.removed.join(", "));
+    assert.ok(manifest.removed.every((path) => isManagedPath(path) && !manifest.files[path]), manifest.removed.join(", "));
     assert.deepEqual(buildBundle({ version: "9.9.9", ref: "HEAD", cwd: ROOT, earlierRefs: [], history: false }).manifest.removed, []);
     assert.equal(bundle.fileName, bundleFileName("9.9.9"));
     assert.equal(bundle.fileName, "one-ai-memory-9.9.9.tar.gz");
@@ -157,11 +129,12 @@ describe("bundle of this repository's HEAD", { skip: !isGitCheckout && "not a gi
   });
 
   it("stays within its size budget: every one-click update inflates all of it", () => {
-    // The Worker inflates and reads the whole bundle on each update, within the Free plan's CPU
-    // time. Measured at 2.24 MB inflated, 60% of it worker-configuration.d.ts (generated, being
-    // untracked) and the two squirrel SVGs. Lower this budget as they leave; never raise it lightly.
+    // The Worker inflates and reads the whole bundle on each update, within the Free plan's CPU time.
+    // Measured at 2.7 MB of files, about 3 MB inflated with the tar's padding: the interface's texts in nine
+    // languages 0.6, the rest of web/ 0.6, src/ 0.55, test/ 0.6 (a copy of the project keeps its tests),
+    // package-lock.json 0.2. Past the budget, look for what grew before raising it.
     const inflated = gunzipSync(bundle.bytes).length;
-    assert.ok(inflated < 2.5 * 1024 * 1024, `${(inflated / 1024 / 1024).toFixed(2)} MB inflated`);
+    assert.ok(inflated < 3.25 * 1024 * 1024, `${(inflated / 1024 / 1024).toFixed(2)} MB inflated`);
   });
 
   it("gives the same bytes when built again", () => {
@@ -172,7 +145,7 @@ describe("bundle of this repository's HEAD", { skip: !isGitCheckout && "not a gi
     const tar = spawnSync("tar", ["-tzf", "-"], { input: bundle.bytes, encoding: "utf8", maxBuffer: 1 << 26 });
     if (tar.error || tar.status !== 0) return t.skip("no usable tar command");
     const listed = tar.stdout.split(/\r?\n/).filter(Boolean);
-    assert.deepEqual(listed, [MANIFEST_PATH, ...entries.map((entry) => entry.path)]);
+    assert.deepEqual(listed, [RELEASE_FILE, ...entries.map((entry) => entry.path)]);
   });
 });
 
@@ -288,7 +261,7 @@ describe("bundle across release tags", { skip: !isGitCheckout && "not a git chec
     assert.ok(byPath.has(long) && byPath.has("web/città.ts"));
   });
 
-  it("uses replaced files as given (a dry-run release's version bump)", async () => {
+  it("uses replaced files as given", async () => {
     const pkg = Buffer.from('{ "name": "one-ai-memory", "version": "0.3.0" }\n');
     const changelog = Buffer.from("# Changelog\n");
     const bundle = buildBundle({ version: "0.3.0", ref: "HEAD", cwd: repo, overrides: { "package.json": pkg, "CHANGELOG.md": changelog } });

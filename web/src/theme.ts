@@ -32,7 +32,8 @@ export function setTheme(choice: ThemeChoice): void {
   notify();
 }
 
-const isDark = (choice: ThemeChoice) => choice === "dark" || (choice === "system" && media.matches);
+const isSystemDark = () => media.matches;
+const isDark = (choice: ThemeChoice) => choice === "dark" || (choice === "system" && isSystemDark());
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
@@ -70,7 +71,7 @@ function subscribe(listener: () => void): () => void {
 
 /** The saved choice and the theme actually shown. */
 export function useTheme(): { choice: ThemeChoice; dark: boolean } {
-  const choice = useSyncExternalStore(subscribe, read);
-  const systemDark = useSyncExternalStore(subscribe, () => media.matches);
+  const choice = useSyncExternalStore(subscribe, read, read);
+  const systemDark = useSyncExternalStore(subscribe, isSystemDark, isSystemDark);
   return { choice, dark: choice === "dark" || (choice === "system" && systemDark) };
 }

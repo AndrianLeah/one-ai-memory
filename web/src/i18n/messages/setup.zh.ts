@@ -6,7 +6,6 @@ export const setupZh: Record<keyof typeof setupIt, string> = {
   "setup.documentTitle": "设置 · One AI Memory",
   "setup.top.duration": "设置 · 约3分钟",
   "setup.top.language": "界面语言",
-  "setup.newTab": "（在新标签页中打开）",
   "setup.eyebrow": "第 {n} 步，共 4 步",
 
   // ---- the rail on the left

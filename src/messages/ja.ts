@@ -1,11 +1,12 @@
-/** Japanese texts for the server's pages and errors: the keys of src/i18n.ts, without the commit subjects. */
-import type { ServerMessages } from "../i18n.ts";
+/** Japanese texts for the server's pages and errors, commit subjects included. */
+
+import type { ServerMessages } from "./it.ts";
 
 export const ja: ServerMessages = {
   // API errors
   notFound: "見つかりません。",
   signIn: "続けるにはサインインしてください。",
-  conflict: "その間にノートが変更されました。アシスタントが更新したのかもしれません。再読み込みして、もう一度お試しください。",
+  conflict: "その間にノートが変更されました。アシスタントが更新したのかもしれません。内容を確認して、もう一度お試しください。",
   unexpected: "サーバーで予期しないエラーが起きました。しばらくしてからもう一度お試しください。",
   crossSite: "リクエストを拒否しました。変更はこのアプリからのみ行えます。",
   badFormat: "リクエストの形式が正しくありません。",
@@ -15,6 +16,7 @@ export const ja: ServerMessages = {
   proposalChanged: "提案が変更されたか、すでに処理されています。ページを再読み込みしてください。",
   noteMissing: "このノートは存在しないか、削除されました。",
   noteExists: "このパスのノートはすでにあります。",
+  noteUnread: "「{path}」はメモリにありますが、195 KBを超えているか、別のファイルへのリンクのため、このサーバーでは読み込めません。何も保存されていません。GitHubで変更してください。",
   noteGone: "ノートがもう存在しません。削除されたのかもしれません。",
   ruleInProposals: "ルールを提案ファイルに入れることはできません。",
   ruleEmpty: "ルールが空です。",
@@ -31,6 +33,14 @@ export const ja: ServerMessages = {
   notReady: "メモリの準備がまだできていません。セットアップを完了してください。",
   githubRefused:
     "GitHub がメモリへのアクセスを認めなくなりました。GitHub App が停止、アンインストール、または削除されたのかもしれません。github.com/settings/installations を確認してください。",
+  tooBig: "ノートが{size}になります。上限は{max}です。小さなノートに分けてください。",
+  changeMissing: "この変更はメモリの履歴にありません。",
+  githubTokenRefused: "GitHub が GITHUB_TOKEN を受け付けなくなりました。期限切れか、メモリが見えなくなったのかもしれません。新しく作成して、もう一度設定してください。",
+  githubBusy: "GitHub がリクエストを制限しています。数分後にもう一度お試しください。",
+  memoryMissing: "GitHub でメモリが見つかりません（{repo}、ブランチ {branch}）。名前の変更、削除、または GitHub App からの除外が考えられます。",
+  memoryEmpty: "メモリのリポジトリ（{repo}）は空です。context.md など、最初のノートを作成してください。",
+  storageFailed: "サーバーのデータ（Cloudflare KV）を今は利用できません。障害か、無料プランの1日の上限が考えられます。何も失われていません。後でもう一度お試しください。",
+  signInNotConfirmed: "GitHub がサインインを確認しませんでした（{reason}）。もう一度お試しください。",
   settingsInvalid: "設定が正しくありません。",
   settingsTooMany: "保護するパスは最大{max}個までです。",
   settingsBadPath: "パスが正しくありません：「{path}」。たとえば context.md または rules/ のようにしてください。",
@@ -72,7 +82,9 @@ export const ja: ServerMessages = {
   setupProfile: "セットアップからの自己紹介",
   // pages
   signInFailed: "GitHub でのサインインに失敗しました",
-  invalidRequest: "リクエストが正しくありません",
+  invalidRequestTitle: "リクエストが正しくありません",
+  unavailable: "メモリを利用できません",
+  profileWritten: "context.md には、セットアップの開始後に書かれた別の内容がすでにあります。このステップはスキップしてください。後でアプリから編集できます。",
   retryConnector: "アプリからもう一度コネクターを接続してください。",
   appUnverifiable: "アプリを確認できません",
   appUnverifiableText: "アクセスを求めているアプリの情報を読み取れませんでした。",

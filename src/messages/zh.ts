@@ -1,26 +1,28 @@
-/** Simplified Chinese texts for the server's pages and errors: the keys of src/i18n.ts, without the commit subjects. */
-import type { ServerMessages } from "../i18n.ts";
+/** Simplified Chinese texts for the server's pages and errors, commit subjects included. */
+
+import type { ServerMessages } from "./it.ts";
 
 export const zh: ServerMessages = {
   // API errors
   notFound: "未找到。",
   signIn: "请登录后继续。",
-  conflict: "笔记在此期间已被更改，可能是助手更新了它。请刷新后重试。",
+  conflict: "笔记在此期间已被更改，可能是助手更新了它。请查看后重试。",
   unexpected: "服务器出现意外错误。请稍后重试。",
   crossSite: "请求已被拒绝：更改只能来自此应用。",
   badFormat: "请求格式无效。",
   badRequest: "请求无效。",
   badPath: "路径无效：可使用字母、数字、空格和 . _ - ( )，文件夹之间用 / 分隔。",
   sensitive: "文本似乎包含敏感数据。",
-  proposalChanged: "提案已更改或已被处理。请刷新页面。",
+  proposalChanged: "提议已更改或已被处理。请刷新页面。",
   noteMissing: "这条笔记不存在，或已被删除。",
   noteExists: "该路径下已有一条笔记。",
+  noteUnread: "“{path}”在记忆中，但此服务器不读取它：它超过 195 KB，或是指向另一个文件的链接。没有保存任何内容：请在 GitHub 上修改。",
   noteGone: "这条笔记已不存在：可能已被删除。",
-  ruleInProposals: "规则不能放进提案文件。",
+  ruleInProposals: "规则不能放进提议文件。",
   ruleEmpty: "规则为空。",
   ruleTooLong: "这条规则（含“何时”和“原因”）有{length}个字符：上限是{max}。请缩短它，或拆成多条规则。",
   ruleGone: "要修改或删除的那一行已不在文件中。请刷新页面。",
-  cannotMove: "context.md 和提案文件不能移动：助手会在那里查找它们。",
+  cannotMove: "context.md 和提议文件不能移动：助手会在那里查找它们。",
   cannotRevert: "记忆的第一次更改无法撤销。",
   importEmpty: "没有可导入的内容：请每行粘贴一条记忆。",
   connectAgain: "这个连接是以只读方式获批的：要让它写入或提议，请重新连接。",
@@ -31,6 +33,14 @@ export const zh: ServerMessages = {
   notReady: "记忆尚未就绪：请先完成设置。",
   githubRefused:
     "GitHub 不再允许访问记忆：GitHub App 可能已被暂停、卸载或删除。请检查 github.com/settings/installations。",
+  tooBig: "这条笔记将达到 {size}：上限是 {max}。请把它拆成更小的笔记。",
+  changeMissing: "记忆的历史中没有这次更改。",
+  githubTokenRefused: "GitHub 不再接受 GITHUB_TOKEN：它可能已过期，或不再能看到记忆。请新建一个并重新设置。",
+  githubBusy: "GitHub 正在限制请求。请几分钟后再试。",
+  memoryMissing: "GitHub 找不到记忆（{repo}，分支 {branch}）：它可能已被重命名、删除，或从 GitHub App 中移除。",
+  memoryEmpty: "记忆的仓库（{repo}）是空的：请创建第一条笔记，例如 context.md。",
+  storageFailed: "服务器的数据（Cloudflare KV）现在不可用：可能是故障，或达到了免费套餐的每日上限。没有丢失任何内容：请稍后再试。",
+  signInNotConfirmed: "GitHub 没有确认登录（{reason}）。请重试。",
   settingsInvalid: "设置无效。",
   settingsTooMany: "受保护的路径最多{max}个。",
   settingsBadPath: "路径无效：“{path}”。例如使用 context.md 或 rules/。",
@@ -72,7 +82,9 @@ export const zh: ServerMessages = {
   setupProfile: "安装时的自我介绍",
   // pages
   signInFailed: "使用 GitHub 登录失败",
-  invalidRequest: "请求无效",
+  invalidRequestTitle: "请求无效",
+  unavailable: "记忆暂时不可用",
+  profileWritten: "context.md 中已有设置开始之后写入的其他内容。请跳过这一步：之后可以在应用中编辑它。",
   retryConnector: "请从应用中重新连接连接器。",
   appUnverifiable: "无法验证应用",
   appUnverifiableText: "无法读取请求访问的应用的信息。",

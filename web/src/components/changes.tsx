@@ -1,10 +1,12 @@
 /** One change to the memory, opened to show what it did: the Activity page and a note's history. */
 
 import type { ReactNode } from "react";
-import { type Change, type CommitDetail, useApi } from "../api.ts";
+import { splitLines } from "../../../src/text.ts";
+import { type Change, type CommitDetail, useApi } from "../api/index.ts";
 import { AssistantBadge } from "../assistants.tsx";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { noteHref, onLinkClick } from "../router.ts";
+import { whoOf } from "../who.ts";
 import { ErrorNote, Loading } from "./ui.tsx";
 
 /** A unified diff, line by line: added in green, removed in red, the rest muted. */
@@ -13,7 +15,7 @@ export function Diff({ patch }: { patch: string | null }) {
   if (!patch) return <p className="muted small">{t("app.activity.noPatch")}</p>;
   return (
     <pre className="diff">
-      {patch.split("\n").map((line, i) => {
+      {splitLines(patch).map((line, i) => {
         if (line.startsWith("@@") || line.startsWith("\\")) {
           return (
             <span key={i} className="diff-hunk">
@@ -32,8 +34,6 @@ export function Diff({ patch }: { patch: string | null }) {
     </pre>
   );
 }
-
-export const whoOf = (change: Change, you: string) => (change.client === "web" ? you : change.label);
 
 /** A row that opens on click; open, it loads the change and shows its files, their diffs and the actions. */
 export function ChangeRow({
@@ -68,7 +68,7 @@ export function ChangeRow({
 
 function ChangeBody({ sha, actions }: { sha: string; actions?: (detail: CommitDetail) => ReactNode }) {
   const t = useT();
-  const detail = useApi<CommitDetail>(`/api/commit?sha=${sha}`);
+  const detail = useApi("GET /api/commit", { sha });
   if (detail.error) return <ErrorNote error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Loading />;
   return (

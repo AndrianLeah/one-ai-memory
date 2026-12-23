@@ -6,7 +6,6 @@ export const setupJa: Record<keyof typeof setupIt, string> = {
   "setup.documentTitle": "セットアップ · One AI Memory",
   "setup.top.duration": "セットアップ · 約3分",
   "setup.top.language": "表示言語",
-  "setup.newTab": "（新しいタブで開きます）",
   "setup.eyebrow": "ステップ {n} / 4",
 
   // ---- the rail on the left

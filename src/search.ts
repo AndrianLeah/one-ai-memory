@@ -1,18 +1,14 @@
 /** Accent- and case-insensitive keyword search over the memory files. */
 
-import { MemoryError } from "./guard.ts";
-import { LAYOUTS } from "./layouts.ts";
+import { MemoryError } from "./errors.ts";
 import { remembered } from "./memo.ts";
+import { clip, fold, headingOf, isThematicBreak, plainText, splitLines, weightOf, withoutMarker } from "./text.ts";
+import { isStatusHeading } from "./vocabulary.ts";
 
 export interface SearchHit {
   path: string;
   score: number;
   snippet: string;
-}
-
-/** Lowercase and strip diacritics, so "perche" finds "perché". */
-export function fold(text: string): string {
-  return text.normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase();
 }
 
 /**
@@ -37,7 +33,7 @@ export function queryTerms(query: string): string[] {
     ...new Set(
       fold(query)
         .split(/[^\p{L}\p{N}]+/u)
-        .filter((t) => t.length >= 2),
+        .filter((t) => weightOf(t) >= 2), // one character is a word in Chinese, Japanese and Korean, and only there
     ),
   ];
   // A query made only of such words ("il", "the who") is searched as written.
@@ -47,7 +43,7 @@ export function queryTerms(query: string): string[] {
 
 /** First Markdown heading, or else the first non-empty line. */
 export const titleOf = remembered((content: string): string => {
-  const lines = content.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = splitLines(content).map((l) => l.trim()).filter(Boolean);
   const heading = lines.find((l) => /^#{1,6}\s/.test(l));
   return (heading ?? lines[0] ?? "").replace(/^#{1,6}\s+/, "").slice(0, 100);
 });
@@ -62,19 +58,8 @@ function rememberedPerMax<T>(of: (text: string, max: number) => T): (text: strin
   };
 }
 
-/**
- * Text without Markdown's emphasis and code marks: asterisks and backticks go, an
- * underscore goes only where it opens or closes emphasis ("_logs_"), never inside a
- * word ("memory_append", "snake_case").
- */
-export function stripMarkup(text: string): string {
-  return text.replace(/[*`]/g, "").replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "");
-}
-
-const plainLine = (line: string) =>
-  stripMarkup(line.replace(/^\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, "").replace(/^\d{4}-\d{2}-\d{2}\s*[:·-]\s*/, ""))
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .trim();
+/** A list item or a paragraph as plain text, without the date it starts with. */
+const lineText = (line: string) => plainText(withoutMarker(line).replace(/^\d{4}-\d{2}-\d{2}\s*[:·-]\s*/, ""));
 
 /** The one line under a note's title that says what it is, when it has one. */
 export function summaryOf(content: string, max = 140): string | null {
@@ -82,25 +67,16 @@ export function summaryOf(content: string, max = 140): string | null {
 }
 
 const summaries = rememberedPerMax((content: string, max: number): string | null => {
-  const lines = content.split(/\r?\n/);
+  const lines = splitLines(content);
   const title = lines.findIndex((l) => /^#\s/.test(l));
   if (title < 0) return null;
   for (const line of lines.slice(title + 1)) {
-    if (!line.trim()) continue;
-    if (/^(?:#{1,6}\s|[-*+>|]|\d+\.\s|```)/.test(line.trim())) return null;
-    const text = plainLine(line);
-    return text ? (text.length > max ? `${text.slice(0, max - 1)}…` : text) : null;
+    if (!line.trim() || isThematicBreak(line)) continue;
+    if (/^(?:#{1,6}\s|[-*+]\s|[>|]|\d+[.)]\s|```|~~~)/.test(line.trim())) return null;
+    return clip(lineText(line), max) || null;
   }
   return null;
 });
-
-/** A "Status" heading, in any language the memory can be written in. */
-const STATUS = new RegExp(
-  `^##\\s+(?:${[...new Set(Object.values(LAYOUTS).map((layout) => layout.headings.status))]
-    .map((title) => title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("|")})(?![\\p{L}\\p{N}])`,
-  "iu",
-);
 
 /** The first line of a note's Status section ("## Status", "## Stato"), for the library. */
 export function statusOf(content: string, max = 90): string | null {
@@ -108,14 +84,17 @@ export function statusOf(content: string, max = 90): string | null {
 }
 
 const statuses = rememberedPerMax((content: string, max: number): string | null => {
-  const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((l) => STATUS.test(l));
+  const lines = splitLines(content);
+  const start = lines.findIndex((l) => {
+    const heading = headingOf(l);
+    return heading?.depth === 2 && isStatusHeading(heading.title);
+  });
   if (start < 0) return null;
   for (const line of lines.slice(start + 1)) {
     if (/^#{1,2}\s/.test(line)) return null;
-    if (!line.trim() || /^#{3,6}\s/.test(line) || /^>/.test(line.trim())) continue;
-    const text = plainLine(line);
-    if (text) return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+    if (!line.trim() || isThematicBreak(line) || /^#{3,6}\s/.test(line) || /^>/.test(line.trim())) continue;
+    const text = lineText(line);
+    if (text) return clip(text, max);
   }
   return null;
 });
@@ -141,8 +120,8 @@ const bitCount = (mask: number) => {
  * line's terms are found once, as bits, instead of folding and joining every window.
  */
 function snippetFor(content: string, body: string, terms: string[], maxLength: number): string {
-  const lines = content.split(/\r?\n/);
-  let folded = body.split(/\r?\n/);
+  const lines = splitLines(content);
+  let folded = splitLines(body);
   if (folded.length !== lines.length) folded = lines.map(fold);
   const masks = new Uint16Array(lines.length + 2); // padded: masks[i + 1] is line i
   for (let i = 0; i < folded.length; i++) {
@@ -164,8 +143,7 @@ function snippetFor(content: string, body: string, terms: string[], maxLength: n
     }
   }
   if (best === -1) return "";
-  const around = lines.slice(Math.max(0, best - 1), best + 2).join(" ").replace(/\s+/g, " ").trim();
-  return around.length > maxLength ? `${around.slice(0, maxLength - 1)}…` : around;
+  return clip(lines.slice(Math.max(0, best - 1), best + 2).join(" ").replace(/\s+/g, " ").trim(), maxLength);
 }
 
 export function searchFiles(

@@ -7,56 +7,31 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { fromUtf8, gitBlobSha, gunzipAtMost, readAtMost, TooLargeError, utf8 } from "../src/bytes.ts";
+import { buildBundle } from "../scripts/bundle.ts";
+import { fromUtf8, gitBlobSha, gunzipAtMost, readAtMost, sha256Hex, TooLargeError, utf8 } from "../src/bytes.ts";
 import { forgetTokens, type Installation, readInstallation, writeInstallation } from "../src/config.ts";
 import { SERVER_VERSION } from "../src/mcp.ts";
-import { forgetAppChecks, handleSetup } from "../src/setup.ts";
-import {
-  checkWranglerFormat,
-  isManagedPath,
-  isSafePath,
-  mergeWrangler,
-  parseWrangler,
-  pickCopy,
-  RELEASE_FILE,
-  sha256Hex,
-  stripJsonc,
-  wranglerValues,
-} from "../src/update.ts";
-import {
-  checkForUpdates,
-  compareVersions,
-  forgetUpdateCheck,
-  isVersion,
-  parseManifest,
-  parseVersion,
-  readPending,
-  VERSION,
-  VERSION_URL,
-  versionState,
-} from "../src/version.ts";
-import { createSession, handleWeb, type WebEnv } from "../src/web.ts";
-import { buildTar, type FakeApp, FakeCodeRepo, FakeGitHub, FakeKV, gzip } from "./helpers.ts";
+import { compareVersions, isManagedPath, isSafePath, isVersion, parseVersion, RELEASE_FILE } from "../src/release-format.ts";
+import { forgetAppChecks, handleSetup } from "../src/setup/index.ts";
+import { checkForUpdates, forgetUpdateCheck } from "../src/update/check.ts";
+import { pickCopy } from "../src/update/copies.ts";
+import { parseManifest } from "../src/update/manifest.ts";
+import { readPending } from "../src/update/pending.ts";
+import { versionStatus } from "../src/update/status.ts";
+import { checkWranglerFormat, mergeWrangler, parseWrangler, stripJsonc, wranglerValues } from "../src/update/wrangler.ts";
+import { VERSION, VERSION_URL } from "../src/version.ts";
+import type { WebEnv } from "../src/env.ts";
+import { createSession } from "../src/session.ts";
+import { handleWeb } from "../src/web/index.ts";
+import { appKeyPair, buildTar, type FakeApp, FakeCodeRepo, FakeGitHub, FakeKV, gzip, type InstalledFakeRepo } from "./helpers.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const BASE = "https://one-ai-memory.me.workers.dev";
 const COPY = "me/one-ai-memory";
-const { privateKey: PEM, publicKey: PUBLIC_PEM } = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  privateKeyEncoding: { type: "pkcs1", format: "pem" },
-  publicKeyEncoding: { type: "spki", format: "pem" },
-});
-const publicKey = await crypto.subtle.importKey(
-  "spki",
-  Uint8Array.from(atob(PUBLIC_PEM.replace(/-----[A-Z ]+-----|\s+/g, "")), (c) => c.charCodeAt(0)),
-  { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-  false,
-  ["verify"],
-);
+const { pem: PEM, publicKey } = await appKeyPair();
 
 /** Versions relative to this one, so the tests keep working after a release. */
 const bump = (by: number) => {
@@ -214,7 +189,7 @@ interface BuiltBundle {
   sha256: string;
 }
 
-/** A release bundle, like scripts/bundle.mjs makes it: the release json first, then the files, no top-level folder. */
+/** A release bundle, like scripts/bundle.ts makes it: the release json first, then the files, no top-level folder. */
 async function makeBundle(
   version: string,
   files: Record<string, string | Uint8Array>,
@@ -369,10 +344,10 @@ describe("versions", () => {
     const rt = { mode: "wizard" as const, installation: await readInstallation(kv) };
 
     // Updated to NEXT before GitHub Pages lists it: the list is read again, and NEXT is the latest known.
-    const early = await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    const early = await versionStatus(kv, rt, "en", github.fetch, { current: NEXT });
     assert.deepEqual([early.current, early.latest, early.behind, versionFetches()], [NEXT, NEXT, false, 2]);
     forgetUpdateCheck(); // a new isolate: the list in KV was read by NEXT, so it holds
-    await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    await versionStatus(kv, rt, "en", github.fetch, { current: NEXT });
     assert.equal(versionFetches(), 2);
 
     // A list cached before checks named their version is read again.
@@ -381,7 +356,7 @@ describe("versions", () => {
     kv.data.set("update-check:v1", JSON.stringify(stored));
     forgetUpdateCheck();
     publish({ entry: releaseEntry(NEXT, "a".repeat(64)) }, { entry: releaseEntry(VERSION, "c".repeat(64)) });
-    const listed = await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    const listed = await versionStatus(kv, rt, "en", github.fetch, { current: NEXT });
     assert.deepEqual([listed.latest, listed.behind, versionFetches()], [NEXT, false, 3]);
   });
 
@@ -487,7 +462,7 @@ describe("versions", () => {
 });
 
 describe("the owner's copy of the project", () => {
-  async function atRepoStep(repos: Array<{ full_name: string; private: boolean; default_branch: string }>): Promise<void> {
+  async function atRepoStep(repos: InstalledFakeRepo[]): Promise<void> {
     app.installations.get(7)!.repos = repos;
     await writeInstallation(kv, { origin: BASE, lang: "en", createdAt: "2026-12-01T00:00:00Z", app: appCredentials(), owner: { id: "42", login: "me" } });
   }
@@ -976,18 +951,9 @@ describe("one-click update", () => {
 
 // ---- end to end ------------------------------------------------------------------------------
 
-/** scripts/bundle.mjs, as the release script uses it. */
-type BuildBundle = (options: { version: string; cwd: string; earlierRefs?: string[]; overrides?: Record<string, Uint8Array> }) => {
-  bytes: Uint8Array;
-  sha256: string;
-  manifest: { version: string; files: Record<string, { sha: string; mode: string }>; removed: string[] };
-  files: Array<{ path: string; mode: string; sha: string; bytes: Uint8Array }>;
-};
-
 describe("end to end", () => {
   it("links the owner's copy, then updates it to a release bundle built from this repository's HEAD", async (t) => {
     if (spawnSync("git", ["rev-parse", "--verify", "HEAD"], { cwd: ROOT }).status !== 0) return t.skip("not a git checkout");
-    const { buildBundle } = (await import("../scripts/bundle.mjs")) as { buildBundle: BuildBundle };
     const gitBytes = (...args: string[]) => new Uint8Array(spawnSync("git", args, { cwd: ROOT, maxBuffer: 1 << 26 }).stdout);
 
     // ---- the release: HEAD's managed files, as `npm run release` packs them ----
@@ -1102,7 +1068,7 @@ describe("end to end", () => {
 
     // Published: the Worker runs the new version, the update is no longer pending, nothing newer is out.
     const rt = { mode: "wizard" as const, installation: await readInstallation(kv) };
-    const deployed = await versionState(kv, rt, "en", github.fetch, { current: NEXT });
+    const deployed = await versionStatus(kv, rt, "en", github.fetch, { current: NEXT });
     assert.deepEqual([deployed.current, deployed.behind, deployed.releases, deployed.pending], [NEXT, false, [], null]);
     assert.equal(kv.data.has("update-pending:v1"), false);
   });

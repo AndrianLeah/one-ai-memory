@@ -6,17 +6,17 @@
  * commit ("via: <name> · <client>"). Commits made before keep the old name.
  */
 
-import type { AppKV, CacheKV } from "./store.ts";
+import { type AppKV, type CacheKV, forgetStored, readStored, writeStored } from "./kv.ts";
 
 /** Same limit as the consent page. */
 export const MAX_NAME = 40;
 
 const key = (connectionId: string) => `connection-name:v1:${connectionId}`;
 
-export async function readName(kv: CacheKV | undefined, connectionId: string | undefined): Promise<string | null> {
-  if (!kv || !connectionId) return null;
+export async function readName(kv: CacheKV, connectionId: string | undefined): Promise<string | null> {
+  if (!connectionId) return null;
   try {
-    const value = (await kv.get(key(connectionId), "json")) as { name?: unknown } | null;
+    const value = (await readStored(kv, key(connectionId))) as { name?: unknown } | null;
     return typeof value?.name === "string" && value.name ? value.name : null;
   } catch {
     return null; // the original name still works
@@ -24,9 +24,9 @@ export async function readName(kv: CacheKV | undefined, connectionId: string | u
 }
 
 export async function saveName(kv: AppKV, connectionId: string, name: string): Promise<void> {
-  await kv.put(key(connectionId), JSON.stringify({ name }));
+  await writeStored(kv, key(connectionId), { name });
 }
 
 export async function forgetName(kv: AppKV, connectionId: string): Promise<void> {
-  await kv.delete(key(connectionId));
+  await forgetStored(kv, key(connectionId));
 }

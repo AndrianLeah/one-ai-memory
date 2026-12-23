@@ -1,11 +1,12 @@
-/** Brazilian Portuguese texts for the server's pages and errors: the keys of src/i18n.ts, without the commit subjects. */
-import type { ServerMessages } from "../i18n.ts";
+/** Brazilian Portuguese texts for the server's pages and errors, commit subjects included. */
+
+import type { ServerMessages } from "./it.ts";
 
 export const pt: ServerMessages = {
   // API errors
   notFound: "Não encontrado.",
   signIn: "Entre para continuar.",
-  conflict: "A nota mudou nesse meio tempo, talvez um assistente a tenha atualizado. Recarregue e tente de novo.",
+  conflict: "A nota mudou nesse meio tempo, talvez um assistente a tenha atualizado. Confira e tente de novo.",
   unexpected: "Erro inesperado do servidor. Tente de novo em instantes.",
   crossSite: "Pedido recusado: as alterações só podem vir deste app.",
   badFormat: "Formato de pedido inválido.",
@@ -15,6 +16,7 @@ export const pt: ServerMessages = {
   proposalChanged: "A proposta mudou ou já foi tratada. Recarregue a página.",
   noteMissing: "Esta nota não existe, ou foi excluída.",
   noteExists: "Já existe uma nota com este caminho.",
+  noteUnread: "“{path}” está na memória, mas este servidor não a lê: passa de 195 KB, ou é um link para outro arquivo. Nada foi salvo: altere-a no GitHub.",
   noteGone: "A nota não existe mais: talvez tenha sido excluída.",
   ruleInProposals: "Uma regra não pode ir no arquivo de propostas.",
   ruleEmpty: "A regra está vazia.",
@@ -31,6 +33,14 @@ export const pt: ServerMessages = {
   notReady: "A memória ainda não está pronta: termine a configuração.",
   githubRefused:
     "O GitHub não dá mais acesso à memória: o GitHub App pode ter sido suspenso, desinstalado ou excluído. Verifique github.com/settings/installations.",
+  tooBig: "A nota ficaria com {size}: o limite é {max}. Divida-a em notas menores.",
+  changeMissing: "Esta alteração não está no histórico da memória.",
+  githubTokenRefused: "O GitHub não aceita mais o GITHUB_TOKEN: ele pode ter expirado ou não ver mais a memória. Crie um novo e configure-o de novo.",
+  githubBusy: "O GitHub está limitando as solicitações. Tente de novo em alguns minutos.",
+  memoryMissing: "O GitHub não encontra a memória ({repo}, branch {branch}): ela pode ter sido renomeada, excluída ou removida do GitHub App.",
+  memoryEmpty: "O repositório da memória ({repo}) está vazio: crie uma primeira nota, por exemplo context.md.",
+  storageFailed: "Os dados do servidor (Cloudflare KV) não estão disponíveis agora: uma falha ou o limite diário do plano gratuito. Nada foi perdido: tente de novo mais tarde.",
+  signInNotConfirmed: "O GitHub não confirmou o login ({reason}). Tente de novo.",
   settingsInvalid: "Configurações inválidas.",
   settingsTooMany: "No máximo {max} caminhos protegidos.",
   settingsBadPath: "Caminho inválido: “{path}”. Use, por exemplo, context.md ou rules/.",
@@ -70,7 +80,9 @@ export const pt: ServerMessages = {
   setupSeed: "Preparar a memória",
   setupProfile: "Apresentação feita na instalação",
   signInFailed: "Falha no login com o GitHub",
-  invalidRequest: "Pedido inválido",
+  invalidRequestTitle: "Pedido inválido",
+  unavailable: "A memória não está disponível",
+  profileWritten: "O context.md já contém outra coisa, escrita depois do início da configuração. Pule esta etapa: você poderá editá-lo no app.",
   retryConnector: "Tente conectar de novo pelo app.",
   appUnverifiable: "Não foi possível verificar o app",
   appUnverifiableText: "Não foi possível ler os dados do app que pede acesso.",

@@ -1,14 +1,14 @@
 /**
  * Signing in with GitHub, shared by the two sign-ins: connecting an assistant
- * (src/auth.ts) and opening the web interface (src/web.ts). Only the public
+ * (src/auth.ts) and opening the web interface (src/session.ts). Only the public
  * profile is read, to compare the numeric user id with the owner's; the
  * GitHub token is revoked right after. The client is the GitHub App the
  * setup wizard created, or the OAuth App of a manual setup.
  */
 
-const USER_AGENT = "one-ai-memory";
-
-export class SignInError extends Error {}
+import { sha256, toBase64Url } from "./bytes.ts";
+import { SignInError } from "./errors.ts";
+import { GITHUB_API, type GithubFetch, githubHeaders, USER_AGENT } from "./github.ts";
 
 /** The OAuth client used for "sign in with GitHub". */
 export interface OAuthClient {
@@ -28,8 +28,33 @@ export async function githubAuthorizeUrl(client: OAuthClient, redirectUri: strin
   return github.toString();
 }
 
-export async function exchangeCode(client: OAuthClient, code: string, verifier: string, redirectUri: string): Promise<string> {
-  const response = await fetch("https://github.com/login/oauth/access_token", {
+/** What GitHub sent back, and what the sign-in started with. */
+export interface SignInAnswer {
+  code: string;
+  verifier: string;
+  redirectUri: string;
+}
+
+/**
+ * The account that signed in: the code is exchanged for a token, used once to read the profile, then
+ * revoked. The revocation is best effort; `later` keeps it out of the answer's way when given.
+ */
+export async function githubAccount(
+  client: OAuthClient,
+  answer: SignInAnswer,
+  fetchImpl: GithubFetch,
+  later?: (work: Promise<unknown>) => void,
+): Promise<{ id: string; login: string }> {
+  const token = await exchangeCode(client, answer, fetchImpl);
+  const user = await profile(token, fetchImpl);
+  const revoked = revoke(client, token, fetchImpl);
+  if (later) later(revoked);
+  else await revoked;
+  return user;
+}
+
+async function exchangeCode(client: OAuthClient, { code, verifier, redirectUri }: SignInAnswer, fetchImpl: GithubFetch): Promise<string> {
+  const response = await fetchImpl("https://github.com/login/oauth/access_token", {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json", "User-Agent": USER_AGENT },
     body: JSON.stringify({
@@ -41,33 +66,23 @@ export async function exchangeCode(client: OAuthClient, code: string, verifier: 
     }),
   });
   const body = (await response.json().catch(() => ({}))) as { access_token?: string; error?: string };
-  if (!response.ok || !body.access_token) {
-    throw new SignInError(`GitHub did not confirm the sign-in (${body.error ?? response.status}).`);
-  }
+  if (!response.ok || !body.access_token) throw new SignInError(body.error ?? String(response.status));
   return body.access_token;
 }
 
-export async function fetchGithubUser(token: string): Promise<{ id: number; login: string }> {
-  const response = await fetch("https://api.github.com/user", {
-    headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "User-Agent": USER_AGENT },
-  });
-  if (!response.ok) throw new SignInError(`GitHub did not return the profile (${response.status}).`);
+async function profile(token: string, fetchImpl: GithubFetch): Promise<{ id: string; login: string }> {
+  const response = await fetchImpl(`${GITHUB_API}/user`, { headers: githubHeaders(token) });
+  if (!response.ok) throw new SignInError(`profile: ${response.status}`);
   const user = (await response.json()) as { id?: number; login?: string };
-  if (typeof user.id !== "number" || !user.login) throw new SignInError("Unexpected GitHub profile.");
-  return { id: user.id, login: user.login };
+  if (typeof user.id !== "number" || !user.login) throw new SignInError("profile");
+  return { id: String(user.id), login: user.login };
 }
 
-/** Best effort: the token was only needed to read the user id. */
-export async function revokeGithubToken(client: OAuthClient, token: string): Promise<void> {
+async function revoke(client: OAuthClient, token: string, fetchImpl: GithubFetch): Promise<void> {
   try {
-    await fetch(`https://api.github.com/applications/${encodeURIComponent(client.clientId)}/token`, {
+    await fetchImpl(`${GITHUB_API}/applications/${encodeURIComponent(client.clientId)}/token`, {
       method: "DELETE",
-      headers: {
-        Authorization: `Basic ${btoa(`${client.clientId}:${client.clientSecret}`)}`,
-        Accept: "application/vnd.github+json",
-        "Content-Type": "application/json",
-        "User-Agent": USER_AGENT,
-      },
+      headers: githubHeaders(null, { Authorization: `Basic ${btoa(`${client.clientId}:${client.clientSecret}`)}`, "Content-Type": "application/json" }),
       body: JSON.stringify({ access_token: token }),
     });
   } catch (error) {
@@ -75,14 +90,4 @@ export async function revokeGithubToken(client: OAuthClient, token: string): Pro
   }
 }
 
-function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export function randomToken(): string {
-  return base64Url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-async function pkceChallenge(verifier: string): Promise<string> {
-  return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
-}
+const pkceChallenge = async (verifier: string): Promise<string> => toBase64Url(await sha256(verifier));

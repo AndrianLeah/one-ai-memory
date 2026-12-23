@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fromBase64, gitBlobSha, toBase64, utf8 } from "../src/bytes.ts";
-import { findSecret, MemoryError, normalizePath, normalizePrefix, oneLine } from "../src/guard.ts";
+import { MemoryError } from "../src/errors.ts";
+import { findSecret, normalizePath, normalizePrefix } from "../src/guard.ts";
+import { healthOf, importLines } from "../src/health.ts";
 import { remembered } from "../src/memo.ts";
-import { fold, queryTerms, searchFiles, statusOf, stripMarkup, summaryOf, titleOf } from "../src/search.ts";
+import { queryTerms, searchFiles, statusOf, summaryOf, titleOf } from "../src/search.ts";
 import { parseTar, readTarGz } from "../src/tar.ts";
 import { calledTools } from "../src/mcp.ts";
-import { stripJsonc } from "../src/update.ts";
+import { fold, oneLine, stripMarkup } from "../src/text.ts";
+import { stripJsonc } from "../src/update/wrangler.ts";
 import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
 import { agentsMd, CLIENTS, clientById, GROUPS, isClientId, onboardMessage, placesOf, type Translate } from "../web/src/clients.ts";
 import { connectEn } from "../web/src/i18n/messages/connect.en.ts";
@@ -66,12 +69,43 @@ describe("findSecret", () => {
     assert.equal(findSecret("La password è nel password manager (Bitwarden)."), null);
     assert.equal(findSecret("Usiamo sk-learn per i modelli e la chiave API sta in 1Password."), null);
   });
+  it("spots them in languages written without spaces, and in compound words", () => {
+    for (const text of ["제 카드 번호는 4111 1111 1111 1111입니다", "カード番号は4111 1111 1111 1111です", "卡号4111111111111111"]) {
+      assert.equal(findSecret(text), "a payment card number", text);
+    }
+    for (const text of ["路由器密码：admin1234", "Wi-Fiのパスワード：hunter2xyz", "와이파이비밀번호: hunter2xyz", "Datenbankpasswort: hunter2xyz", "mypassword=hunter2xyz"]) {
+      assert.equal(findSecret(text), "a password", text);
+    }
+    for (const text of ["Resenha: filme2024 muito bom", "cpwd: hunter2xyz", "1Password: cassaforte2 di famiglia"]) assert.equal(findSecret(text), null, text);
+  });
+  it("reads a long line of capitals and digits in one pass", () => {
+    const started = performance.now();
+    assert.equal(findSecret(`AB12 ${"3F4C 00FF ".repeat(19_000)}`), null);
+    assert.ok(performance.now() - started < 1_500, "every start of a possible IBAN must not read the whole line");
+  });
   it("spots sensitive personal data, verified by checksum", () => {
     assert.equal(findSecret("carta 4111 1111 1111 1111 scade 12/28"), "a payment card number");
     assert.equal(findSecret("carta 4111-1111-1111-1111"), "a payment card number");
     assert.equal(findSecret("IBAN: IT60 X054 2811 1010 0000 0123 456"), "an IBAN");
     assert.equal(findSecret("GB82WEST12345698765432"), "an IBAN");
     assert.equal(findSecret("CF RSSMRA85T10A562S"), "an Italian tax code (codice fiscale)");
+  });
+  it("spots them followed by what usually comes next", () => {
+    assert.equal(findSecret("4111 1111 1111 1111 12/28 123"), "a payment card number");
+    assert.equal(findSecret("4111 1111 1111 1111 123"), "a payment card number");
+    assert.equal(findSecret("card 5555555555554444 737"), "a payment card number");
+    assert.equal(findSecret("2223 0031 2200 3222"), "a payment card number", "a Mastercard of the 2 series");
+    assert.equal(findSecret("3782 822463 10005"), "a payment card number", "an American Express");
+    assert.equal(findSecret("IBAN IT60X0542811101000000123456 BIC UNCRITMM"), "an IBAN");
+    assert.equal(findSecret("IBAN IT60 X054 2811 1010 0000 0123 456 UNCRITMM"), "an IBAN");
+  });
+  it("tells a password from where it is kept", () => {
+    for (const text of ["DB_PASSWORD=hunter2xyz", "**Password:** hunter2xyz", "| Password | hunter2xyz |", 'password = "hunter2xyz"', "Password：hunter2xyz"]) {
+      assert.equal(findSecret(text), "a password", text);
+    }
+    for (const text of ["Password: 1Password", "Password: in 1Password", "pwd: /home/andrian2", "pwd: C:/Users/me2", "Password: TODO", "The password policy: 12characters"]) {
+      assert.equal(findSecret(text), null, text);
+    }
   });
   it("does not flag look-alikes that fail the checksum", () => {
     assert.equal(findSecret("ordine 4111 1111 1111 1112"), null); // Luhn fails
@@ -103,6 +137,7 @@ describe("search", () => {
     assert.deepEqual(queryTerms("in che lingua devo rispondere?"), ["lingua", "devo", "rispondere"]);
     assert.deepEqual(queryTerms("what is the status of the tuner"), ["status", "tuner"]);
     assert.deepEqual(queryTerms("the who"), ["the", "who"]);
+    assert.deepEqual(queryTerms("새 집 a"), ["새", "집"], "one syllable or character is a word where a letter is not");
     // "per" and "le" no longer make the plants' note match a question about the tuner.
     assert.deepEqual(searchFiles(files, "precisione per le chitarre?").map((h) => h.path), ["progetti/string-tuner.md"]);
   });
@@ -161,16 +196,19 @@ describe("tar", () => {
         { path: "root/a.md", bytes: utf8("A") },
         { path: `root/${long}`, bytes: utf8("lungo") },
         { path: "root/empty.md", bytes: new Uint8Array() },
+        { path: "root/folder/", bytes: new Uint8Array(), type: "5" },
+        { path: "root/link.md", bytes: new Uint8Array(), type: "2" },
       ],
       "commit-id",
     );
     const entries = await readTarGz(new Blob([await gzip(tar)]).stream());
     assert.deepEqual(
-      entries.map((e) => [e.path, new TextDecoder().decode(e.bytes)]),
+      entries.map((e) => [e.path, new TextDecoder().decode(e.bytes), e.link]),
       [
-        ["root/a.md", "A"],
-        [`root/${long}`, "lungo"],
-        ["root/empty.md", ""],
+        ["root/a.md", "A", false],
+        [`root/${long}`, "lungo", false],
+        ["root/empty.md", "", false],
+        ["root/link.md", "", true],
       ],
     );
   });
@@ -185,6 +223,41 @@ describe("note summaries and statuses", () => {
     assert.equal(stripMarkup("Use `memory_append` for _logs_ and **notes**, not snake_case __bold__."), "Use memory_append for logs and notes, not snake_case bold.");
     assert.equal(summaryOf("# Lessons\n\nAdded with memory_append; each one is *short*.\n"), "Added with memory_append; each one is short.");
     assert.equal(statusOf("# P\n\n## Status\n\n- 2026-12-04: the `npm_config` fix is in\n"), "the npm_config fix is in");
+  });
+});
+
+describe("what needs care in a memory", () => {
+  const issues = (content: string) =>
+    healthOf({ "projects/a.md": { content }, "projects/b.md": { content: "# B\n\nA project." } }, {}, { context: 30_000, index: 400 }).map((issue) => issue.kind);
+
+  it("counts a summary that starts with bold words", () => {
+    assert.equal(summaryOf("# Budget\n\n**Budget app** for the family.\n"), "Budget app for the family.");
+    assert.equal(summaryOf("# Budget\n\n* an item\n"), null);
+    assert.equal(summaryOf("# Budget\n\n---\n\nThe family's money.\n"), "The family's money.", "a horizontal rule says nothing");
+    assert.equal(statusOf("# P\n\n## Status\n\n***\n\nIn use.\n"), "In use.");
+    assert.deepEqual(issues("# A\n\n**Budget app** for the family.\n"), []);
+  });
+
+  it("does not follow links written as code", () => {
+    assert.deepEqual(issues("# A\n\nLinks look like `[Name](projects/name.md)`.\n\n```md\n[Other](projects/other.md)\n```\n\nSee [B](projects/b.md).\n"), []);
+    assert.deepEqual(issues("# A\n\nSee [C](projects/c.md).\n"), ["brokenLink"]);
+  });
+});
+
+describe("memories pasted from another assistant", () => {
+  it("takes short ones of languages written with few characters", () => {
+    assert.deepEqual(importLines("- 我叫小明\n- 住在东京\n- 猫が好き\n- 비건이에요\n- ok\n").lines, ["我叫小明", "住在东京", "猫が好き", "비건이에요"]);
+  });
+
+  it("says how many lines it left out", () => {
+    const pasted = [...Array.from({ length: 12 }, (_, i) => `- Memory number ${i}`), "- ok", `- ${"long ".repeat(200)}`].join("\n");
+    const { lines, skipped } = importLines(pasted, 10);
+    assert.equal(lines.length, 10);
+    assert.equal(skipped, 4, "two over the limit, one too short, one too long");
+  });
+
+  it("goes on after a line of code with its own closing marks", () => {
+    assert.deepEqual(importLines("```npm install```\n- Prefers pnpm to npm\n").lines.at(-1), "Prefers pnpm to npm");
   });
 });
 

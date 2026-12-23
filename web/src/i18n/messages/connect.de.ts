@@ -24,7 +24,6 @@ export const connectDe: Record<keyof typeof connectIt, string> = {
   "connect.copy": "Kopieren",
   "connect.copied": "Kopiert",
   "connect.copyFailed": "Kopieren nicht möglich: Der Text ist markiert, du kannst ihn selbst kopieren.",
-  "connect.newTab": "(öffnet in einem neuen Tab)",
   "connect.manual": "Lieber von Hand?",
   "connect.open": "{app} mit allem ausgefüllt öffnen",
   "connect.openText": "Name und Adresse des Gedächtnisses stehen schon drin: Drück „{button}“.",

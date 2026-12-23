@@ -4,12 +4,13 @@
  */
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { MESSAGES } from "../src/i18n.ts";
 import { MEMORY_LANGS } from "../src/layouts.ts";
+import { LANGUAGES } from "../web/src/i18n/translate.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const WEB = join(ROOT, "web", "src", "i18n", "messages");
@@ -70,15 +71,13 @@ describe("translations keep the keys and placeholders", () => {
 
 describe("every translated language is registered", () => {
   it("in the interface's language list", () => {
-    const index = readFileSync(join(ROOT, "web", "src", "i18n", "index.ts"), "utf8");
-    const listed = [...index.matchAll(/\{ code: "(\w+)", name: /g)].map((match) => match[1]!);
-    assert.deepEqual([...listed].sort(), ["it", ...webCodes].sort());
+    assert.deepEqual(LANGUAGES.map((language) => language.code).sort(), ["it", ...webCodes].sort());
   });
 
   it("on the server and for the memory, with the interface's languages", () => {
-    assert.deepEqual([...Object.keys(MESSAGES)].sort(), ["en", "it", ...serverCodes].sort());
+    assert.deepEqual(Object.keys(MESSAGES).sort(), [...serverCodes].sort());
     assert.deepEqual([...MEMORY_LANGS].sort(), ["it", ...webCodes].sort());
-    assert.deepEqual(["en", ...serverCodes].sort(), [...webCodes].sort());
+    assert.deepEqual([...serverCodes].sort(), ["it", ...webCodes].sort());
   });
 });
 
