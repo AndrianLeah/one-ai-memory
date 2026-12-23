@@ -54,6 +54,10 @@ describe("the project's rules", () => {
     assert.deepEqual(found(server, quoted, ["src/layouts.ts", "src/memory/", "src/messages/"]), []);
   });
 
+  it("reads a request or an answer once, and never copies it", () => {
+    assert.deepEqual(found([...everything, ...sources("test")], /\.(clone|tee)\(\)/), []);
+  });
+
   it("calls GitHub's API through src/github.ts", () => {
     assert.deepEqual(found(everything, /api\.github\.com/, ["src/github.ts"]), []);
   });

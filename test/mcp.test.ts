@@ -10,6 +10,7 @@ import { saveAccess } from "../src/access.ts";
 import type { AuthProps } from "../src/env.ts";
 import { handleMcp, type McpEnv } from "../src/mcp.ts";
 import { isProtected, parseProtectedPaths } from "../src/protection.ts";
+import { readUsage } from "../src/usage.ts";
 import { callTool as call, FakeGitHub, FakeKV, mcpClient } from "./helpers.ts";
 
 const READ = ["memory:read"];
@@ -33,7 +34,43 @@ beforeEach(() => {
 const connect = (scope: string[], who: AuthProps = props): Promise<Client> =>
   mcpClient((request) => handleMcp(request, env, { props: who, scope }, { fetch: github.fetch }));
 
+/** A request as it arrives, without a client that writes it. */
+const post = (body: string | ReadableStream, who: AuthProps = props): Promise<Response> => {
+  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  const request = new Request("https://memory.test/mcp", { method: "POST", headers, body, duplex: "half" } as RequestInit);
+  return handleMcp(request, env, { props: who, scope: READ }, { fetch: github.fetch });
+};
+
 const versionOf = (text: string) => /version: ([0-9a-f]{40})/.exec(text)?.[1] ?? "";
+
+describe("the body of a request to /mcp", () => {
+  it("is refused over 4 MB without being read to the end", async () => {
+    const chunk = new TextEncoder().encode(" ".repeat(256 * 1024));
+    let sent = 0;
+    const endless = new ReadableStream({
+      pull(controller) {
+        if (sent >= 64) return controller.close();
+        sent++;
+        controller.enqueue(chunk);
+      },
+    });
+    const response = await post(endless);
+    assert.equal(response.status, 413);
+    assert.ok(sent <= 20, `${sent / 4} MB were read`);
+  });
+
+  it("is refused when it isn't JSON", async () => {
+    assert.equal((await post("not json")).status, 400);
+  });
+
+  it("counts in the usage every tool it calls, in order, also in a batch", async () => {
+    const calls = (name: string, id: number) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: name === "memory_search" ? { query: "chitarra" } : {} } });
+    const response = await post(JSON.stringify([calls("memory_search", 1), calls("memory_context", 2)]), { ...props, connectionId: "conn-1" });
+    assert.equal(response.status, 200);
+    const usage = await readUsage(kv, "conn-1");
+    assert.deepEqual(Object.values(usage?.chats ?? {}), [{ chats: 1, loaded: 1, first: 0, saved: 0 }]);
+  });
+});
 
 describe("MCP server", () => {
   it("exposes only read tools to a read-only connection", async () => {

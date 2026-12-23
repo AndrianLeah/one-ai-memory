@@ -319,14 +319,11 @@ describe("connection usage and chats", () => {
     assert.deepEqual(chatsOver(undefined, 14, t0), { chats: 0, loaded: 0, first: 0, saved: 0 });
   });
 
-  it("reads which tools a request calls, in a single message or a batch", async () => {
-    const post = (body: string) => new Request("https://memory.test/mcp", { method: "POST", body });
-    const call = (id: number, name: string) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: {} } });
-    assert.deepEqual(await calledTools(post(JSON.stringify(call(1, "memory_context")))), ["memory_context"]);
-    const batch = [call(1, "memory_search"), { jsonrpc: "2.0", method: "notifications/initialized" }, call(2, "memory_read")];
-    assert.deepEqual(await calledTools(post(JSON.stringify(batch))), ["memory_search", "memory_read"]);
-    assert.deepEqual(await calledTools(post(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }))), []);
-    assert.deepEqual(await calledTools(post("not json")), []);
+  it("reads which tool a message calls, if it calls one", () => {
+    assert.deepEqual(calledTools({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "memory_context", arguments: {} } }), ["memory_context"]);
+    assert.deepEqual(calledTools({ jsonrpc: "2.0", id: 1, method: "tools/call" }), []);
+    assert.deepEqual(calledTools({ jsonrpc: "2.0", id: 1, method: "tools/list" }), []);
+    assert.deepEqual(calledTools({ jsonrpc: "2.0", id: 1, result: {} }), []);
   });
 });
 

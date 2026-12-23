@@ -114,6 +114,7 @@ Some mistakes were made in more than one place before they became rules. `test/r
 - **No word of the memory outside `src/layouts.ts`.** Ask `src/vocabulary.ts` what a path or a heading is: the answer holds in all nine languages.
 - **A failed read is not "nothing there".** KV goes through `readStored` and `writeStored` (`src/kv.ts`), which fail with words of their own; only caches that can be rebuilt call it directly.
 - **Several notes, one commit.** A change that touches more than one note goes through `store.commitFiles`: it lands whole or not at all.
+- **A request or an answer is read once**, never copied with `clone()`: a copy is read whole, past any size limit, and in Node 22.18 it can take the original's body with it.
 - **GitHub is called through `src/github.ts`**, and a repository is known by its number: names change.
 - **The interface imports from `src/` only modules that run anywhere:** `api-types`, `layouts`, `links`, `release-format`, `sections`, `text` and `vocabulary`.
 - **No `any`, no `@ts-ignore`, no two modules that import each other.**

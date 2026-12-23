@@ -6,6 +6,7 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { CfWorkerJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/cfworker";
 import { loadRuntime } from "./config.ts";
 import { connectionNow, TOKEN_CLIENT } from "./connections.ts";
@@ -107,8 +108,6 @@ async function answer(request: Request, env: McpEnv, { props, scope }: McpAuth, 
 
   const { connectionId, clientName } = props;
   const memory = openMemory(env, rt, options);
-  // Read before the transport takes the body: which tools this request calls, for the usage record.
-  const tools = await calledTools(request.clone());
   const [store, settings, semantic, now, layout] = await Promise.all([
     memory.store(),
     memory.settings(),
@@ -127,6 +126,9 @@ async function answer(request: Request, env: McpEnv, { props, scope }: McpAuth, 
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
   });
+  // For the usage record. The transport tells what it read: a copy of the request, read here, would be read whole, past the transport's size limit.
+  const tools: string[] = [];
+  transport.onmessage = (message) => void tools.push(...calledTools(message));
   await server.connect(transport);
   try {
     return await transport.handleRequest(request);
@@ -138,15 +140,7 @@ async function answer(request: Request, env: McpEnv, { props, scope }: McpAuth, 
   }
 }
 
-/** The tools a request calls, in order: one JSON-RPC message or a batch. Anything unreadable calls none. */
-export async function calledTools(request: Pick<Request, "json">): Promise<string[]> {
-  try {
-    const body: unknown = await request.json();
-    return (Array.isArray(body) ? body : [body]).flatMap((message) => {
-      const { method, params } = (message ?? {}) as { method?: unknown; params?: { name?: unknown } };
-      return method === "tools/call" && typeof params?.name === "string" ? [params.name] : [];
-    });
-  } catch {
-    return [];
-  }
+/** The tool a message calls: one, or none. */
+export function calledTools(message: JSONRPCMessage): string[] {
+  return "method" in message && message.method === "tools/call" && typeof message.params?.name === "string" ? [message.params.name] : [];
 }

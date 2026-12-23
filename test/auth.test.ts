@@ -80,8 +80,9 @@ async function openConsent(clientName = "Claude") {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ client_name: clientName, redirect_uris: [APP], token_endpoint_auth_method: "none" }),
   });
-  assert.equal(registered.status, 201, await registered.clone().text());
-  const { client_id: clientId } = (await registered.json()) as { client_id: string };
+  const app = await registered.text();
+  assert.equal(registered.status, 201, app);
+  const { client_id: clientId } = JSON.parse(app) as { client_id: string };
   const query = form({
     response_type: "code",
     client_id: clientId,
@@ -92,7 +93,7 @@ async function openConsent(clientName = "Claude") {
     code_challenge_method: "S256",
   });
   const page = await send(`/authorize?${query}`);
-  return { clientId, page, html: await page.clone().text(), cookies: cookiesOf(page) };
+  return { clientId, page, html: await page.text(), cookies: cookiesOf(page) };
 }
 
 /** The consent form as the browser sends it back, with the owner's choices. */
