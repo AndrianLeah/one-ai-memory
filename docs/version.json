@@ -1,7 +1,80 @@
 {
   "schema": 1,
-  "latest": "0.10.1",
+  "latest": "0.11.0",
   "releases": [
+    {
+      "version": "0.11.0",
+      "date": "2026-12-23",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.11.0",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.11.0/one-ai-memory-0.11.0.tar.gz",
+      "sha256": "568e325b7bf0a9908521853dcb3961f4f50ef53212c36f5f468c2e9707e52c06",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "Text you type in a note while it is being saved is no longer lost, and a save never puts an older text back over a newer one.",
+          "If your sign-in ends while you write, the text of the note or of the rule is there again after you sign in.",
+          "If an assistant changes a note while you write in it, your text stays: you are told, and saving again puts it in place of the new version, which stays in the history.",
+          "A proposal changes exactly the line its card shows, in the section where the rule really goes, and the card says how many nested lines a removal takes away.",
+          "Undoing a change, approving a proposal and moving a note are saved whole or not at all, so a failure halfway no longer leaves a note in two places or a rule twice.",
+          "Ticking a step no longer closes a rule you are writing, several quick ticks are all saved, also in a note that has just changed, and a tick that can't be saved goes back.",
+          "Opening another rule or the editor asks first when a rule isn't saved.",
+          "Rules, status and next steps are read correctly in all nine languages, also with Windows line endings, code blocks, or accented or underlined headings.",
+          "Ticking a step inside another step changes only that step.",
+          "Search finds a note you have just saved, reads long sections to the end and works better in Japanese and Korean.",
+          "The check for sensitive data catches more passwords, card numbers and IBANs, and no longer refuses the name of a password manager.",
+          "Imported memories are all kept: very short, very long and very numerous entries are no longer dropped without a word.",
+          "When Cloudflare or GitHub doesn't answer, you and your assistants are told in plain words, and a working memory is never sent back to the setup.",
+          "You can rename your GitHub account, the memory's repository or its branch: the server keeps up by itself.",
+          "You stay signed in while you use the web interface: the 30 days start over each day you open it.",
+          "Pages refresh by themselves after a change and when you come back to the window, and an error no longer stays until you reload.",
+          "When a page, a search or a language fails to load, you see a message instead of an empty screen.",
+          "Activity no longer lists a change twice, keeps the older ones open while new ones arrive, and offers Undo only where it can be done.",
+          "Editing a note with Windows line endings changes only the lines you touch.",
+          "Links between notes work from a note's own folder, also with spaces in names, and can lead to a heading.",
+          "Dialogs no longer close or lose a message by mistake, and screen readers announce their titles.",
+          "Enter no longer sends or saves while you are still composing a word in Japanese, Chinese or Korean.",
+          "Dates and months follow your own time zone, and German dates are written correctly.",
+          "Archiving and restoring a project keeps its subfolder.",
+          "Connected apps have the same badge as on the Connect page, and Connections counts all the other places you can connect.",
+          "The first opening loads less: each page's code arrives when you open the page.",
+          "npm run update finishes an update that failed the first time, and shows the steps to do by hand before installing.",
+          "One-click updates can no longer jump over an older release that needs steps by hand.",
+          "Claude Code plugin 1.0.1: it reminds you to save also after a refused memory write, and recognizes more ways of making a commit."
+        ],
+        "it": [
+          "Il testo che scrivi in una nota mentre si sta salvando non va più perso, e un salvataggio non rimette mai un testo vecchio sopra uno più nuovo.",
+          "Se l'accesso scade mentre scrivi, dopo aver rifatto l'accesso ritrovi il testo della nota o della regola.",
+          "Se un assistente cambia una nota mentre la scrivi, il tuo testo resta: vieni avvisato, e salvando di nuovo prende il posto della nuova versione, che resta nella cronologia.",
+          "Una proposta cambia esattamente la riga mostrata nella sua scheda, nella sezione in cui la regola va davvero, e la scheda dice quante righe annidate toglie una rimozione.",
+          "Annullare una modifica, approvare una proposta e spostare una nota si salvano per intero o per niente, quindi un errore a metà non lascia più una nota in due posti o una regola doppia.",
+          "Spuntare un passo non chiude più la regola che stai scrivendo, più spunte rapide si salvano tutte, anche in una nota appena cambiata, e una spunta che non si può salvare torna indietro.",
+          "Se una regola non è salvata, aprirne un'altra o aprire l'editor chiede prima conferma.",
+          "Regole, stato e prossimi passi vengono letti correttamente in tutte le nove lingue, anche con i fine riga di Windows, i blocchi di codice o i titoli accentati o sottolineati.",
+          "Spuntare un passo annidato cambia solo quel passo.",
+          "La ricerca trova una nota appena salvata, legge le sezioni lunghe fino in fondo e funziona meglio in giapponese e coreano.",
+          "Il controllo dei dati sensibili riconosce più password, numeri di carta e IBAN, e non rifiuta più il nome di un gestore di password.",
+          "Le memorie importate si tengono tutte: le voci molto corte, molto lunghe o molto numerose non spariscono più in silenzio.",
+          "Quando Cloudflare o GitHub non rispondono, tu e i tuoi assistenti lo leggete in parole semplici, e una memoria che funziona non torna mai alla configurazione.",
+          "Puoi rinominare il tuo account GitHub, il repository della memoria o il suo ramo: il server si adegua da solo.",
+          "Resti connesso finché usi l'interfaccia web: i 30 giorni ripartono ogni giorno che la apri.",
+          "Le pagine si aggiornano da sole dopo una modifica e quando torni sulla finestra, e un errore non resta più lì finché non ricarichi.",
+          "Se una pagina, una ricerca o una lingua non si carica, vedi un messaggio invece di una schermata vuota.",
+          "Attività non elenca più due volte la stessa modifica, tiene aperte quelle più vecchie mentre ne arrivano di nuove e propone Annulla solo dove si può fare.",
+          "Modificare una nota con i fine riga di Windows cambia solo le righe che tocchi.",
+          "I link tra note funzionano partendo dalla cartella della nota, anche con spazi nei nomi, e possono puntare a un titolo.",
+          "Le finestre di dialogo non si chiudono più per sbaglio e non nascondono i messaggi, e i lettori di schermo ne leggono il titolo.",
+          "Invio non manda e non salva più mentre stai ancora componendo una parola in giapponese, cinese o coreano.",
+          "Date e mesi seguono il tuo fuso orario, e le date in tedesco sono scritte correttamente.",
+          "Archiviare e ripristinare un progetto mantiene la sua sottocartella.",
+          "Le app collegate hanno lo stesso badge della pagina Collega, e Connessioni conta tutti gli altri posti che puoi collegare.",
+          "La prima apertura carica meno: il codice di ogni pagina arriva quando la apri.",
+          "npm run update porta a termine un aggiornamento fallito al primo tentativo e, prima di installare, mostra i passaggi da fare a mano.",
+          "Gli aggiornamenti con un clic non possono più saltare una versione precedente che richiede passaggi manuali.",
+          "Plugin per Claude Code 1.0.1: ricorda di salvare anche dopo una scrittura in memoria rifiutata e riconosce più modi di fare un commit."
+        ]
+      }
+    },
     {
       "version": "0.10.1",
       "date": "2026-12-16",
@@ -374,23 +447,6 @@
         "it": [
           "La ricerca nella barra in alto non va più a capo nelle finestre più strette di circa 1360 pixel: lì mostra solo l'icona e Ctrl K.",
           "Subito dopo un aggiornamento, le Impostazioni non mostrano più un'\"Ultima versione\" più vecchia di quella installata: il server rilegge l'elenco delle versioni appena esegue una versione nuova."
-        ]
-      }
-    },
-    {
-      "version": "0.3.1",
-      "date": "2026-12-04",
-      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.3.1",
-      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.3.1/one-ai-memory-0.3.1.tar.gz",
-      "sha256": "96a401aa429d7ed9000d23ac11c651911026fccb602cc8190a6d5cdd6ba7ba1f",
-      "security": false,
-      "manual": null,
-      "notes": {
-        "en": [
-          "Note summaries, project statuses, next steps and titles keep the underscores inside words: memory_append no longer shows as memoryappend."
-        ],
-        "it": [
-          "Riassunti delle note, stato dei progetti, prossimi passi e titoli mantengono i trattini bassi dentro le parole: memory_append non diventa più memoryappend."
         ]
       }
     }
