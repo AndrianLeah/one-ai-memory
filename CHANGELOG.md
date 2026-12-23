@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 0.11.0 - 2026-12-23
+
+### English
+
 - Text you type in a note while it is being saved is no longer lost, and a save never puts an older text back over a newer one.
 - If your sign-in ends while you write, the text of the note or of the rule is there again after you sign in.
 - If an assistant changes a note while you write in it, your text stays: you are told, and saving again puts it in place of the new version, which stays in the history.
