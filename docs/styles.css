@@ -1,14 +1,21 @@
 /*
- * One AI Memory, the website (GitHub Pages, /docs): the Taccuino look of the app, from the
- * "Sito" frames of design/one-ai-memory-ui.figcraft (desktop and mobile, light and dark).
- * Paper, hairlines and the serif; the periwinkle of the brand opens and closes the page.
- * Type, spacing, radii and motion are the tokens of web/src/styles/tokens.css: no value outside
- * those scales, and the named text styles only (72 is the website's display size).
+ * One AI Memory, the website (GitHub Pages, /docs): "Underground", from the "Sito" pages of
+ * design/one-ai-memory-ui.figcraft (desktop and phone, light and dark).
+ * Sky on top, the ground below, and in the ground the memory: each assistant is an entrance, what
+ * is connected is a chamber dug in the earth, and one line, the shaft, joins them all.
+ * Type, spacing and the reading surfaces are the tokens of web/src/styles/tokens.css; what only the
+ * website has (sky, ground, ink layers, the large titles) is under "the website's own settings".
  *
- * Motion ("Sito · Animazioni"; see main.js): only opacity, small moves (up to 12 px), the
- * height of what opens and lines that draw themselves. Every hidden start state lives under
- * html.js inside prefers-reduced-motion: no-preference, so without JavaScript or with reduced
- * motion the page shows its final state.
+ * The drawings (edges, grass, soil, stars, galleries, shaft) come from earth.js and are laid over
+ * room that is already there: without JavaScript the page keeps its texts, chambers and colours.
+ *
+ * Motion ("Sito · Movimento"; see main.js): lines that dig themselves, opacity, small moves, the
+ * height of what opens. It never moves the layout. Every hidden start state lives under html.js
+ * inside prefers-reduced-motion: no-preference, so without JavaScript or with reduced motion the
+ * page shows its final state.
+ *
+ * What stacks on what: backgrounds and soil 0, the shaft 1, texts and chambers 2, the bar 10. On
+ * narrow screens the shaft passes behind the texts, so those have the ground's own colour.
  */
 
 /* ---- fonts (SIL Open Font License, see fonts/LICENSE-*.txt) ------------------------------- */
@@ -92,9 +99,7 @@
   --size-control-small: 32px;
   --size-control: 36px;
   --size-bar: 64px;
-  --column-margin: 296px;
   --column-text: 680px;
-  --column-site: 1120px;
 
   --motion-fast: 150ms;
   --motion-base: 300ms;
@@ -194,19 +199,101 @@
   --danger-soft: #3b1f1d;
 }
 
-/* ---- the website's own settings ----------------------------------------------------------- */
+/* ---- the website's own settings (the "terra" colours of the design file) ------------------- */
 
 :root {
-  --gutter: clamp(24px, 5vw, 40px);
-  --ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1); /* things that appear */
-  --ease-travel: cubic-bezier(0.6, 0, 0.2, 1); /* a dot going from one place to another */
-  --demo-step: 4s;
-  --shadow-sheet: 0 24px 48px -8px rgb(11 11 12 / 0.16);
-  --shadow-panel: 0 16px 40px -12px rgb(11 11 12 / 0.08);
-  --terminal: #1b1b21; /* the terminal stays dark in both themes */
-  --terminal-ink: #efe9dc;
+  --sky: #6875e8;
+  --on-sky: #0b0b0c;
+  --on-sky-inverse: #efe9dc;
+  --ground: #efe9dc;
+  --chamber: #fcfaf5;
+  --mark: #0b0b0c; /* outlines and every stroke of the graver */
+  --shaft: #6875e8;
+  --rock: #0b0b0c;
+  --layer-chatgpt: #12a37f;
+  --layer-claude: #d97757;
+  --layer-code: #d9951e;
+  --on-layer: #0b0b0c;
+  --night: 0;
+  --on-rock: #efe9dc;
+  --rock-line: rgb(239 233 220 / 0.24);
   --terminal-ok: #5cc79e;
+
+  --type-opening: 400 clamp(72px, 10vw, 144px) / 0.9167 var(--font-serif); /* 144 on 132 */
+  --type-lead: italic 400 26px/36px var(--font-serif);
+  --type-number: italic 400 26px/36px var(--font-serif);
+  --type-heading: var(--type-display); /* the title of a section: 72 on 76 */
+  --tracking-opening: -0.04em;
+  --tracking-heading: var(--tracking-display);
+
+  --column-site: 1312px;
+  --gutter: clamp(16px, 4.57vw - 2px, 64px);
+  --size-bar: 72px;
+  --size-avatar: 40px;
+  --radius-chamber: 64px;
+  --line-mark: 2px;
+  --line-gallery: 10px;
+
+  --ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1); /* things that appear */
+  --ease-travel: cubic-bezier(0.6, 0, 0.2, 1); /* what runs along a gallery */
   interpolate-size: allow-keywords;
+}
+
+@media (max-width: 1119px) {
+  :root {
+    --size-bar: 64px;
+    --radius-chamber: 40px;
+    --line-gallery: 8px;
+    --type-heading: var(--type-page);
+    --tracking-heading: var(--tracking-page);
+    --type-lead: var(--type-summary);
+  }
+}
+
+@media (max-width: 719px) {
+  :root {
+    --type-opening: 400 72px/76px var(--font-serif);
+  }
+}
+
+@media (max-width: 379px) {
+  :root {
+    --type-opening: 400 56px/60px var(--font-serif);
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --sky: #2a3070;
+    --on-sky: #efe9dc;
+    --on-sky-inverse: #0b0b0c;
+    --ground: #221f1c;
+    --chamber: #141418;
+    --mark: #d6cfc0;
+    --shaft: #8e99f4;
+    --rock: #060607;
+    --layer-chatgpt: #17463a;
+    --layer-claude: #5b3327;
+    --layer-code: #5a4316;
+    --on-layer: #efe9dc;
+    --night: 1; /* stars and moon show */
+  }
+}
+
+:root[data-theme="dark"] {
+  --sky: #2a3070;
+  --on-sky: #efe9dc;
+  --on-sky-inverse: #0b0b0c;
+  --ground: #221f1c;
+  --chamber: #141418;
+  --mark: #d6cfc0;
+  --shaft: #8e99f4;
+  --rock: #060607;
+  --layer-chatgpt: #17463a;
+  --layer-claude: #5b3327;
+  --layer-code: #5a4316;
+  --on-layer: #efe9dc;
+  --night: 1; /* stars and moon show */
 }
 
 *,
@@ -214,7 +301,8 @@
 *::after {
   box-sizing: border-box;
   /* The serif's one cut at every size, as the design file draws it (the font shorthand of the
-     text styles would bring the optical sizes back, hence the !important). */
+     text styles would bring the optical sizes back, hence the !important); the two styles with
+     a cut of their own set it by hand. */
   font-optical-sizing: none !important;
 }
 
@@ -232,8 +320,8 @@ html.i18n-pending body {
 body {
   margin: 0;
   min-height: 100vh;
-  overflow-x: hidden;
-  background: var(--surface-paper);
+  overflow-x: clip;
+  background: var(--ground);
   color: var(--text-primary);
   font: var(--type-body);
   font-feature-settings: "ss01", "cv11";
@@ -344,7 +432,7 @@ kbd {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-m);
   background: var(--text-primary);
-  color: var(--surface-paper);
+  color: var(--ground);
   font: var(--type-ui-strong);
   text-decoration: none;
 }
@@ -354,18 +442,10 @@ kbd {
 }
 
 .wrap {
+  position: relative;
+  z-index: 2;
   width: min(var(--column-site), calc(100% - 2 * var(--gutter)));
   margin-inline: auto;
-}
-
-/* The periwinkle of the brand: the opening, the bar on it and the closing invitation. The ink
-   and the ivory stay the same in both themes. */
-.on-brand {
-  color: var(--brand-ink);
-}
-
-.on-brand :focus-visible {
-  outline-color: var(--brand-ink);
 }
 
 /* ---- buttons -------------------------------------------------------------------------------- */
@@ -396,14 +476,18 @@ kbd {
   padding: 0 var(--space-6);
 }
 
-/* Ink on the periwinkle: the install button of the opening and of the invitation. */
+/* On the sky: the install button of the bar, the opening and the invitation. */
 .btn-ink {
-  background: var(--brand-ink);
-  color: var(--brand-ivory);
+  background: var(--on-sky);
+  color: var(--on-sky-inverse);
 }
 
 .btn-ink:hover {
-  background: color-mix(in srgb, var(--brand-ink) 84%, var(--brand-ivory));
+  background: color-mix(in srgb, var(--on-sky) 88%, var(--sky));
+}
+
+.btn-ink:active {
+  background: color-mix(in srgb, var(--on-sky) 76%, var(--sky));
 }
 
 .btn-outline {
@@ -412,7 +496,7 @@ kbd {
 }
 
 .btn-outline:hover {
-  background: rgb(11 11 12 / 0.06);
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 .btn-secondary {
@@ -424,7 +508,14 @@ kbd {
   color: inherit;
 }
 
-.btn-secondary:hover,
+.btn-secondary {
+  background: var(--chamber);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-sunken);
+}
+
 .btn-quiet:hover {
   background: var(--surface-hover);
 }
@@ -450,11 +541,11 @@ kbd {
 /* A drawing of a button, not a control. */
 .btn-static,
 .btn-static:hover {
-  background: transparent;
+  background: var(--chamber);
   cursor: default;
 }
 
-/* The arrow of Install steps forward on hover (G). */
+/* The arrow of Install steps forward on hover. */
 .btn-go .icon {
   transition: transform var(--motion-fast) var(--ease);
 }
@@ -463,19 +554,254 @@ kbd {
   transform: translateX(var(--space-1));
 }
 
-/* ---- avatars and pills: the app's initials ------------------------------------------------ */
+/* ---- the drawings (earth.js): over the page, never in its way ----------------------------- */
+
+main {
+  position: relative;
+  overflow-x: clip;
+}
+
+:where(main) svg[focusable="false"],
+.ground-art,
+.horizon-art {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--mark);
+}
+
+/* The small finds: acorns, stones, the moon. */
+.art-body {
+  fill: var(--ground);
+  stroke: var(--mark);
+  stroke-width: 2;
+}
+
+.art-body-chamber {
+  fill: var(--chamber);
+}
+
+.art-cut {
+  fill: var(--mark);
+}
+
+.art-moon {
+  fill: var(--brand-ivory);
+}
+
+.art-moon-cut {
+  fill: var(--sky);
+}
+
+.find {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* The border of a layer: the layer itself starts half-way down its wave. */
+[data-edge] {
+  position: relative;
+}
+
+[data-edge]::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  background: var(--fill, transparent);
+}
+
+.has-edge::before {
+  inset: 24px 0 -24px;
+}
+
+main .edge {
+  z-index: 0;
+  top: -24px;
+  left: 0;
+  width: 100%;
+  height: 48px;
+}
+
+.edge .edge-fill {
+  fill: var(--fill, var(--ground));
+}
+
+.edge .edge-line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: var(--line-mark);
+}
+
+main .veins {
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--on-layer);
+  opacity: 0.5;
+}
+
+main .soil {
+  z-index: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 112px;
+  overflow: hidden;
+  fill: var(--line-strong);
+}
+
+/* The surface of the ground, with its grass. */
+.ground {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0;
+  border-top: var(--line-mark) solid var(--mark);
+}
+
+html.js .ground {
+  border: 0;
+}
+
+.ground-art {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 72px;
+}
+
+.ground-art .ground-soil {
+  fill: var(--ground);
+}
+
+.ground-art .ground-line {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: var(--line-mark);
+}
+
+/* The galleries and the shaft. */
+main .galleries,
+main .shaft {
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.gallery,
+.gallery-light,
+.shaft path {
+  fill: none;
+  stroke: var(--shaft);
+  stroke-width: var(--line-gallery);
+  stroke-linecap: round;
+}
+
+.gallery {
+  stroke: var(--gallery, var(--text-tertiary));
+}
+
+.gallery-all {
+  stroke: var(--shaft);
+}
+
+.gallery-light {
+  stroke: var(--brand-ivory);
+  stroke-width: 4px;
+}
+
+.shaft .shaft-chatgpt {
+  stroke: var(--ai-chatgpt);
+}
+
+/* Each assistant's own colour, wherever it writes, enters or digs. */
+[data-ink="claude"],
+[data-entry="claude"] {
+  --gallery: var(--ai-claude);
+}
+
+[data-ink="chatgpt"],
+[data-entry="chatgpt"] {
+  --gallery: var(--ai-chatgpt);
+}
+
+[data-ink="codex"],
+[data-entry="codex"] {
+  --gallery: var(--text-primary);
+}
+
+[data-ink="code"],
+[data-entry="code"] {
+  --gallery: var(--ai-code);
+}
+
+[data-ink="gemini"],
+[data-entry="gemini"] {
+  --gallery: var(--ai-gemini);
+}
+
+[data-ink="memory"] {
+  --gallery: var(--shaft);
+}
+
+/* ---- chambers ------------------------------------------------------------------------------- */
+
+/* What is connected to the memory is dug in the ground; what is not has only a dashed outline. */
+.chamber {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  border: var(--line-mark) solid var(--mark);
+  border-radius: var(--radius-chamber);
+  background: var(--chamber);
+  color: var(--text-primary);
+}
+
+.chamber[data-cut] {
+  border: var(--line-mark) dashed var(--text-tertiary);
+  background: transparent;
+}
+
+.window[data-cut] {
+  background: var(--chamber);
+}
+
+main .dug {
+  z-index: -1;
+  top: calc(-1 * var(--line-mark));
+  left: calc(-1 * var(--line-mark));
+  width: calc(100% + 2 * var(--line-mark));
+  height: calc(100% + 2 * var(--line-mark));
+}
+
+.rock .dug {
+  fill: var(--on-rock);
+}
+
+/* ---- avatars: the app's initials ----------------------------------------------------------- */
 
 .avatar {
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: var(--size-control-small);
-  height: var(--size-control-small);
+  width: var(--size-avatar);
+  height: var(--size-avatar);
   border-radius: var(--radius-round);
-  background: var(--surface-sunken);
   color: var(--brand-ink);
   font: var(--type-label);
   line-height: 1;
+}
+
+.reply .avatar {
+  width: var(--size-control-small);
+  height: var(--size-control-small);
 }
 
 .av-claude {
@@ -492,68 +818,54 @@ kbd {
 
 .av-code {
   background: var(--ai-code);
-  font: var(--type-key);
-  line-height: 1;
 }
 
 .av-codex {
   background: var(--text-primary);
-  color: var(--surface-paper);
+  color: var(--chamber);
 }
 
 .av-plain {
-  background: var(--brand-ivory);
-  box-shadow: inset 0 0 0 1px var(--line-hairline);
-}
-
-.pill {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  height: 42px; /* a 32-px avatar in 4 px of air and the outline */
-  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-1);
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-round);
-  background: var(--surface-raised);
+  border: var(--line-mark) solid var(--text-tertiary);
+  background: var(--chamber);
   color: var(--text-primary);
-}
-
-.pill-name {
-  font: var(--type-ui-strong);
-  white-space: nowrap;
 }
 
 /* ---- section heads ------------------------------------------------------------------------- */
 
 .section {
+  position: relative;
   padding-bottom: var(--space-32);
 }
 
-.section-first {
-  padding-top: var(--space-32);
-}
-
 .section-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  max-width: var(--column-text);
+  display: grid;
+  grid-template-columns: minmax(0, 624fr) minmax(0, 576fr);
+  grid-template-rows: auto 1fr;
+  column-gap: 8.5%;
+  row-gap: var(--space-4);
 }
 
 .eyebrow {
   color: var(--accent-text);
-  font: var(--type-label);
+  font: var(--type-ui-strong);
 }
 
+.section-head h1,
 .section-head h2 {
-  font: var(--type-page);
-  letter-spacing: var(--tracking-page);
+  max-width: 576px;
+  font: var(--type-heading);
+  letter-spacing: var(--tracking-heading);
+  text-wrap: balance;
 }
 
 .section-lede {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  margin-top: var(--space-12);
   color: var(--text-secondary);
-  font: var(--type-summary);
+  font: var(--type-lead);
+  font-variation-settings: "opsz" 26;
   text-wrap: pretty;
 }
 
@@ -561,24 +873,32 @@ kbd {
   color: inherit;
 }
 
-/* ---- chat windows (the app's "Finestra"): a head, the conversation, the field ------------- */
+/* In a column: the title beside a chamber. */
+.split .section-head,
+.faq-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.split .section-lede,
+.faq-head .section-lede {
+  margin-top: 0;
+}
+
+/* ---- chats: who, the conversation, the field ------------------------------------------------ */
 
 .window {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-m);
-  background: var(--surface-raised);
-  overflow: hidden;
+  gap: var(--space-6);
+  padding: var(--space-10) var(--space-12) var(--space-8);
 }
 
 .window-head {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--line-hairline);
 }
 
 .window-titles {
@@ -592,7 +912,7 @@ kbd {
 }
 
 .window-ctx {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -600,15 +920,7 @@ kbd {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
-}
-
-.window-composer {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--line-hairline);
-  color: var(--text-tertiary);
-  font: var(--type-ui);
+  gap: var(--space-3);
 }
 
 .bubble {
@@ -725,34 +1037,24 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-  border: 1px solid var(--line-hairline);
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-m);
+  background: var(--surface-sunken);
 }
 
 .code-copy {
-  display: inline-flex;
-  align-items: center;
-  height: var(--size-control-small);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  font: var(--type-ui-strong);
+  color: var(--text-secondary);
+  font: var(--type-label);
 }
 
-/* ---- a note of the memory ("Foglio"): path, title, rules, recent changes ------------------- */
-
-.sheet {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-  padding: var(--space-8);
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-m);
-  background: var(--surface-paper);
-  color: var(--text-primary);
+.window-composer {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line-hairline);
+  color: var(--text-tertiary);
+  font: var(--type-note);
 }
+
+/* ---- a note of the memory: path, title, rules, recent changes ------------------------------- */
 
 .sheet-path {
   display: flex;
@@ -762,28 +1064,19 @@ kbd {
   font: var(--type-code);
 }
 
-.sheet-path .icon {
-  color: var(--text-secondary);
-}
-
-.sheet-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
 .sheet-title {
-  font: var(--type-section);
-  letter-spacing: var(--tracking-section);
+  font: var(--type-page);
+  letter-spacing: var(--tracking-page);
 }
 
 .sheet-summary {
+  margin-top: var(--space-1);
   color: var(--text-secondary);
   font: var(--type-summary);
 }
 
 .sheet-label {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-label);
 }
 
@@ -796,7 +1089,7 @@ kbd {
 
 .rule-n {
   flex: none;
-  width: var(--space-8);
+  width: 26px;
   color: var(--accent);
   font: var(--type-summary);
 }
@@ -828,12 +1121,6 @@ kbd {
 }
 
 /* Recent changes: each in its assistant's ink. */
-.changes {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: calc(-1 * var(--space-3));
-}
-
 .change {
   display: grid;
   grid-template-rows: 1fr;
@@ -846,71 +1133,57 @@ kbd {
 
 .change-row {
   display: flex;
-  gap: var(--space-3);
-  padding-bottom: var(--space-3);
+  align-items: center;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
 }
 
 .change-ink {
   flex: none;
-  width: 3px;
-  background: var(--text-primary);
+  align-self: stretch;
+  width: 10px;
+  min-height: 56px;
+  border-radius: var(--radius-round);
+  background: var(--gallery, var(--text-primary));
   transform-origin: top;
-}
-
-.change[data-ink="claude"] .change-ink {
-  background: var(--ai-claude);
-}
-
-.change[data-ink="chatgpt"] .change-ink {
-  background: var(--ai-chatgpt);
-}
-
-.change[data-ink="code"] .change-ink {
-  background: var(--ai-code);
 }
 
 .change-text {
   display: flex;
   flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .change-subject {
-  font: var(--type-ui-strong);
+  font: var(--type-panel);
+  font-weight: 400;
 }
 
 .change-meta {
-  color: var(--text-tertiary);
-  font: var(--type-note);
+  color: var(--text-secondary);
+  font: var(--type-ui);
 }
 
-/* ---- panels --------------------------------------------------------------------------------- */
-
-.panel {
-  min-width: 0;
-  padding: var(--space-8);
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-m);
-  background: var(--surface-raised);
-}
-
-.panel-lifted {
-  box-shadow: var(--shadow-panel);
-}
-
-/* ======================================================================== the bar (G) */
-/* On the opening the bar has the opening's colour, so it reads as clear; past it, it is paper. */
+/* ======================================================================== the bar */
+/* Part of the sky while the sky is behind it; on the ground, below it (main.js: .is-ground). */
 
 .bar {
   position: sticky;
   top: 0;
   z-index: 10;
   height: var(--size-bar);
-  background: var(--brand-periwinkle); /* the opening's own colour, so what scrolls under it hides */
+  background: var(--sky);
+  color: var(--on-sky);
   transition:
     background-color var(--motion-base) var(--ease),
     box-shadow var(--motion-base) var(--ease),
     color var(--motion-base) var(--ease);
+}
+
+.bar :focus-visible,
+.sky :focus-visible {
+  outline-color: var(--on-sky);
 }
 
 .bar-inner {
@@ -944,7 +1217,7 @@ kbd {
 
 .bar-nav a {
   color: inherit;
-  font: var(--type-ui);
+  font: var(--type-ui-strong);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -983,81 +1256,116 @@ kbd {
   width: var(--size-control);
   height: var(--size-control);
   border-radius: var(--radius-m);
-  transition: background-color var(--motion-fast) var(--ease);
 }
 
 .theme-btn:hover {
-  background: rgb(11 11 12 / 0.06);
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
 .theme-btn .icon {
   grid-area: 1 / 1;
 }
 
-/* Moon in the light theme, sun in the dark one. */
-.theme-btn .icon-sun,
-:root[data-theme="dark"] .theme-btn .icon-moon {
-  display: none;
+/* Moon by day, sun by night: what a click brings. */
+.theme-btn .icon-moon {
+  opacity: calc(1 - var(--night));
 }
 
-:root[data-theme="dark"] .theme-btn .icon-sun {
-  display: block;
+.theme-btn .icon-sun {
+  opacity: var(--night);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-btn .icon-moon {
-    display: none;
-  }
-
-  :root:not([data-theme="light"]) .theme-btn .icon-sun {
-    display: block;
-  }
+.bar .btn-quiet:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
 }
 
-/* Past the opening: on paper with the line under it, Install in the accent. */
-.bar.is-past {
-  background: var(--surface-paper);
-  box-shadow: inset 0 -1px 0 var(--line-hairline);
+.bar.is-ground {
+  background: var(--ground);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
   color: var(--text-primary);
 }
 
-.bar.is-past :focus-visible {
+.bar.is-ground :focus-visible {
   outline-color: var(--accent);
 }
 
-.bar.is-past .theme-btn:hover,
-.bar.is-past .btn-quiet:hover {
-  background: var(--surface-hover);
+.bar.is-ground .bar-nav a {
+  color: var(--text-secondary);
 }
 
-.bar.is-past .bar-install {
+.bar.is-ground .bar-install {
   background: var(--accent);
   color: var(--on-accent);
 }
 
-/* ======================================================================== A. the opening */
+/* ======================================================================== the sky */
 
-/* The opening runs under the bar, so the bar can be clear on it. */
+.sky {
+  position: relative;
+  z-index: 0;
+  background: var(--sky);
+  color: var(--on-sky);
+}
+
+.sky.has-edge {
+  background: none;
+}
+
+/* Stars and moon are always there; by day they don't show. */
+.night {
+  position: absolute;
+  inset: 0;
+  opacity: var(--night);
+}
+
+main .stars {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--brand-ivory);
+}
+
+.moon {
+  --moon: 92px;
+  --moon-up: 440px;
+  --moon-over: 152px;
+  position: absolute;
+  top: var(--space-24);
+  left: min(78.75%, 50% + 414px);
+  width: var(--moon);
+  height: var(--moon);
+}
+
+.closing .moon {
+  top: var(--space-32);
+  left: min(82.9%, 50% + 474px);
+}
+
+/* It sits on the ground line, in front of the moon. */
+.squirrel {
+  position: absolute;
+  right: max(10px, 50% - 710px);
+  bottom: -3px;
+  width: min(33.1vw, 477px);
+  height: auto;
+  pointer-events: none;
+}
+
+.closing .squirrel {
+  right: max(28px, 50% - 692px);
+  width: min(34.4vw, 495px);
+}
+
 .hero {
-  margin-top: calc(-1 * var(--size-bar));
-  padding: calc(var(--size-bar) + var(--space-16)) 0 var(--space-24);
-  background: var(--brand-periwinkle);
+  min-height: 800px;
+  padding: var(--space-8) 0 var(--space-32);
 }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 560px) minmax(0, 496px);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
-}
-
-.hero-copy {
+.hero-copy,
+.closing-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-8);
-  min-width: 0;
 }
 
 .facts {
@@ -1070,12 +1378,19 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font: var(--type-ui-strong);
+  font: var(--type-ui);
+}
+
+.hero-title,
+.closing-title {
+  margin-left: -0.04em; /* the T hangs over the margin, as in the design file */
+  font: var(--type-opening);
+  font-variation-settings: "opsz" 72;
+  letter-spacing: var(--tracking-opening);
 }
 
 .hero-title {
-  font: var(--type-display);
-  letter-spacing: var(--tracking-display);
+  margin-top: var(--space-6);
 }
 
 .hero-line {
@@ -1083,17 +1398,21 @@ kbd {
 }
 
 .hero-lede {
-  font: var(--type-summary);
-  text-wrap: pretty;
+  max-width: 624px;
+  margin-top: var(--space-10);
+  font: var(--type-lead);
+  font-variation-settings: "opsz" 26;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-4);
+  margin-top: var(--space-16);
 }
 
 .hero-note {
+  margin-top: var(--space-6);
   font: var(--type-note);
 }
 
@@ -1114,145 +1433,196 @@ kbd {
   white-space: nowrap;
 }
 
+.hero-note .hero-code {
+  text-decoration: none;
+}
+
+.hero-note .hero-code:hover {
+  text-decoration: underline;
+}
+
 .hero-code .icon {
   width: 12px;
   height: 12px;
 }
 
-/* One sheet, many inks: three assistants wired to one note. */
-.scene {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+/* ======================================================================== the entrances and the memory */
+
+.memory {
+  position: relative;
+  padding-bottom: var(--space-32);
+  background: var(--ground);
 }
 
-/* Each assistant keeps the middle of its third: the one writing grows on both sides, the others
-   and every wire stay where they are. */
-.writers {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+main .memory > .soil {
+  top: 0;
+  height: 100%;
+}
+
+.works-label {
+  position: absolute;
+  z-index: 2;
+  top: var(--space-4);
+  left: calc(max(var(--gutter), 50% - var(--column-site) / 2) + 82px);
   padding: 0 var(--space-2);
+  background: var(--ground);
+  font: var(--type-label);
 }
 
-.writer {
+.entries {
+  position: absolute;
+  z-index: 2;
+  top: 44px;
+  left: 50%;
+  width: min(var(--column-site), 100% - 2 * var(--gutter));
+  transform: translateX(-50%);
+}
+
+.entry-list {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+}
+
+.entry-copy {
+  display: none;
+}
+
+.entry {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: var(--space-2);
 }
 
-.writer .pill {
-  transition: border-color var(--motion-base) var(--ease);
+.entry[data-entry="code"] {
+  order: 1;
 }
 
-/* "saving…" opens beside the name of whoever is writing, with a dot that pulses. Its real width
-   opens and closes (interpolate-size), so one chip shrinks exactly as the next one grows. */
-.pill-status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  width: 0;
-  margin-left: calc(-1 * var(--space-2));
-  overflow: hidden;
-  opacity: 0;
+.entry[data-entry="gemini"] {
+  order: 2;
+}
+
+.entry[data-entry="codex"] {
+  order: 3;
+}
+
+.entry[data-entry="chatgpt"] {
+  order: 4;
+}
+
+.entry[data-entry="claude"] {
+  order: 5;
+}
+
+.entry[data-entry="cursor"] {
+  order: 6;
+}
+
+.entry[data-entry="vscode"] {
+  order: 7;
+}
+
+.entry[data-entry="lmstudio"] {
+  order: 8;
+}
+
+.entry[data-entry="grok"] {
+  order: 9;
+}
+
+.entry[data-entry="other"] {
+  order: 10;
+}
+
+.entry .avatar {
+  transition: box-shadow var(--motion-base) var(--ease);
+}
+
+.entry-label {
+  position: relative;
+  padding: 0 var(--space-2);
+  background: var(--ground);
+  text-align: center;
+}
+
+.entry-name {
+  display: block;
+  font: var(--type-ui-strong);
+}
+
+/* "saving…" hangs under the name of whoever writes: its room is over the gallery, not in the row. */
+.entry-status {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  padding: 0 var(--space-2);
+  background: var(--ground);
   color: var(--accent-text);
   font: var(--type-note);
   white-space: nowrap;
-  transition:
-    width var(--motion-base) var(--ease),
-    margin var(--motion-base) var(--ease),
-    opacity var(--motion-base) var(--ease);
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease);
 }
 
-.pill-status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-round);
-  background: var(--accent);
+.memory[data-writer="claude"] [data-who="claude"] .avatar,
+.memory[data-writer="chatgpt"] [data-who="chatgpt"] .avatar,
+.memory[data-writer="codex"] [data-who="codex"] .avatar {
+  box-shadow:
+    0 0 0 3px var(--ground),
+    0 0 0 5px var(--accent);
 }
 
-/* The wire to the sheet: dotted and faint, or drawn in full ink by whoever is writing. */
-.wire {
-  position: relative;
-  width: 2px;
-  height: var(--space-8);
-}
-
-.wire::before,
-.wire::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-
-.wire::before {
-  left: 0.5px;
-  width: 1px;
-  background: repeating-linear-gradient(to bottom, var(--brand-ink) 0 2px, transparent 2px 6px);
-  opacity: 0.5;
-}
-
-.wire::after {
-  left: 0;
-  width: 2px;
-  background: var(--brand-ink);
-  transform: scaleY(0);
-  transform-origin: top;
-  transition: transform var(--motion-slow) var(--ease-travel);
-}
-
-.scene[data-step="0"] [data-who="claude"] .pill,
-.scene[data-step="1"] [data-who="chatgpt"] .pill,
-.scene[data-step="2"] [data-who="codex"] .pill {
-  border-color: var(--accent);
-}
-
-.scene[data-step="0"] [data-who="claude"] .pill-status,
-.scene[data-step="1"] [data-who="chatgpt"] .pill-status,
-.scene[data-step="2"] [data-who="codex"] .pill-status {
-  width: auto;
-  margin-left: 0;
+.memory[data-writer="claude"] [data-who="claude"] .entry-status,
+.memory[data-writer="chatgpt"] [data-who="chatgpt"] .entry-status,
+.memory[data-writer="codex"] [data-who="codex"] .entry-status {
   opacity: 1;
 }
 
-.scene[data-step="0"] [data-who="claude"] .wire::after,
-.scene[data-step="1"] [data-who="chatgpt"] .wire::after,
-.scene[data-step="2"] [data-who="codex"] .wire::after {
-  transform: scaleY(1);
+.memory-room {
+  padding-top: 400px; /* the galleries run in here */
 }
 
-.sheet-hero {
-  box-shadow: var(--shadow-sheet);
+.memory-chamber {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-16);
+  max-width: 1040px;
+  min-height: 400px;
+  margin-inline: auto;
+  padding: var(--space-12) var(--space-16) var(--space-8);
+}
+
+.note,
+.recent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.recent {
+  padding-top: var(--space-2);
 }
 
 /* ChatGPT's rule: in on its turn, quiet after it, unseen when the loop starts again. It keeps its
    room all along, and the recent changes keep the height of their tallest turn (main.js), so the
-   sheet never changes size. */
-.sheet-hero .rule-turn {
+   chamber never changes size. */
+.memory .rule-turn {
   transition: opacity var(--motion-base) var(--ease);
 }
 
-.sheet-hero .rule-turn .rule {
-  margin: 0 calc(-1 * var(--space-2));
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-s);
-}
-
-.scene[data-step="0"] .rule-turn {
+.memory[data-step="0"] .rule-turn {
   opacity: 0;
 }
 
-.sheet-hero .rule-turn .rule-meta {
+.memory .rule-turn .rule-meta {
   transition: opacity var(--motion-base) var(--ease);
 }
 
-.scene:not([data-step="1"]) .rule-turn .rule-meta {
+.memory:not([data-step="1"]) .rule-turn .rule-meta {
   opacity: 0;
-}
-
-.sheet-label-changes {
-  margin-top: var(--space-2);
 }
 
 .changes {
@@ -1274,60 +1644,68 @@ kbd {
   opacity: 0;
 }
 
-/* ======================================================================== "Works with" */
-
-.works {
-  display: flex;
-  align-items: center;
-  gap: var(--space-8);
-  padding: var(--space-8) 0 var(--space-8) max(var(--gutter), calc((100% - var(--column-site)) / 2));
-  border-bottom: 1px solid var(--line-hairline);
-  overflow: hidden;
+.find-acorn-1 {
+  top: 640px;
+  left: 28px;
+  width: 66px;
+  height: 92px;
+  transform: rotate(-24deg);
 }
 
-.works-label {
-  flex: none;
-  color: var(--text-tertiary);
-  font: var(--type-label);
+.find-acorn-2 {
+  top: 700px;
+  right: 11px;
+  width: 55px;
+  height: 76px;
+  transform: rotate(28deg);
 }
 
-/* The strip fades into the paper on the right. */
-.works-track {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 240px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 240px), transparent);
+.find-stone-1 {
+  top: 538px;
+  right: -8px;
+  width: 64px;
+  height: 44px;
 }
 
-.works-list {
-  display: flex;
-  flex: none;
-  gap: var(--space-3);
-  padding-right: var(--space-3);
+.find-stone-2 {
+  top: 498px;
+  left: -34px;
+  width: 64px;
+  height: 44px;
 }
 
-/* ======================================================================== B. the difference */
+.find-stone-3 {
+  top: 581px;
+  right: 66px;
+  width: 28px;
+  height: 22px;
+}
+
+/* ======================================================================== the difference */
 
 .diff-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 624fr));
   align-items: start;
-  gap: var(--space-8);
-  margin-top: var(--space-16);
+  column-gap: var(--space-16);
+  margin-top: var(--space-10);
 }
 
 .diff-case {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
 }
 
+.diff-case .window {
+  min-height: 376px;
+}
+
 .diff-label {
-  color: var(--text-tertiary);
-  font: var(--type-label);
+  margin-bottom: var(--space-10);
+  padding-left: var(--space-12);
+  color: var(--text-secondary);
+  font: var(--type-ui-strong);
 }
 
 .diff-with .diff-label {
@@ -1335,8 +1713,11 @@ kbd {
 }
 
 .diff-outcome {
-  color: var(--text-tertiary);
-  font: var(--type-summary);
+  margin-top: var(--space-10);
+  padding-left: var(--space-12);
+  color: var(--text-secondary);
+  font: var(--type-lead);
+  font-variation-settings: "opsz" 26;
 }
 
 .diff-outcome-accent {
@@ -1367,24 +1748,28 @@ kbd {
   background: var(--text-primary);
 }
 
-/* ======================================================================== C. see it work */
+/* ======================================================================== see it work */
 
 .see-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-6);
+  position: relative;
+  min-height: 220px;
 }
 
 .see-controls {
+  position: absolute;
+  bottom: 0;
+  left: 56.1%;
   display: flex;
-  flex: none;
   align-items: center;
   gap: var(--space-4);
 }
 
+.see-pause {
+  background: var(--ground);
+}
+
 .see-tag {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -1413,76 +1798,52 @@ html:not(.js) .see-pause {
 }
 
 .story {
-  margin-top: var(--space-12);
+  margin-top: var(--space-16);
 }
 
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 304fr) var(--space-12) minmax(0, 352fr) var(--space-12) minmax(0, 304fr);
-  align-items: center;
-  padding: var(--space-8);
-  border-radius: var(--radius-m);
-  background: var(--accent-soft);
+  grid-template-columns: minmax(0, 388fr) minmax(0, 74fr) minmax(0, 388fr) minmax(0, 74fr) minmax(0, 388fr);
+  align-items: stretch;
 }
 
-.stage-sheet {
-  padding: var(--space-6);
-  gap: var(--space-3);
+.stage > .chamber {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 440px;
+  padding: var(--space-10) clamp(24px, 2.8vw, 40px) var(--space-8);
 }
 
-.stage-window .window-body {
-  min-height: 0;
+.stage > .window {
+  gap: var(--space-6);
 }
 
-/* The way between two panels: a hairline, drawn in the accent with its dot when in use. */
+/* The gallery between two chambers, in the ink of who digs it. */
 .passage {
   position: relative;
-  height: var(--space-2);
-}
-
-.passage::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: var(--line-strong);
-  transform: translateY(-50%);
-}
-
-.passage-dot {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-round);
-  background: var(--accent);
-  opacity: 0;
-}
-
-.passage.is-on::before {
-  height: 2px;
-  background: var(--accent);
-}
-
-.passage.is-on .passage-dot {
-  opacity: 1;
-  transform: translateX(calc(var(--space-12) - var(--space-2)));
+  z-index: 3;
+  align-self: center;
+  height: var(--line-gallery);
+  background: var(--gallery);
+  transform-origin: left;
 }
 
 .story-steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-8);
+  grid-template-columns: repeat(3, minmax(0, 388fr));
+  column-gap: 5.64%;
   margin-top: var(--space-12);
+}
+
+.story-steps li {
+  background: var(--ground);
 }
 
 .story-step {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   width: 100%;
   text-align: left;
 }
@@ -1493,8 +1854,8 @@ html:not(.js) .see-pause {
 
 .story-bar {
   display: block;
-  height: 2px;
-  border-radius: 1px;
+  height: 4px;
+  border-radius: var(--radius-round);
   background: var(--line-strong);
   overflow: hidden;
 }
@@ -1502,7 +1863,8 @@ html:not(.js) .see-pause {
 .story-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  border-radius: var(--radius-round);
+  background: var(--gallery);
   transform: scaleX(var(--p, 1));
   transform-origin: left;
 }
@@ -1510,9 +1872,9 @@ html:not(.js) .see-pause {
 .story-row {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
+  gap: var(--space-3);
   color: var(--text-secondary);
-  font: var(--type-ui);
+  font: var(--type-panel);
 }
 
 .story-n {
@@ -1520,63 +1882,52 @@ html:not(.js) .see-pause {
   font: var(--type-summary);
 }
 
-.story-step[aria-current="step"] .story-row {
+.story-step[aria-current="step"] .story-row,
+.story-step:not(:disabled):hover .story-row {
   color: var(--text-primary);
-  font: var(--type-ui-strong);
 }
 
-/* The steps still to come: their number in the tertiary ink. */
-.story-steps li:has(.story-step[aria-current="step"]) ~ li .story-n {
-  color: var(--text-tertiary);
-}
-
-/* The stage as the story goes (main.js sets .is-on on each cue at its moment). */
+/* The stage as the story goes (main.js sets .is-on on each cue at its moment). A chamber that is
+   not in use fades its contents, not itself: the ground stays behind it. */
 html.js .story .cue:not(.is-on) {
   opacity: 0;
 }
 
 html.js .story .cue-lit:not(.is-on) {
+  border-color: color-mix(in srgb, var(--mark) 40%, var(--ground));
+  opacity: 1;
+}
+
+html.js .story .cue-lit:not(.is-on) > * {
   opacity: 0.4;
 }
 
 html.js .story .passage:not(.is-on) {
   opacity: 1;
+  transform: scaleX(0);
 }
 
-/* Between two rounds the panels fade out, go back to the start and fade in. */
-html.js .story.is-fading .stage > * {
+/* Between two rounds the contents fade out, go back to the start and fade in. */
+html.js .story.is-fading .stage > .chamber > *,
+html.js .story.is-fading .passage {
   opacity: 0;
 }
 
-/* ======================================================================== D and E: text and panel */
+/* ======================================================================== every change, signed */
 
-.split {
+.inks {
   display: grid;
-  grid-template-columns: minmax(0, 448px) minmax(0, 608px);
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-16);
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.split-reverse {
-  grid-template-columns: minmax(0, 608px) minmax(0, 448px);
-}
-
-.split-reverse .split-text {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.split-reverse .panel {
+.inks > * {
   grid-column: 1;
-  grid-row: 1;
 }
 
 .points {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-8);
+  gap: var(--space-4);
 }
 
 .points li {
@@ -1588,45 +1939,89 @@ html.js .story.is-fading .stage > * {
 
 .points .icon {
   margin-top: 5px; /* centred on the first line of 26 */
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
-/* D. "Today", as in the app: one line per change, Claude's open on its comparison. */
+.inks-points {
+  grid-row: 2;
+  margin-top: var(--space-12);
+}
+
+.inks-today {
+  margin-top: var(--space-12);
+}
+
 .today-title {
-  margin-bottom: var(--space-3);
   font: var(--type-section);
   letter-spacing: var(--tracking-section);
 }
 
-.today-item {
-  border-top: 1px solid var(--line-hairline);
+/* Three layers of ink, the last change on top. */
+.strata {
+  margin-top: var(--space-6);
+}
+
+.stratum {
+  --fill: var(--layer-chatgpt);
+  position: relative;
+  padding: var(--space-8) 0;
+  color: var(--on-layer);
+}
+
+.stratum[data-ink="claude"] {
+  --fill: var(--layer-claude);
+}
+
+.stratum[data-ink="code"] {
+  --fill: var(--layer-code);
+}
+
+.stratum :focus-visible {
+  outline-color: var(--accent);
+}
+
+.strata-end {
+  --fill: var(--ground);
+  height: 0;
 }
 
 .today-row {
   display: grid;
-  grid-template-columns: var(--size-control-small) minmax(0, 1fr) auto;
+  grid-template-columns: var(--space-16) var(--size-avatar) minmax(0, max-content) auto;
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
+  justify-content: start;
+  gap: var(--space-6);
+  outline: none;
+}
+
+.today-row .avatar {
+  border: var(--line-mark) solid var(--on-layer);
 }
 
 .today-text {
-  overflow: hidden;
-  font: var(--type-ui);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  background: var(--fill); /* the shaft passes behind the words */
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
 }
 
 .today-when {
-  color: var(--text-tertiary);
-  font: var(--type-note);
+  display: contents;
+  font: var(--type-code);
+}
+
+.today-time {
+  grid-column: 1;
+  grid-row: 1;
 }
 
 .today-undone {
   display: none;
+  grid-column: 4;
+  grid-row: 1;
   align-items: center;
-  gap: var(--space-1);
-  color: var(--success);
+  gap: var(--space-2);
+  background: var(--fill);
+  font: var(--type-ui-strong);
 }
 
 .today-item.is-undone .today-time {
@@ -1637,13 +2032,21 @@ html.js .story.is-fading .stage > * {
   display: inline-flex;
 }
 
-.today-item.is-undone .today-text {
-  color: var(--text-tertiary);
+.today-row .avatar {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.today-text {
+  grid-column: 3;
+  grid-row: 1;
 }
 
 .today-body {
   display: grid;
   grid-template-rows: 0fr;
+  max-width: 720px;
+  margin-left: 152px;
   transition: grid-template-rows var(--motion-base) var(--ease);
 }
 
@@ -1651,27 +2054,31 @@ html.js .story.is-fading .stage > * {
   grid-template-rows: 1fr;
 }
 
+/* The change itself, on paper: what it was, what it is now. */
 .today-body-inner {
   min-height: 0;
   overflow: hidden;
+  color: var(--text-primary);
+}
+
+.today-paper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-6);
+  padding: var(--space-6);
+  border: var(--line-mark) solid var(--mark);
+  border-radius: var(--radius-m);
+  background: var(--surface-paper);
 }
 
 .today-file {
-  margin: 0 0 var(--space-3) calc(var(--size-control-small) + var(--space-3));
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
 .today-file code {
   color: var(--accent-text);
-}
-
-.diff-sheet {
-  margin-left: calc(var(--size-control-small) + var(--space-3));
-  padding: var(--space-1) 0;
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-m);
-  overflow: hidden;
 }
 
 .diff-line {
@@ -1682,7 +2089,7 @@ html.js .story.is-fading .stage > * {
 }
 
 .diff-hunk {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 .diff-del {
@@ -1701,13 +2108,12 @@ html.js .story.is-fading .stage > * {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: var(--space-3) 0 var(--space-4) calc(var(--size-control-small) + var(--space-3));
 }
 
 /* "Undo this change" and "Click again to undo it" share one place, so the button keeps its width. */
 .btn[data-undo] {
   display: inline-grid;
-  place-items: center;
+  place-items: center start; /* the shorter text starts where the longer one does */
 }
 
 [data-undo] > span {
@@ -1723,39 +2129,92 @@ html.js .story.is-fading .stage > * {
   visibility: visible;
 }
 
-/* E. A proposal waiting for your OK, and what each button leaves behind. */
-.proposal-card,
-.proposal-result {
+.find-stone-4 {
+  right: max(176px, 50% - 512px);
+  bottom: 38px;
+  width: 64px;
+  height: 44px;
+}
+
+.find-stone-5 {
+  right: max(176px, 50% - 544px);
+  bottom: 35px;
+  width: 28px;
+  height: 22px;
+}
+
+/* ======================================================================== you stay in charge */
+
+.split {
   display: grid;
-  transition: grid-template-rows var(--motion-base) var(--ease);
+  grid-template-columns: minmax(0, 608fr) minmax(0, 576fr);
+  align-items: start;
+  column-gap: 9.75%;
 }
 
+.split-text {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.split .points {
+  margin-top: var(--space-8);
+}
+
+.proposal {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 496px;
+  padding: var(--space-10) var(--space-12);
+}
+
+/* The stone in the way from the proposal to the memory: it drops when you approve. */
+.stone {
+  position: absolute;
+  z-index: 3;
+  top: calc(50% - 28px);
+  right: -45px;
+  width: 40px;
+  height: 56px;
+}
+
+.proposal[data-state="approved"] .stone {
+  opacity: 0;
+  transform: translateY(72px) rotate(48deg);
+}
+
+/* E. A proposal waiting for your OK, and what each button leaves behind. */
 .proposal-card {
-  grid-template-rows: 1fr;
+  transition: opacity var(--motion-fast) var(--ease);
 }
 
+/* The result lies over the card, in the same room: whatever you choose, nothing moves. */
 .proposal-result {
-  grid-template-rows: 0fr;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: inherit;
+  visibility: hidden;
+}
+
+.proposal-result-inner {
+  outline: none;
 }
 
 .proposal:not([data-state="open"]) .proposal-card {
-  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
 }
 
 .proposal:not([data-state="open"]) .proposal-result {
-  grid-template-rows: 1fr;
-}
-
-.proposal-card-inner,
-.proposal-result-inner {
-  min-height: 0;
-  overflow: hidden;
+  visibility: visible;
 }
 
 .proposal-head {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -1775,7 +2234,7 @@ html.js .story.is-fading .stage > * {
 
 .proposal-when {
   flex: none;
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -1783,22 +2242,24 @@ html.js .story.is-fading .stage > * {
   margin-top: var(--space-4);
   font: var(--type-section);
   letter-spacing: var(--tracking-section);
-  text-wrap: balance;
 }
 
 .proposal-context {
   margin-top: var(--space-4);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
 .proposal-label {
-  margin-top: var(--space-4);
-  color: var(--text-tertiary);
+  margin-top: var(--space-6);
+  color: var(--text-secondary);
   font: var(--type-label);
 }
 
 .preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
   margin-top: var(--space-2);
 }
 
@@ -1834,7 +2295,7 @@ html.js .story.is-fading .stage > * {
   align-items: center;
   gap: var(--space-2);
   color: var(--text-secondary);
-  font: var(--type-ui-strong);
+  font: var(--type-ui);
   list-style: none;
   cursor: pointer;
 }
@@ -1864,7 +2325,7 @@ html.js .story.is-fading .stage > * {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 .proposal-keys {
@@ -1908,10 +2369,8 @@ kbd {
 }
 
 .outcome-label {
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--line-hairline);
   color: var(--text-secondary);
-  font: var(--type-note);
+  font: var(--type-label);
 }
 
 .outcome-row {
@@ -1922,7 +2381,7 @@ kbd {
 }
 
 .outcome-icon {
-  margin-top: 2px;
+  margin-top: 5px;
   color: var(--text-tertiary);
 }
 
@@ -1937,12 +2396,12 @@ kbd {
 .outcome-text {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
 }
 
 .outcome-line {
-  font: var(--type-ui);
+  font: var(--type-body);
 }
 
 .outcome-discarded .outcome-line {
@@ -1957,10 +2416,11 @@ kbd {
 
 .outcome-field {
   display: block;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--accent);
   border-radius: var(--radius-m);
-  font: var(--type-ui);
+  background: var(--surface-raised);
+  font: var(--type-body);
 }
 
 .outcome-caret {
@@ -1973,65 +2433,91 @@ kbd {
   animation: blink 1s steps(1) infinite;
 }
 
-/* ======================================================================== who it's for, trust */
+/* ======================================================================== who it's for */
 
-.facts-grid {
+.reasons {
   display: grid;
-  gap: var(--space-8);
-  margin-top: var(--space-12);
+  grid-template-columns: repeat(2, minmax(0, 592fr));
+  gap: var(--space-16) var(--space-32);
+  margin-top: var(--space-24);
 }
 
-.facts-two {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.facts-three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.fact {
+.reason {
   display: flex;
+  gap: var(--space-6);
+  min-height: 144px;
+}
+
+.reason:nth-child(odd) {
+  flex-direction: row-reverse;
+}
+
+.reason:nth-child(even) {
+  position: relative;
+  top: 72px; /* half a step lower, like branches of the shaft */
+}
+
+.reason-text {
+  display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--line-hairline);
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-4);
 }
 
-.fact .icon {
-  color: var(--accent);
+.reason h3,
+.who-not-title {
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
 }
 
-.fact h3 {
-  font: var(--type-panel);
-}
-
-.fact p {
+.reason p {
   color: var(--text-secondary);
   font: var(--type-body);
 }
 
+.niche {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-12);
+  height: var(--space-12);
+  margin: var(--space-2);
+  border: var(--line-mark) solid var(--mark);
+  border-radius: var(--radius-round);
+  background: var(--chamber);
+  color: var(--accent-text);
+}
+
 .who-not {
-  margin-top: var(--space-12);
-  padding: var(--space-4) var(--space-6);
-  border-radius: var(--radius-m);
-  background: var(--surface-sunken);
+  display: grid;
+  grid-template-columns: minmax(0, 560fr) minmax(0, 512fr);
+  column-gap: 9.4%;
+  margin-top: calc(72px + var(--space-24));
+  padding: var(--space-12) var(--space-16);
   color: var(--text-secondary);
-  font: var(--type-ui);
+  font: var(--type-body);
 }
 
 .who-not-title {
-  margin-bottom: var(--space-1);
   color: var(--text-primary);
-  font: var(--type-ui-strong);
 }
 
-/* ======================================================================== F. how it works */
+/* ======================================================================== how it works */
+
+/* Room for the shaft to come back to the middle before the rock. */
+.how {
+  padding-bottom: calc(var(--space-32) + var(--space-16) + var(--space-4));
+}
 
 .steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-8);
-  margin-top: var(--space-12);
+  grid-template-columns: repeat(3, minmax(0, 388fr));
+  column-gap: 5.64%;
+  margin-top: calc(var(--space-16) + var(--space-12));
 }
 
 .step {
@@ -2040,34 +2526,39 @@ kbd {
   min-width: 0;
 }
 
+.step:nth-child(2) {
+  margin-top: var(--space-8);
+}
+
+.step:nth-child(3) {
+  margin-top: var(--space-16);
+}
+
 .step-art {
   display: grid;
-  place-items: center;
-  height: 200px;
-  padding: var(--space-4) var(--space-6);
-  border-radius: var(--radius-m);
-  background: var(--surface-sunken);
+  align-items: center;
+  height: 232px;
+  padding: var(--space-8) clamp(24px, 3.3vw, 48px);
 }
 
 .mini {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  width: 100%;
-  max-width: 304px;
-  padding: var(--space-4);
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-m);
-  background: var(--surface-raised);
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .mini-url,
 .mini-label {
   overflow: hidden;
   color: var(--text-secondary);
-  font: var(--type-key);
+  font: var(--type-code);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.mini-url {
+  color: var(--text-tertiary);
 }
 
 .mini-url-accent {
@@ -2078,6 +2569,7 @@ kbd {
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
+  background: var(--surface-raised);
   font: var(--type-ui);
 }
 
@@ -2085,7 +2577,7 @@ kbd {
   display: inline-flex;
   align-self: flex-start;
   align-items: center;
-  height: var(--size-control-small);
+  height: var(--size-control);
   padding: 0 var(--space-4);
   border-radius: var(--radius-m);
   background: var(--accent);
@@ -2096,13 +2588,13 @@ kbd {
 .mini-checks {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .mini-check {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   font: var(--type-body);
 }
 
@@ -2110,10 +2602,7 @@ kbd {
   color: var(--accent);
 }
 
-.mini-todo {
-  color: var(--text-tertiary);
-}
-
+.mini-todo,
 .mini-todo .icon {
   color: var(--text-tertiary);
 }
@@ -2121,17 +2610,18 @@ kbd {
 .term {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  width: 100%;
-  max-width: 304px;
+  gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-4);
+  border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
-  background: var(--terminal);
-  color: var(--terminal-ink);
+  background: var(--brand-ink);
+  color: var(--brand-ivory);
   font: var(--type-code);
 }
 
 .term-line {
+  overflow: hidden;
   white-space: nowrap;
 }
 
@@ -2159,7 +2649,7 @@ kbd {
 }
 
 .term .typed-cover {
-  background: var(--terminal);
+  background: var(--brand-ink);
 }
 
 .typed-caret {
@@ -2171,47 +2661,114 @@ kbd {
   background: currentColor;
 }
 
-.term .typed-caret {
-  background: var(--terminal-ink);
-}
-
 .step-title {
   display: flex;
   align-items: baseline;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-  font: var(--type-panel);
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
 }
 
 .step-n {
   color: var(--accent);
-  font: var(--type-summary);
+  font: var(--type-number);
+  font-variation-settings: "opsz" 26;
 }
 
 .step-text {
-  margin-top: var(--space-4);
+  padding-top: var(--space-3);
   color: var(--text-secondary);
   font: var(--type-body);
 }
 
 .resume-note {
   margin-top: var(--space-12);
-  color: var(--text-tertiary);
-  font: var(--type-note);
+  color: var(--text-secondary);
+  font: var(--type-ui);
 }
 
-/* ======================================================================== questions */
+.find-stone-6 {
+  bottom: 48px;
+  left: max(178px, 50% - 542px);
+  width: 64px;
+  height: 44px;
+}
+
+.find-stone-7 {
+  bottom: 41px;
+  left: max(248px, 50% - 472px);
+  width: 28px;
+  height: 22px;
+}
+
+/* ======================================================================== down on the rock */
+
+.rock {
+  --fill: var(--rock);
+  padding-top: var(--space-32);
+  color: var(--on-rock);
+}
+
+main .rock > .veins {
+  fill: var(--on-rock);
+  opacity: 0.2;
+}
+
+.rock .eyebrow {
+  color: var(--shaft);
+}
+
+.rock .section-lede {
+  color: color-mix(in srgb, var(--on-rock) 80%, var(--rock));
+}
+
+.rock :focus-visible {
+  outline-color: var(--shaft);
+}
+
+.facts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 576fr));
+  gap: var(--space-16) 12.2%;
+  margin-top: var(--space-12);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--rock-line);
+}
+
+.fact .icon {
+  color: var(--shaft);
+}
+
+.fact h3 {
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
+}
+
+.fact p {
+  color: color-mix(in srgb, var(--on-rock) 80%, var(--rock));
+  font: var(--type-body);
+}
+
+.fact a {
+  color: inherit;
+}
 
 .faq-grid {
   display: grid;
-  grid-template-columns: minmax(0, 352px) minmax(0, 704px);
+  grid-template-columns: minmax(0, 414fr) minmax(0, 850fr);
   align-items: start;
-  justify-content: space-between;
-  gap: var(--space-16);
+  column-gap: var(--space-12);
 }
 
 .faq {
-  border-top: 1px solid var(--line-hairline);
+  padding: var(--space-10) var(--space-12);
 }
 
 .faq details {
@@ -2223,14 +2780,22 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-6) 0;
+  padding: var(--space-4) 0;
   font: var(--type-panel);
   list-style: none;
   cursor: pointer;
 }
 
+.faq :focus-visible {
+  outline-color: var(--accent);
+}
+
 .faq summary::-webkit-details-marker {
   display: none;
+}
+
+.faq summary:hover {
+  color: var(--accent-text);
 }
 
 .faq summary .icon {
@@ -2238,12 +2803,21 @@ kbd {
   transition: transform var(--motion-base) var(--ease);
 }
 
+.faq summary:hover .icon,
+.faq details[open] summary .icon {
+  color: var(--accent-text);
+}
+
 .faq details[open] summary .icon {
   transform: rotate(180deg);
 }
 
+.faq details[open] summary {
+  padding-bottom: var(--space-2);
+}
+
 .faq details p {
-  padding-bottom: var(--space-6);
+  padding-bottom: var(--space-4);
   color: var(--text-secondary);
   font: var(--type-body);
 }
@@ -2265,40 +2839,31 @@ kbd {
   block-size: auto;
 }
 
-/* ======================================================================== the invitation */
+/* ======================================================================== back to the surface */
 
 .closing {
-  padding: var(--space-32) 0;
-  background: var(--brand-periwinkle);
-  text-align: center;
+  --fill: var(--sky);
+  min-height: 800px;
+  padding: calc(var(--space-16) + var(--space-12)) 0 var(--space-32);
 }
 
-.closing-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-8);
-}
-
-.closing-icon {
-  width: 112px;
-  height: 112px;
-}
-
-.closing-title {
-  max-width: var(--column-text);
-  font: var(--type-display);
-  letter-spacing: var(--tracking-display);
-  text-wrap: balance;
+.closing .edge-line {
+  display: none;
 }
 
 .closing-motto {
-  margin-top: calc(var(--space-4) - var(--space-8));
-  font: var(--type-summary);
-  text-wrap: balance;
+  max-width: 576px;
+  margin-top: var(--space-8);
+  font: var(--type-lead);
+  font-variation-settings: "opsz" 26;
+}
+
+.closing-copy > .btn {
+  margin-top: var(--space-10);
 }
 
 .closing-note {
+  margin-top: var(--space-4);
   font: var(--type-note);
 }
 
@@ -2306,15 +2871,20 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: var(--space-4);
-  font: var(--type-note);
+  gap: var(--space-4) var(--space-6);
+  margin-top: var(--space-10);
+  font: var(--type-ui);
 }
 
-/* ======================================================================== footer */
-
 .footer {
-  padding: var(--space-8) 0;
+  position: relative;
+  padding: calc(var(--space-24) + var(--space-1)) 0 var(--space-10);
+  background: var(--ground);
+}
+
+/* On the installation page there is no sky above it, so no surface either. */
+.footer-flat {
+  padding-top: var(--space-10);
 }
 
 .footer-inner {
@@ -2329,7 +2899,7 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   color: var(--text-secondary);
-  font: var(--type-note);
+  font: var(--type-ui);
 }
 
 .footer-links a {
@@ -2355,7 +2925,7 @@ kbd {
 }
 
 .footer-note {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -2364,116 +2934,425 @@ kbd {
   display: none;
   align-items: center;
   gap: var(--space-2);
-  color: var(--text-secondary);
-}
-
-.footer .theme-btn:hover {
-  background: var(--surface-hover);
 }
 
 /* ======================================================================== narrower screens */
+
+/* The finds beside the memory need its margins. */
+@media (max-width: 1339px) {
+  .memory-room .find {
+    display: none;
+  }
+}
+
+/* The invitation to star breaks before it reaches the squirrel. */
+@media (max-width: 1279px) {
+  .closing-star {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Today's points sit in Claude's layer, on the right of the change (subgrid lines them up). */
+@media (min-width: 1120px) {
+  @supports (grid-template-rows: subgrid) {
+    .inks {
+      grid-template-rows: auto auto auto auto auto auto;
+    }
+
+    .inks-head {
+      grid-row: 1;
+    }
+
+    .inks-today {
+      grid-row: 2;
+    }
+
+    .strata {
+      display: grid;
+      grid-row: 3 / span 3;
+      grid-template-rows: subgrid;
+    }
+
+    .strata-end {
+      grid-row: 6;
+    }
+
+    .inks-points {
+      grid-row: 4;
+      align-self: start;
+      margin-top: 100px;
+      color: var(--on-layer);
+      pointer-events: none;
+    }
+
+    .inks-points .points {
+      width: 392px;
+      margin-left: auto;
+      gap: var(--space-6);
+    }
+
+    .inks-points .icon {
+      color: inherit;
+    }
+
+    .today-body {
+      max-width: min(720px, 100% - 152px - 416px);
+    }
+  }
+}
 
 @media (max-width: 1119px) {
   .bar-nav {
     display: none;
   }
 
-  .hero-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
-  }
-
-  .hero-copy {
+  /* One column. The shaft weaves behind it: each text has the ground's colour behind it. */
+  .section-head,
+  .split .section-head,
+  .faq-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
     max-width: var(--column-text);
   }
 
-  .scene {
+  .section-head,
+  .see-controls,
+  .points,
+  .resume-note,
+  .step-title,
+  .step-text,
+  .reason-text,
+  .today-title {
+    background: var(--ground);
+  }
+
+  .rock .section-head,
+  .fact {
+    background: var(--rock);
+  }
+
+  .section-lede {
+    margin-top: 0;
+  }
+
+  .hero {
+    min-height: 720px;
+  }
+
+  .hero-lede {
+    margin-top: var(--space-6);
+  }
+
+  .hero-actions {
+    margin-top: var(--space-10);
+  }
+
+  .moon {
+    --moon: 64px;
+    top: var(--space-10);
+    left: 84%;
+  }
+
+  .closing .moon {
+    top: var(--space-16);
+    left: 84%;
+  }
+
+  .closing {
+    min-height: 720px;
+  }
+
+  .section-head h2 br {
+    display: none;
+  }
+
+  /* The entrances go by, each with its gallery; they all fall into one. */
+  .works-label {
+    z-index: 3; /* the galleries pass behind it */
+    top: 14px;
+    left: 45px;
+    padding: 0 var(--space-1);
+  }
+
+  .entries {
+    top: 0;
+    left: 0;
+    display: flex;
     width: 100%;
-    max-width: 560px;
+    height: 208px;
+    overflow: hidden;
+    transform: none;
+  }
+
+  .entries::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: var(--line-gallery);
+    background: var(--shaft);
+  }
+
+  .entry-list {
+    display: flex;
+    flex: none;
+  }
+
+  .entry-copy {
+    display: flex;
+  }
+
+  .entry[data-entry] {
+    order: 0;
+    flex: none;
+    width: 84px;
+    height: 208px;
+    padding-top: 44px;
+  }
+
+  .entry[data-entry="other"] {
+    width: 128px;
+  }
+
+  .entry::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - var(--line-gallery) / 2);
+    width: var(--line-gallery);
+    background: var(--gallery, var(--text-tertiary));
+  }
+
+  .entry .avatar {
+    position: relative;
+  }
+
+  .entry-label {
+    padding: 0 var(--space-1);
+  }
+
+  .memory-room {
+    padding-top: 256px;
+  }
+
+  .memory-chamber {
+    padding: var(--space-10);
+    gap: var(--space-10);
+  }
+
+  .diff-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: var(--space-16);
+  }
+
+  .diff-with {
+    margin-top: var(--space-8);
+  }
+
+  .diff-label {
+    align-self: flex-start;
+    margin-bottom: var(--space-4);
+    padding: 0 var(--space-2) 0 0;
+    background: var(--ground);
+  }
+
+  .diff-with .diff-label {
+    margin-bottom: var(--space-10);
+  }
+
+  .diff-outcome {
+    align-self: flex-start;
+    margin-top: var(--space-4);
+    padding: 0 var(--space-2) 0 0;
+    background: var(--ground);
+  }
+
+  .diff-with .diff-outcome {
+    margin-top: var(--space-8);
+  }
+
+  .see-head {
+    min-height: 0;
+  }
+
+  .see-controls {
+    position: static;
+    width: fit-content;
+    margin-top: var(--space-10);
+    padding-right: var(--space-4);
+  }
+
+  .story {
+    margin-top: var(--space-12);
   }
 
   .stage {
     grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    padding: var(--space-6);
   }
 
-  .stage > .window,
-  .stage > .sheet {
-    width: 100%;
-    max-width: 560px;
+  .stage > .chamber {
+    min-height: 384px;
   }
 
-  /* The ways between the panels turn downwards. */
   .passage {
-    width: var(--space-2);
+    justify-self: center;
+    width: var(--line-gallery);
     height: var(--space-12);
+    transform-origin: top;
   }
 
-  .passage::before {
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    right: auto;
-    width: 1px;
-    height: auto;
-    transform: translateX(-50%);
+  html.js .story .passage:not(.is-on) {
+    transform: scaleY(0);
   }
 
-  .passage.is-on::before {
-    width: 2px;
-    height: auto;
+  .points {
+    gap: var(--space-3);
   }
 
-  .passage.is-on .passage-dot {
-    transform: translateY(calc(var(--space-12) - var(--space-2)));
+  .points .icon {
+    color: var(--accent-text);
+  }
+
+  .today-title {
+    width: fit-content;
+    padding-right: var(--space-2);
+  }
+
+  /* The layers lie over the shaft. */
+  .stratum,
+  .strata-end {
+    z-index: 2;
+  }
+
+  .stratum {
+    padding: var(--space-4) 0;
+  }
+
+  .today-row {
+    grid-template-columns: var(--size-avatar) minmax(0, 1fr) auto;
+    justify-content: stretch;
+    gap: var(--space-3);
+  }
+
+  .today-row .avatar {
+    grid-column: 1;
+  }
+
+  .today-text {
+    grid-column: 2;
+    font: var(--type-panel);
+    letter-spacing: 0;
+  }
+
+  .today-time,
+  .today-undone {
+    grid-column: 3;
+  }
+
+  .today-body {
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .today-paper {
+    margin-top: var(--space-4);
+    padding: var(--space-4);
   }
 
   .split,
-  .split-reverse {
+  .faq-grid,
+  .who-not {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
   }
 
-  .split-reverse .split-text,
-  .split-reverse .panel {
+  .split-text,
+  .proposal {
     grid-column: auto;
     grid-row: auto;
   }
 
-  .split .panel {
-    max-width: 608px;
+  .split .points {
+    margin-top: var(--space-12);
   }
 
-  .faq-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-8);
+  .proposal {
+    margin-top: var(--space-16);
   }
-}
 
-@media (max-width: 1023px) {
-  .steps {
+  .stone {
+    top: auto;
+    right: auto;
+    bottom: -62px;
+    left: calc(50% - 20px);
+  }
+
+  .find-stone-4,
+  .find-stone-5,
+  .find-stone-6,
+  .find-stone-7 {
+    display: none;
+  }
+
+  .reasons {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-12);
+    margin-top: var(--space-16);
   }
 
-  .step {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    column-gap: var(--space-8);
+  .reason:nth-child(n) {
+    top: 0;
+    flex-direction: row;
+    gap: var(--space-4);
+    min-height: 0;
   }
 
-  .step-art {
-    grid-row: 1 / span 2;
+  .who-not {
+    row-gap: var(--space-2);
+    margin-top: var(--space-24);
+    padding: var(--space-8) var(--space-6);
   }
 
-  .step-title {
+  .section {
+    padding-bottom: var(--space-24);
+  }
+
+  .memory,
+  #decide {
+    padding-bottom: var(--space-32);
+  }
+
+  main .soil {
+    height: 72px;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-16);
+    margin-top: var(--space-16);
+  }
+
+  .step:nth-child(n) {
     margin-top: 0;
   }
 
-  .facts-three {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .rock {
+    padding-top: var(--space-24);
+  }
+
+  .facts-grid {
+    gap: var(--space-16) var(--space-10);
+  }
+
+  #trust {
+    padding-bottom: var(--space-32);
+  }
+
+  .faq {
+    margin-top: var(--space-10);
   }
 }
 
@@ -2482,22 +3361,21 @@ kbd {
     display: none;
   }
 
-  .diff-grid,
-  .facts-two {
+  .memory-chamber,
+  .facts-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .diff-grid {
-    gap: var(--space-12);
+  .memory-chamber {
+    gap: var(--space-2);
   }
 
-  .see-head {
-    flex-direction: column;
-    align-items: flex-start;
+  .recent {
+    padding-top: 0;
   }
 }
 
-/* Phones (the mobile frames): titles a step smaller, everything in one column. */
+/* Phones (the "Telefono" frames). */
 @media (max-width: 639px) {
   .bar .theme-btn {
     display: none;
@@ -2508,155 +3386,166 @@ kbd {
   }
 
   .hero {
-    padding: calc(var(--size-bar) + var(--space-10)) 0 var(--space-16);
+    min-height: 768px;
+    padding: var(--space-4) 0 var(--space-32);
   }
 
-  .hero-title,
-  .closing-title {
-    font: var(--type-page);
-    letter-spacing: var(--tracking-page);
+  .hero-title {
+    margin-top: 0;
   }
 
-  .writers {
-    display: flex;
-    justify-content: space-between;
-    padding: 0;
+  .hero-lede {
+    margin-top: var(--space-4);
   }
 
-  /* No room for "saving…" on a phone: the outline in the accent says who is writing. */
-  .pill-status {
-    display: none;
-  }
-
-  .btn-large {
-    padding: 0 var(--space-4);
-  }
-
-  .sheet {
-    padding: var(--space-8) var(--space-8) var(--space-6);
-  }
-
-  .works {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--space-4);
-    padding: var(--space-8) 0 var(--space-8) var(--gutter);
-  }
-
-  .works-track {
-    width: 100%;
-    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 96px), transparent);
-    mask-image: linear-gradient(to right, #000 calc(100% - 96px), transparent);
-  }
-
-  .section {
-    padding-bottom: var(--space-24);
-  }
-
-  .section-first {
-    padding-top: var(--space-16);
-  }
-
-  .section-head {
+  .hero-actions {
     gap: var(--space-3);
+    margin-top: var(--space-16);
   }
 
-  .section-head h2 {
-    font: var(--type-section);
-    letter-spacing: var(--tracking-section);
+  .hero-note {
+    margin-top: var(--space-4);
   }
 
-  .diff-grid,
-  .facts-grid {
+  .facts {
+    order: 1;
+    flex-direction: column;
     margin-top: var(--space-8);
   }
 
-  .story,
-  .steps {
-    margin-top: var(--space-8);
+  .squirrel,
+  .closing .squirrel {
+    right: 5px;
+    width: 221px;
   }
 
-  .window-body {
-    padding: var(--space-4);
+  .moon {
+    --moon: 44px;
+    --moon-up: 440px;
+    --moon-over: 88px;
+    top: 100px;
+    left: auto;
+    right: 36px;
   }
 
-  .stage {
-    padding: var(--space-4);
+  .closing .moon {
+    top: 74px;
+    left: auto;
+    right: 38px;
+  }
+
+  .memory-chamber,
+  .window,
+  .stage > .chamber,
+  .proposal {
+    padding: var(--space-8) var(--space-6) var(--space-6);
+  }
+
+  .diff-case .window {
+    min-height: 424px;
   }
 
   .story-steps {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
-    margin-top: var(--space-8);
-  }
-
-  .panel {
-    padding: var(--space-4);
-  }
-
-  .today-file,
-  .diff-sheet,
-  .today-actions {
-    margin-left: 0;
+    margin: var(--space-12) var(--space-2) 0;
   }
 
   .proposal-keys {
     display: none;
   }
 
-  .facts-three {
-    grid-template-columns: minmax(0, 1fr);
+  .memory {
+    padding-bottom: var(--space-24);
   }
 
-  .step {
-    display: flex;
+  /* The buttons side by side, the titles free to break where they need. */
+  .hero-actions .btn {
+    padding: 0 var(--space-4);
   }
 
-  .step-title {
-    margin-top: var(--space-4);
+  .closing-title br {
+    display: none;
+  }
+
+  .proposal-head {
+    display: grid;
+    grid-template-columns: var(--size-avatar) minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+
+  .proposal-head .avatar {
+    grid-row: 1 / span 2;
+  }
+
+  .proposal-what {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .proposal-when {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .step-art {
+    padding: var(--space-8);
+  }
+
+  .faq {
+    padding: var(--space-6);
   }
 
   .closing {
-    padding: var(--space-16) 0;
-  }
-
-  .closing-inner {
-    gap: var(--space-6);
+    min-height: 872px;
+    padding: calc(var(--space-16) + var(--space-2)) 0 244px;
   }
 
   .closing-motto {
-    margin-top: calc(var(--space-4) - var(--space-6));
+    margin-top: var(--space-4);
   }
 
-  .closing-star {
-    flex-direction: column;
+  .closing-copy > .btn {
+    margin-top: var(--space-12);
   }
 
-  .footer-inner {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
+  .footer-inner,
   .footer-end {
     flex-direction: column;
     align-items: flex-start;
   }
 }
 
+/* "Bastano tre" is wide: the moon stands above it. */
+@media (max-width: 639px) {
+  html[lang="it"] .closing .moon {
+    top: 20px;
+  }
+}
+
+/* The smallest phones. */
 @media (max-width: 379px) {
   .bar .lang {
     display: none;
   }
 
-  .writers .pill-name {
-    font: var(--type-ui);
+  .hero {
+    padding-bottom: 208px;
+  }
+
+  .closing .moon {
+    top: 20px;
+  }
+
+  .proposal .btn {
+    padding: 0 var(--space-3);
   }
 }
 
 /* ======================================================================== motion */
 
 @media (prefers-reduced-motion: no-preference) {
-  /* A. The title rises line by line when the page opens. */
+  /* The title rises line by line when the page opens. */
   html.js .hero-line {
     animation: rise var(--motion-slow) var(--ease-enter) both;
   }
@@ -2665,18 +3554,11 @@ kbd {
     animation-delay: 160ms;
   }
 
-  /* The new rule comes in from below on the accent, which fades in 1.5 s. */
-  html.js .scene[data-step="1"] .rule-turn .rule {
-    animation:
-      rise var(--motion-base) var(--ease-enter) both,
-      glow 1.5s var(--ease) both;
-  }
-
-  html.js .pill-status::before {
-    animation: pulse 1.2s var(--ease) infinite;
-  }
-
   /* A new change comes in at the top and pushes the others; its ink grows from nothing. */
+  html.js .memory[data-step="1"] .rule-turn .rule {
+    animation: rise var(--motion-base) var(--ease-enter) both;
+  }
+
   html.js .change.is-entering {
     animation: open-row var(--motion-base) var(--ease) both;
   }
@@ -2689,16 +3571,7 @@ kbd {
     animation: ink var(--motion-base) var(--ease-enter) both;
   }
 
-  /* "Works with" goes by, one round in 40 s, and stops under the pointer. */
-  .works-track > .works-list {
-    animation: marquee 40s linear infinite;
-  }
-
-  .works:hover .works-list {
-    animation-play-state: paused;
-  }
-
-  /* B. The two chats play once (main.js reveals each beat with .is-shown). */
+  /* The two chats play once (main.js reveals each beat with .is-shown). */
   html.js [data-diff][data-play] .beat:not(.is-shown) {
     opacity: 0;
     transform: translateY(var(--space-2));
@@ -2714,19 +3587,19 @@ kbd {
     visibility: visible;
   }
 
-  /* C. The story's parts appear, the windows light up, the dot travels. */
-  html.js .story .cue {
-    transition: opacity var(--motion-base) var(--ease-enter);
+  /* The story's parts appear, the chambers light up, the galleries dig themselves. */
+  html.js .story .cue,
+  html.js .story .stage > .chamber,
+  html.js .story .stage > .chamber > * {
+    transition:
+      opacity var(--motion-base) var(--ease-enter),
+      border-color var(--motion-base) var(--ease-enter);
   }
 
-  html.js .story .passage-dot {
+  html.js .story .passage.is-on {
     transition:
       transform var(--motion-slow) var(--ease-travel),
-      opacity var(--motion-fast) var(--ease);
-  }
-
-  html.js .story .stage > * {
-    transition: opacity var(--motion-base) var(--ease);
+      opacity var(--motion-base) var(--ease-enter);
   }
 
   html.js .story.no-anim,
@@ -2734,32 +3607,7 @@ kbd {
     transition: none !important;
   }
 
-  /* D. The three changes come in from above, one after another. */
-  html.js [data-inks][data-play] .today-item {
-    opacity: 0;
-    transform: translateY(calc(-1 * var(--space-2)));
-  }
-
-  html.js [data-inks] .today-item {
-    transition:
-      opacity var(--motion-base) var(--ease-enter),
-      transform var(--motion-base) var(--ease-enter);
-  }
-
-  html.js [data-inks] .today-item:nth-child(2) {
-    transition-delay: 120ms;
-  }
-
-  html.js [data-inks] .today-item:nth-child(3) {
-    transition-delay: 240ms;
-  }
-
-  html.js [data-inks].is-visible .today-item {
-    opacity: 1;
-    transform: none;
-  }
-
-  /* ...then the comparison lights up: first what went, then what came. */
+  /* Claude's change lights up when it opens: first what went, then what came. */
   html.js [data-inks][data-play] .today-item:not(.today-open) .diff-del,
   html.js [data-inks][data-play] .today-item:not(.today-open) .diff-add {
     background-color: transparent;
@@ -2773,12 +3621,24 @@ kbd {
     transition-delay: calc(var(--motion-base) + 150ms);
   }
 
-  /* E. What a button leaves comes in with 8 px and the opacity. */
+  /* You approve: the stone drops and the way is open. It comes back with the proposal. */
+  html.js .stone {
+    transition:
+      transform var(--motion-base) var(--ease),
+      opacity var(--motion-base) var(--ease);
+  }
+
+  html.js .proposal[data-state="approved"] .stone {
+    transition:
+      transform 450ms cubic-bezier(0.5, 0, 0.9, 0.6) var(--motion-fast),
+      opacity var(--motion-fast) var(--ease) 450ms;
+  }
+
   html.js .proposal:not([data-state="open"]) .outcome {
     animation: rise var(--motion-base) var(--ease-enter) both;
   }
 
-  /* F. Each drawing plays once in view, the three 300 ms apart. */
+  /* The three chambers of the setup play once in view, 300 ms apart. */
   html.js .step-art .typed-cover {
     transform: none;
   }
@@ -2844,6 +3704,81 @@ kbd {
   html.js .art-term.is-visible .term-ok {
     animation: rise var(--motion-base) var(--ease-enter) calc(var(--delay, 0ms) + 1750ms) forwards;
   }
+
+  /* Night falls (see the end of this file): the moon comes up from behind the squirrel, the stars
+     light up a group at a time. */
+  html.is-nightfall .moon {
+    animation:
+      moonrise 1000ms cubic-bezier(0.2, 0.7, 0.3, 1) 600ms both,
+      moon-over 1000ms cubic-bezier(0.6, 0, 0.5, 1) 600ms both;
+  }
+
+  html.is-nightfall .stars path {
+    animation: check-mark var(--motion-base) var(--ease) 520ms both;
+  }
+
+  html.is-nightfall .stars path:nth-child(2) {
+    animation-delay: 600ms;
+  }
+
+  html.is-nightfall .stars path:nth-child(3) {
+    animation-delay: 680ms;
+  }
+
+  html.is-nightfall .stars path:nth-child(4) {
+    animation-delay: 760ms;
+  }
+
+  html.is-nightfall .stars path:nth-child(5) {
+    animation-delay: 840ms;
+  }
+
+  html.is-nightfall .stars path:nth-child(6) {
+    animation-delay: 920ms;
+  }
+
+  /* The numbers of the installation page light up one after another. */
+  html.js .gform .gf-act {
+    border-color: var(--line-strong);
+  }
+
+  html.js .gform .gf-mark {
+    opacity: 0;
+  }
+
+  html.js .gform.is-visible .gf-act {
+    animation: gf-act-on var(--motion-base) var(--ease) forwards;
+  }
+
+  html.js .gform.is-visible .gf-mark {
+    animation: rise var(--motion-base) var(--ease-enter) forwards;
+  }
+
+  html.js .gform.is-visible .gf-act-1,
+  html.js .gform.is-visible .gf-act-1 .gf-mark {
+    animation-delay: 300ms;
+  }
+
+  html.js .gform.is-visible .gf-act-2,
+  html.js .gform.is-visible .gf-act-2 .gf-mark {
+    animation-delay: 1000ms;
+  }
+
+  html.js .gform.is-visible .gf-act-3,
+  html.js .gform.is-visible .gf-act-3 .gf-mark {
+    animation-delay: 1700ms;
+  }
+}
+
+/* On narrow screens the entrances go by, one round in 40 s, and stop under the pointer. */
+@media (max-width: 1119px) and (prefers-reduced-motion: no-preference) {
+  .entry-list {
+    animation: marquee 40s linear infinite;
+  }
+
+  .entries:hover .entry-list {
+    animation-play-state: paused;
+  }
 }
 
 /* Reduced motion: every part in its final state, nothing moves. */
@@ -2855,17 +3790,22 @@ kbd {
     transition: none !important;
   }
 
-  .works-track {
-    -webkit-mask-image: none;
-    mask-image: none;
-  }
-
-  .works-track > .works-list {
-    flex-wrap: wrap;
-  }
-
-  .works-copy,
   .see-pause {
+    display: none;
+  }
+}
+
+/* ...and the strip of the entrances scrolls by hand. */
+@media (max-width: 1119px) and (prefers-reduced-motion: reduce) {
+  .entries {
+    overflow-x: auto;
+  }
+
+  .entries::after {
+    width: 972px;
+  }
+
+  .entry-copy {
     display: none;
   }
 }
@@ -2886,22 +3826,6 @@ kbd {
   from {
     opacity: 0;
     transform: translateY(calc(-1 * var(--space-2)));
-  }
-}
-
-@keyframes glow {
-  from {
-    background-color: var(--accent-soft);
-  }
-
-  to {
-    background-color: transparent;
-  }
-}
-
-@keyframes pulse {
-  50% {
-    opacity: 0.3;
   }
 }
 
@@ -2977,57 +3901,119 @@ kbd {
   }
 }
 
-/* ---- theme switch ---------------------------------------------------------------------------
- * main.js reveals the new theme as a circle growing from the theme button, inside a view
- * transition: the browser's default crossfade is turned off so only the circle moves. */
+/* Up first, then over: an arc that keeps clear of the title. */
+@keyframes moonrise {
+  from {
+    transform: translateY(var(--moon-up));
+  }
+}
+
+@keyframes moon-over {
+  from {
+    translate: var(--moon-over) 0;
+  }
+}
+
+@keyframes gf-act-on {
+  to {
+    border-color: var(--accent);
+  }
+}
+
+/* ---- night falls, day breaks ------------------------------------------------------------------
+ * The change of theme (switchTheme in main.js): a view transition whose new page is cut along the
+ * horizon, a wavy edge with the colours of the sunset that crosses the window, down at nightfall
+ * and up at daybreak. The browser's own crossfade is off, so nothing else moves. */
+
 ::view-transition-old(root),
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-group(horizon),
+::view-transition-new(horizon) {
   animation: none;
   mix-blend-mode: normal;
 }
 
-/* ======================================================================== install.html
- * A calm redrawing of Cloudflare's form (not a screenshot): the three places to act are numbered
- * and ruled in the accent, everything already filled in is muted. The numbers light up one after
- * another when the drawing comes into view (data-reveal in main.js). */
-
-.guide {
-  padding: var(--space-16) 0 var(--space-32);
+/* The colours change at once under the horizon, buttons included. */
+html.is-turning *,
+html.is-turning *::before,
+html.is-turning *::after {
+  transition: none !important;
 }
 
-.guide-title {
-  font: var(--type-page);
-  letter-spacing: var(--tracking-page);
-  text-wrap: balance;
+.horizon {
+  position: fixed;
+  z-index: 20;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  view-transition-name: horizon;
+}
+
+.horizon-art {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  fill: var(--brand-ivory);
+}
+
+.horizon-ember {
+  fill: var(--ai-claude);
+}
+
+.horizon-glow {
+  fill: var(--ai-code);
+}
+
+.horizon-line {
+  fill: none;
+  stroke: var(--brand-ink);
+  stroke-width: var(--line-mark);
+}
+
+.horizon-night {
+  stroke: var(--brand-ivory);
+}
+
+/* ======================================================================== install.html
+ * A calm redrawing of Cloudflare's form (not a screenshot), in a chamber: the three places to act
+ * are numbered and ruled in the accent, everything already filled in is muted. The numbers light up
+ * one after another when the drawing comes into view (data-reveal in main.js). */
+
+.guide {
+  position: relative;
+  padding: var(--space-16) 0 var(--space-32);
 }
 
 .guide-grid {
   display: grid;
-  grid-template-columns: minmax(0, 496px) minmax(0, 560px);
+  grid-template-columns: repeat(2, minmax(0, 624fr));
   align-items: start;
-  justify-content: space-between;
-  gap: var(--space-16);
-  margin-top: var(--space-12);
+  column-gap: var(--space-16);
+  margin-top: var(--space-16);
+}
+
+.gform {
+  min-width: 0;
 }
 
 .gf-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-6);
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-m);
-  background: var(--surface-raised);
+  gap: var(--space-6);
+  padding: var(--space-12);
   font: var(--type-ui);
 }
 
 .gf-title {
-  font: var(--type-ui-strong);
+  font: var(--type-panel);
 }
 
 .gf-sub {
-  margin-top: calc(-1 * var(--space-2));
-  color: var(--text-tertiary);
+  margin-top: calc(-1 * var(--space-4));
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -3036,8 +4022,12 @@ kbd {
   font: var(--type-label);
 }
 
+.gf-act .gf-label {
+  color: var(--text-primary);
+}
+
 .gf-mono {
-  font: var(--type-key);
+  font: var(--type-code);
 }
 
 .gf-field {
@@ -3053,18 +4043,18 @@ kbd {
   padding: 0 var(--space-3);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-m);
-  background: var(--surface-paper);
+  background: var(--surface-raised);
   font: var(--type-ui);
 }
 
 .gf-input-empty {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 
 .gf-caret {
-  width: 1px;
+  width: 2px;
   height: var(--size-icon);
-  margin-left: 2px;
+  margin-left: 4px;
   background: var(--accent);
 }
 
@@ -3094,7 +4084,7 @@ kbd {
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px dashed var(--line-strong);
+  border: 1px dashed var(--text-tertiary);
   border-radius: var(--radius-m);
 }
 
@@ -3119,8 +4109,8 @@ kbd {
 }
 
 .gf-check i {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-s);
 }
@@ -3133,12 +4123,12 @@ kbd {
   font: var(--type-note);
 }
 
-/* The three places to act: ruled in the accent, with their number in the margin. */
+/* The three places to act: ruled in the accent, with their number on the corner. */
 .gf-act {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--accent);
   border-radius: var(--radius-m);
@@ -3167,7 +4157,7 @@ kbd {
 }
 
 .gf-back {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -3194,20 +4184,21 @@ kbd {
 }
 
 .guide-steps {
-  margin-top: var(--space-4);
+  margin-top: var(--space-8);
 }
 
 .guide-steps li {
   display: grid;
   grid-template-columns: var(--space-8) minmax(0, 1fr);
   align-items: baseline;
-  padding: var(--space-4) 0;
-  border-top: 1px solid var(--line-hairline);
+  padding: var(--space-4) 0 var(--space-6);
+  border-top: 1px solid var(--line-strong);
 }
 
 .guide-n {
   color: var(--accent);
-  font: var(--type-summary);
+  font: var(--type-number);
+  font-variation-settings: "opsz" 26;
 }
 
 .guide-steps h3 {
@@ -3221,7 +4212,7 @@ kbd {
 }
 
 .guide-steps p {
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
 }
 
 .guide-steps strong,
@@ -3234,14 +4225,12 @@ kbd {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-  padding: var(--space-1) 0 var(--space-1) var(--space-6);
-  border-left: 2px solid var(--accent);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 .guide-cta-note {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
 }
 
@@ -3249,6 +4238,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  margin-top: var(--space-6);
   color: var(--text-secondary);
   font: var(--type-ui);
   text-decoration: none;
@@ -3266,25 +4256,32 @@ kbd {
 .guide-next {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
   margin-top: var(--space-4);
-  padding-left: var(--space-6);
-  list-style: decimal;
+  counter-reset: next;
 }
 
-.guide-next li::marker {
-  color: var(--accent);
-  font: var(--type-label);
+.guide-next li {
+  position: relative;
+  padding-left: var(--space-8);
+  counter-increment: next;
 }
 
-@media (max-width: 1023px) {
+.guide-next li::before {
+  content: counter(next) ".";
+  position: absolute;
+  left: 0;
+}
+
+@media (max-width: 1119px) {
   .guide-grid {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
+    row-gap: var(--space-12);
+    margin-top: var(--space-12);
   }
 
-  .gform {
-    max-width: 496px;
+  .gf-card {
+    padding: var(--space-10);
   }
 }
 
@@ -3293,56 +4290,11 @@ kbd {
     padding: var(--space-10) 0 var(--space-24);
   }
 
-  .guide-title {
-    font: var(--type-section);
-    letter-spacing: var(--tracking-section);
-  }
-
   .gf-card {
-    padding: var(--space-4);
+    padding: var(--space-6);
   }
 
   .guide-cta .btn {
     width: 100%;
-  }
-}
-
-/* The numbers light up one after another (main.js adds .is-visible). */
-@media (prefers-reduced-motion: no-preference) {
-  html.js .gform .gf-act {
-    border-color: var(--line-strong);
-  }
-
-  html.js .gform .gf-mark {
-    opacity: 0;
-  }
-
-  html.js .gform.is-visible .gf-act {
-    animation: gf-act-on var(--motion-base) var(--ease) forwards;
-  }
-
-  html.js .gform.is-visible .gf-mark {
-    animation: rise var(--motion-base) var(--ease-enter) forwards;
-  }
-
-  html.js .gform.is-visible .gf-act-1,
-  html.js .gform.is-visible .gf-act-1 .gf-mark {
-    animation-delay: 300ms;
-  }
-
-  html.js .gform.is-visible .gf-act-2,
-  html.js .gform.is-visible .gf-act-2 .gf-mark {
-    animation-delay: 1000ms;
-  }
-
-  html.js .gform.is-visible .gf-act-3,
-  html.js .gform.is-visible .gf-act-3 .gf-mark {
-    animation-delay: 1700ms;
-  }
-}
-
-@keyframes gf-act-on {
-  to {
-    border-color: var(--accent);
   }
 }

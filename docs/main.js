@@ -1,7 +1,7 @@
 /*
  * One AI Memory, the website: language (English or Italian), theme (light or dark) and the
- * page's animations, as the "Sito · Animazioni" frame of design/one-ai-memory-ui.figcraft
- * describes them (A to G below).
+ * page's animations, as the "Sito · Movimento" page of design/one-ai-memory-ui.figcraft describes
+ * them. What is drawn (galleries, shaft, stars, the horizon) comes from earth.js, loaded before.
  * Loaded in <head> on purpose: it sets the theme and the language before the first paint.
  * The English text lives in the HTML, so the page reads fine without JavaScript; the Italian
  * text is below, next to the English of the few texts this script writes itself.
@@ -13,7 +13,12 @@
   var root = document.documentElement;
   var LANG_KEY = "one-ai-memory-landing:lang";
   var THEME_KEY = "one-ai-memory-landing:theme";
-  var CANVAS = { light: "#fcfaf5", dark: "#141418" };
+  // The colour of the browser's own bar, as each page gives it for the two themes: the sky on the
+  // home page, the ground on install.html.
+  var CANVAS = {};
+  each(document.querySelectorAll('meta[name="theme-color"]'), function (meta) {
+    CANVAS[/dark/.test(meta.getAttribute("media")) ? "dark" : "light"] = meta.getAttribute("content");
+  });
 
   var IT = {
     "meta.title": "One AI Memory · Una sola memoria per tutti i tuoi assistenti AI",
@@ -301,7 +306,7 @@
     "feed.minutes": "{n} minuti fa"
   };
 
-  // The English of the texts this script writes itself: the opening's recent changes and the
+  // The English of the texts this script writes itself: the memory's recent changes and the
   // undo note.
   var EN = {
     "writer.claudeWork": "Claude work",
@@ -347,6 +352,9 @@
   function each(list, fn) {
     for (var i = 0; i < list.length; i++) fn(list[i], i);
   }
+
+  // The drawings of earth.js; without them (a file that did not load) the page works the same.
+  var earth = window.oneAiMemoryEarth || null;
 
   function later(fn, ms) {
     return window.setTimeout(fn, ms);
@@ -490,7 +498,7 @@
     observer.observe(el);
   }
 
-  // F and install.html: each [data-reveal] block gets .is-visible once, when enough of it shows.
+  // The drawings of the steps and install.html: each [data-reveal] block gets .is-visible once, when enough of it shows.
   function setupReveals() {
     each(document.querySelectorAll("[data-reveal]"), function (block) {
       whenSeen(block, parseFloat(block.getAttribute("data-reveal")) || 0.4, function () {
@@ -615,7 +623,7 @@
     };
   }
 
-  /* ---- A. the opening: one sheet, many inks ------------------------------------------------- */
+  /* ---- the memory: many assistants, one note -------------------------------------------------- */
 
   // Three turns of 4 s: Claude updates the status, ChatGPT adds the rule, Codex the checklist.
   // Each row: [subject, writer, ink, minutes ago]; three rows in every turn. Step 1 is the page's
@@ -627,6 +635,8 @@
   ];
   var TURN_MS = 4000;
   var ROUNDS = 3;
+  var WRITERS = ["claude", "chatgpt", "codex"];
+  var TRAVEL_MS = 600; // the light, from the entrance to the memory
 
   function setupScene(scene) {
     var list = scene.querySelector("[data-changes]");
@@ -681,7 +691,7 @@
       paint();
     }
 
-    // The list keeps the height of its tallest turn, so the sheet, and the page, never move.
+    // The list keeps the height of its tallest turn, so the chamber, and the page, never move.
     function reserve() {
       list.style.minHeight = "";
       var tallest = 0;
@@ -693,8 +703,17 @@
       list.style.minHeight = tallest + "px";
     }
 
-    function show(next) {
+    // Who writes lights up at once; the change comes in when the light has reached the memory.
+    function send(next) {
       step = next;
+      scene.setAttribute("data-writer", WRITERS[next]);
+      if (earth) earth.save(WRITERS[next], TRAVEL_MS);
+      later(function () {
+        if (step === next) show(next);
+      }, TRAVEL_MS);
+    }
+
+    function show(next) {
       scene.setAttribute("data-step", String(next));
       var rows = TURNS[next];
       if (next === 0) {
@@ -726,7 +745,7 @@
 
     function next() {
       turns++;
-      show((step + 1) % TURNS.length);
+      send((step + 1) % TURNS.length);
       // Three rounds, then it rests on ChatGPT's turn, the page's static picture.
       if (turns < ROUNDS * TURNS.length) timer.start(TURN_MS);
     }
@@ -761,6 +780,7 @@
           timer.clear();
           turns = ROUNDS * TURNS.length;
           scene.setAttribute("data-step", "1");
+          scene.setAttribute("data-writer", WRITERS[1]);
           step = 1;
           build(TURNS[1]);
         }
@@ -769,7 +789,7 @@
     };
   }
 
-  /* ---- B. the difference: who starts from zero and who already knows ------------------------ */
+  /* ---- the difference: who starts from zero and who already knows ------------------------ */
 
   function setupDiff(grid) {
     if (reducedMotion() || !canObserve) return;
@@ -841,7 +861,7 @@
     });
   }
 
-  /* ---- C. see it work: the journey of one rule ------------------------------------------------ */
+  /* ---- see it work: the journey of one rule ------------------------------------------------ */
 
   // Milliseconds. Steps of 4 s: tell Claude, it lands in the memory, ChatGPT finds it.
   var STEP_START = [0, 4000, 8000];
@@ -855,7 +875,13 @@
     var cues = [];
     each(story.querySelectorAll("[data-on]"), function (el) {
       var off = el.getAttribute("data-off");
-      cues.push({ el: el, on: Number(el.getAttribute("data-on")), off: off === null ? Infinity : Number(off) });
+      var again = el.getAttribute("data-again");
+      cues.push({
+        el: el,
+        on: Number(el.getAttribute("data-on")),
+        off: off === null ? Infinity : Number(off),
+        again: again === null ? Infinity : Number(again)
+      });
     });
     var steps = story.querySelectorAll("[data-step]");
     var fills = [];
@@ -879,7 +905,7 @@
       if (snap) story.classList.add("no-anim");
 
       each(cues, function (cue) {
-        var on = now >= cue.on && now < cue.off;
+        var on = (now >= cue.on && now < cue.off) || now >= cue.again;
         if (cue.el.classList.contains("is-on") !== on) cue.el.classList.toggle("is-on", on);
       });
 
@@ -973,23 +999,24 @@
     };
   }
 
-  /* ---- D. every change signed, and undo as in the app ------------------------------------------ */
+  /* ---- every change signed, and undo as in the app ------------------------------------------ */
 
   function setupInks(panel) {
     var item = panel.querySelector("[data-undo-item]");
     var button = panel.querySelector("[data-undo]");
-    var status = panel.querySelector("[data-inks-status]");
+    var status = document.querySelector("[data-inks-status]");
     var body = item.querySelector(".today-body");
     var row = item.querySelector(".today-row");
     var inner = item.querySelector(".today-body-inner");
     var confirmTimer = 0;
     var backTimer = 0;
 
-    // The panel keeps the height it has with Claude's change open, so opening and closing it
-    // (and undoing it) never moves the page.
+    // Claude's layer keeps the height it has with its change open, so opening and closing it (and
+    // undoing it) never moves the page.
     onWidth(panel, function () {
-      panel.style.minHeight = "";
-      panel.style.minHeight = panel.offsetHeight - body.offsetHeight + inner.scrollHeight + "px";
+      var around = window.getComputedStyle(item);
+      item.style.minHeight =
+        parseFloat(around.paddingTop) + parseFloat(around.paddingBottom) + row.offsetHeight + inner.scrollHeight + "px";
     });
 
     function setOpen(open) {
@@ -1038,7 +1065,7 @@
     });
   }
 
-  /* ---- E. you stay in charge: a proposal approved ------------------------------------------------ */
+  /* ---- you stay in charge: a proposal approved ------------------------------------------------ */
 
   function setupProposal(panel) {
     var card = panel.querySelector(".proposal-card-inner");
@@ -1046,16 +1073,6 @@
     var approve = panel.querySelector('[data-decide="approved"]');
     var timer = 0;
     var pressed = null;
-
-    // The panel keeps the height of the open proposal, so what a button leaves behind (shorter)
-    // never moves the page.
-    onWidth(panel, function () {
-      var cardBox = panel.querySelector(".proposal-card");
-      var resultBox = panel.querySelector(".proposal-result");
-      panel.style.minHeight = "";
-      panel.style.minHeight =
-        panel.offsetHeight - cardBox.offsetHeight - resultBox.offsetHeight + Math.max(card.scrollHeight, result.scrollHeight) + "px";
-    });
 
     function set(state) {
       panel.setAttribute("data-state", state);
@@ -1112,23 +1129,39 @@
     });
   }
 
-  /* ---- G. the bar and the questions ----------------------------------------------------------- */
+  /* ---- the bar and the questions ----------------------------------------------------------- */
 
-  // Clear on the opening; on paper with its line once the opening has gone under it.
+  // Part of the sky while the sky is behind it, on the ground otherwise. A page with no sky
+  // (install.html) has its bar on the ground from the start.
   function setupBar() {
     var bar = document.querySelector("[data-bar]");
-    var hero = document.querySelector("[data-hero]");
-    if (!bar || !hero) return;
-    if (!canObserve) {
-      bar.classList.add("is-past");
-      return;
+    var skies = document.querySelectorAll("[data-sky]");
+    if (!bar || !skies.length) return;
+    var behind = [];
+
+    function paint() {
+      bar.classList.toggle("is-ground", behind.indexOf(true) < 0);
     }
-    new IntersectionObserver(
-      function (entries) {
-        bar.classList.toggle("is-past", !entries[entries.length - 1].isIntersecting);
-      },
-      { rootMargin: "-" + bar.offsetHeight + "px 0px 0px 0px" }
-    ).observe(hero);
+
+    if (!canObserve) return;
+    each(skies, function (sky, i) {
+      behind.push(i === 0);
+      // A line just under the bar: whatever meets it is what the bar belongs to.
+      var under = bar.offsetHeight;
+      var observer = null;
+      (function watch() {
+        if (observer) observer.disconnect();
+        observer = new IntersectionObserver(
+          function (entries) {
+            behind[i] = entries[entries.length - 1].isIntersecting;
+            paint();
+          },
+          { rootMargin: "-" + under + "px 0px -" + Math.max(0, window.innerHeight - under - 1) + "px 0px" }
+        );
+        observer.observe(sky);
+        window.addEventListener("resize", watch, { once: true });
+      })();
+    });
   }
 
   // One answer open at a time.
@@ -1191,32 +1224,87 @@
   }
 
   /*
-   * The new theme grows out of the button as a circle until it covers the page.
-   * A view transition snapshots the old page; the new one is revealed with a
-   * clip-path animated through the Web Animations API (no inline styles, so
-   * the CSP holds). Without view transitions, or with reduced motion, the
-   * theme simply changes.
+   * Night falls from the top of the window, day rises from the ground. The new theme is a view
+   * transition cut along a wavy edge, the horizon, that crosses the window with the last colours of
+   * the sunset on it; then the moon comes up from behind the squirrel and the stars light up
+   * (styles.css, .is-nightfall). Everything goes through the Web Animations API and the CSSOM, so
+   * the CSP holds. Without view transitions, or with reduced motion, the theme simply changes.
    */
-  function switchTheme(next, from, apply) {
-    if (!document.startViewTransition || reducedMotion() || !from || !from.getBoundingClientRect) {
+  var NIGHTFALL_MS = 900;
+  var sunset = 0;
+
+  function switchTheme(next, apply) {
+    if (!document.startViewTransition || reducedMotion() || !earth) {
       apply();
       return;
     }
-    var box = from.getBoundingClientRect();
-    var x = box.left + box.width / 2;
-    var y = box.top + box.height / 2;
-    var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-    var transition = document.startViewTransition(apply);
+    var falling = next === "dark";
+    var turn = ++sunset;
+    var width = window.innerWidth;
+    var height = window.innerHeight;
+    var horizon = earth.horizon(width);
+    var moves = [];
+
+    var transition = document.startViewTransition(function () {
+      each(document.querySelectorAll(".horizon"), function (old) {
+        old.parentNode.removeChild(old);
+      });
+      root.classList.add("is-turning");
+      apply();
+      root.classList.toggle("is-nightfall", falling);
+      document.body.appendChild(horizon.el);
+    });
+
     transition.ready
       .then(function () {
-        document.documentElement.animate(
-          { clipPath: ["circle(0px at " + x + "px " + y + "px)", "circle(" + radius + "px at " + x + "px " + y + "px)"] },
-          { duration: 560, easing: "cubic-bezier(.45,0,.25,1)", pseudoElement: "::view-transition-new(root)" }
+        // From just out of the window to just out of it on the other side.
+        var above = -horizon.height;
+        var below = height + 80; // a phone's address bar included
+        var from = falling ? above : below;
+        var to = falling ? below : above;
+        var options = { duration: NIGHTFALL_MS, easing: "cubic-bezier(.45,.05,.35,1)", fill: "both" };
+
+        function cut(at) {
+          var edge = horizon.points.map(function (point) {
+            return point[0].toFixed(1) + "px " + (point[1] + at).toFixed(1) + "px";
+          });
+          var far = (falling ? above * 2 : below * 2) + "px";
+          var last = horizon.points[horizon.points.length - 1][0] + "px ";
+          return "polygon(" + edge.join(",") + "," + last + far + ",0px " + far + ")";
+        }
+
+        root.classList.remove("is-turning");
+        // "outline-offset" shows nothing (there is no outline), but it keeps the horizon on the same
+        // clock as the page's edge. Alone, a transform runs a frame ahead and uncovers the edge.
+        var clock = ["0px", "1px"];
+        moves.push(
+          root.animate({ clipPath: [cut(from), cut(to)], outlineOffset: clock }, extend(options, "::view-transition-new(root)")),
+          root.animate(
+            { transform: ["translateY(" + from + "px)", "translateY(" + to + "px)"], outlineOffset: clock },
+            extend(options, "::view-transition-group(horizon)")
+          )
         );
       })
       .catch(function () {
-        // the transition was skipped: the theme is already applied
+        // The transition was skipped: the theme is already applied.
       });
+
+    transition.finished.then(done, done);
+
+    function done() {
+      root.classList.remove("is-turning");
+      each(moves, function (move) {
+        move.cancel();
+      });
+      if (horizon.el.parentNode) horizon.el.parentNode.removeChild(horizon.el);
+      later(function () {
+        if (turn === sunset) root.classList.remove("is-nightfall");
+      }, 1200);
+    }
+  }
+
+  function extend(options, pseudo) {
+    return { duration: options.duration, easing: options.easing, fill: options.fill, pseudoElement: pseudo };
   }
 
   function init() {
@@ -1234,9 +1322,9 @@
     });
 
     each(document.querySelectorAll("[data-theme-toggle]"), function (toggle) {
-      toggle.addEventListener("click", function (event) {
+      toggle.addEventListener("click", function () {
         var next = currentTheme() === "dark" ? "light" : "dark";
-        switchTheme(next, event.currentTarget, function () {
+        switchTheme(next, function () {
           root.setAttribute("data-theme", next);
           save(THEME_KEY, next);
           syncTheme();
