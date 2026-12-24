@@ -11,10 +11,10 @@ import { parseTar, readTarGz } from "../src/tar.ts";
 import { calledTools } from "../src/mcp.ts";
 import { fold, oneLine, stripMarkup } from "../src/text.ts";
 import { stripJsonc } from "../src/update/wrangler.ts";
-import { chatsOver, nextUsage, type Usage } from "../src/usage.ts";
+import { chatsOver, nextUsage, readUsage, recordUse, type Usage } from "../src/usage.ts";
 import { agentsMd, CLIENTS, clientById, GROUPS, isClientId, onboardMessage, placesOf, type Translate } from "../web/src/clients.ts";
 import { connectEn } from "../web/src/i18n/messages/connect.en.ts";
-import { buildTar, gzip } from "./helpers.ts";
+import { buildTar, FakeKV, gzip } from "./helpers.ts";
 
 /** Every language of "Connect an assistant", as its file says it. */
 const connectLanguages = await Promise.all(
@@ -306,6 +306,41 @@ describe("connection usage and chats", () => {
     usage = nextUsage(usage, {}, t0 + 60 * min)!; // a tools/list is no tool call
     usage = nextUsage(usage, { tools: ["memory_context", "memory_search"] }, t0 + 75 * min)!;
     assert.deepEqual(usage.chats![day], { chats: 2, loaded: 2, first: 1, saved: 0 });
+  });
+
+  it("goes on with a chat that read the rules in the last 12 hours, however long the pause", () => {
+    const hour = 60 * min;
+    let usage = nextUsage(null, { tools: ["memory_context"] }, t0)!;
+    usage = nextUsage(usage, { tools: ["memory_edit"], saved: true }, t0 + 3 * hour)!; // an afternoon's work, saved at the end
+    usage = nextUsage(usage, { tools: ["memory_read"] }, t0 + 12 * hour)!;
+    assert.deepEqual(usage.chats, { [day]: { chats: 1, loaded: 1, first: 1, saved: 1 } });
+    // Past that, a chat that doesn't read them is one that skipped them.
+    usage = nextUsage(usage, { tools: ["memory_read"] }, t0 + 12.5 * hour + min)!;
+    assert.deepEqual(usage.chats, { [day]: { chats: 2, loaded: 1, first: 1, saved: 1 } });
+  });
+
+  it("counts the 12 hours from the last reading, also one in the middle of a chat", () => {
+    const hour = 60 * min;
+    let usage = nextUsage(null, { tools: ["memory_context"] }, t0)!;
+    for (let at = 20; at <= 300; at += 20) usage = nextUsage(usage, { tools: ["memory_read"] }, t0 + at * min)!;
+    usage = nextUsage(usage, { tools: ["memory_context"] }, t0 + 5 * hour + 15 * min)!;
+    assert.equal(usage.lastLoaded, new Date(t0 + 5 * hour + 15 * min).toISOString());
+    usage = nextUsage(usage, { tools: ["memory_edit"], saved: true }, t0 + 13 * hour)!;
+    assert.deepEqual(usage.chats, { [day]: { chats: 1, loaded: 1, first: 1, saved: 1 } });
+  });
+
+  it("starts the chats of an older version again, and keeps the rest", async () => {
+    const kv = new FakeKV();
+    const iso = (time: number) => new Date(time).toISOString();
+    const old = { last: iso(t0), days: { [day]: 4 }, chat: { start: iso(t0), last: iso(t0), loaded: true, saved: false }, chats: { [day]: { chats: 9, loaded: 5, first: 2, saved: 7 } }, lastLoaded: iso(t0 - 60 * min) };
+    await kv.put("usage:v1:conn", JSON.stringify(old));
+    const read = (await readUsage(kv, "conn"))!;
+    assert.deepEqual([read.last, read.days, read.lastLoaded, read.chats], [old.last, old.days, old.lastLoaded, undefined]);
+    // The chat in progress had read the rules: it is no skip, though its reading was counted before.
+    await recordUse(kv, "conn", { tools: ["memory_edit"], saved: true }, t0 + 60 * min);
+    assert.deepEqual((await readUsage(kv, "conn"))!.chats, { [day]: { chats: 1, loaded: 1, first: 0, saved: 1 } });
+    await recordUse(kv, "conn", { tools: ["memory_context"] }, t0 + 120 * min);
+    assert.deepEqual((await readUsage(kv, "conn"))!.chats, { [day]: { chats: 2, loaded: 2, first: 1, saved: 1 } });
   });
 
   it("keeps 30 days, and adds up the last ones", () => {

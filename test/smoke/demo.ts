@@ -27,6 +27,7 @@ import { compareVersions, parseVersion } from "../../src/release-format.ts";
 import { VERSION, VERSION_URL } from "../../src/version.ts";
 import { json } from "../../src/http.ts";
 import { createSession } from "../../src/session.ts";
+import { COUNTING } from "../../src/usage.ts";
 import { handleWeb, isWebRoute } from "../../src/web/index.ts";
 import type { SearchEngine, SemanticDeps } from "../../src/semantic/engine.ts";
 import { FakeGitHub, FakeKV, fakeEmbedder } from "../helpers.ts";
@@ -184,7 +185,7 @@ function seed(): void {
     // Two weeks of chats, all counted on the first day: only their sum shows.
     const [count, loaded, first, saved] = chats as number[];
     const counted = { [new Date(Date.now() - 13 * DAY).toISOString().slice(0, 10)]: { chats: count, loaded, first, saved } };
-    void kv.put(`usage:v1:${connectionId}`, JSON.stringify({ last: at(lastAgo as number), days: record, chats: counted, lastLoaded: at(lastAgo as number) }));
+    void kv.put(`usage:v1:${connectionId}`, JSON.stringify({ last: at(lastAgo as number), days: record, chats: counted, lastLoaded: at(lastAgo as number), counting: COUNTING }));
     return {
       id: id as string,
       clientId: `client-${id}`,
@@ -202,7 +203,7 @@ function seed(): void {
   void kv.put("tokens:v1", JSON.stringify([{ connectionId: tokenId, hash: "demo", createdAt: tokenCreated }]));
   const tokenDays = Object.fromEntries([8, 6, 5, 3, 2, 1, 0].map((ago, i) => [new Date(Date.now() - ago * DAY).toISOString().slice(0, 10), [1, 2, 1, 3, 2, 1, 2][i]]));
   const tokenChats = { [new Date(Date.now() - 8 * DAY).toISOString().slice(0, 10)]: { chats: 9, loaded: 9, first: 9, saved: 6 } };
-  void kv.put(`usage:v1:${tokenId}`, JSON.stringify({ last: at(HOUR), days: tokenDays, chats: tokenChats, lastLoaded: at(HOUR) }));
+  void kv.put(`usage:v1:${tokenId}`, JSON.stringify({ last: at(HOUR), days: tokenDays, chats: tokenChats, lastLoaded: at(HOUR), counting: COUNTING }));
 }
 
 export default {
