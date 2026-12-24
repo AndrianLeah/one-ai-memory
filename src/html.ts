@@ -7,17 +7,18 @@ import { t } from "./i18n.ts";
 const escapeHtml = (value: string): string =>
   value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+/** The interface's colours and shapes (web/src/styles/tokens.css), without its fonts. */
 const STYLE = `
-:root{color-scheme:light;--bg:#f1ede4;--card:#faf8f3;--raised:#fffefb;--fg:#0b0b0c;--soft:#4d4940;--muted:#69645a;--line:rgb(11 11 12/.15);--accent:#4c57be;--on-accent:#fff;--warn:#87560f;--warn-bg:#fbf0dc}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111114;--card:#18181d;--raised:#1e1e24;--fg:#efe9dc;--soft:#bcb5a7;--muted:#958f82;--line:rgb(239 233 220/.17);--accent:#8e99f4;--on-accent:#0b0b0c;--warn:#edbe6e;--warn-bg:#3a2e17}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:540px;margin:56px auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:32px 30px}
-h1{font:500 1.75rem/1.2 ui-serif,Georgia,"Times New Roman",serif;letter-spacing:-.01em;margin:0 0 14px}p{margin:0 0 12px;color:var(--soft)}strong{color:var(--fg)}
-.muted{color:var(--muted);font-size:.9rem}.warn{color:var(--warn);background:var(--warn-bg);padding:10px 14px;border-radius:12px}
-label{display:block;margin:0 0 10px;color:var(--fg);font-weight:500}input[type=text]{width:100%;margin-top:6px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;background:var(--raised);color:inherit;font:inherit;font-weight:400}
-input[type=checkbox]{accent-color:var(--accent);margin-right:8px}fieldset{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:18px 0}legend{padding:0 6px;color:var(--muted);font-size:.9rem}
-.row{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}button{font:inherit;font-weight:600;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--raised);color:inherit;cursor:pointer}
-button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}code{font-size:.9em;word-break:break-all}`;
+:root{color-scheme:light;--bg:#f1ede4;--card:#fcfaf5;--raised:#fffefb;--fg:#0b0b0c;--soft:#4d4940;--line:rgb(11 11 12/.2);--accent:#4c57be;--button:#0b0b0c;--on-button:#fcfaf5;--warn:#87560f;--warn-bg:#fbf0dc}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111114;--card:#1b1b21;--raised:#232329;--fg:#efe9dc;--soft:#bcb5a7;--line:rgb(239 233 220/.24);--accent:#8e99f4;--button:#efe9dc;--on-button:#0b0b0c;--warn:#edbe6e;--warn-bg:#3a2e17}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:560px;margin:48px auto;padding:0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:32px}
+h1{font:400 26px/32px ui-serif,Georgia,"Times New Roman",serif;letter-spacing:-.01em;margin:0 0 12px}p{margin:0 0 12px;color:var(--soft)}strong{color:var(--fg)}
+.muted{font-size:14px}.warn{color:var(--warn);background:var(--warn-bg);padding:12px 16px;border-radius:8px}
+label{display:block;margin:0 0 8px;color:var(--fg);font-weight:500}input[type=text]{width:100%;min-height:44px;margin-top:8px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--raised);color:inherit;font:inherit;font-weight:400}
+input[type=checkbox]{accent-color:var(--accent);margin-right:8px}fieldset{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:24px 0}legend{padding:0 8px;color:var(--soft);font-size:14px}
+.row{display:flex;gap:8px;margin-top:24px;flex-wrap:wrap}button{font:inherit;font-weight:500;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--raised);color:inherit;cursor:pointer}
+button.primary{background:var(--button);border-color:var(--button);color:var(--on-button)}:focus-visible{outline:2px solid var(--accent);outline-offset:2px}code{font-size:.9em;word-break:break-all}`;
 
 /** Security headers for every page; consent pages also carry the library's own anti-framing headers. */
 export function htmlHeaders(headers = new Headers()): Headers {

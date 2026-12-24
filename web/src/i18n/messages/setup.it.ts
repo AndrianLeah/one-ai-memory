@@ -151,6 +151,6 @@ export const setupIt = {
   // ---- step 4: connect the assistants
   "setup.connect.title": "Collega i tuoi assistenti",
   "setup.connect.lede":
-    "La memoria è pronta. Scegli un assistente e segui le istruzioni: basta farlo una volta per ciascuno, e potrai aggiungerne altri più tardi da Connessioni.",
+    "La memoria è pronta. Scegli un assistente e segui le istruzioni: basta farlo una volta per ciascuno, e potrai aggiungerne altri più tardi da Assistenti.",
   "setup.connect.finish": "Fine, apri la memoria",
 } as const;

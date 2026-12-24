@@ -76,15 +76,15 @@ Prefer the terminal, or a setup without the guided steps? See [Technical details
 
 ## Connect your assistants
 
-In the web interface, **Connections → Connect an assistant** lists the apps by assistant (Claude, ChatGPT, Gemini, GitHub Copilot, other apps) and where you use them. Each guide is a few steps and tells you when the connection works. Then a message to paste into a new chat, also at the top of the page, makes the assistant load the memory, keep it on for every chat (it adds a line to its own instructions, or tells you where to paste it) and say what it knows about you. The first time, a page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
+In the web interface, **Assistants → Connect an assistant** lists the assistants (Claude, ChatGPT, Gemini, GitHub Copilot, other apps), each with the places where you use it. Each guide is a few steps and tells you when the connection works. Then a message to paste into a new chat, also at the end of the page, makes the assistant load the memory, keep it on for every chat (it adds a line to its own instructions, or tells you where to paste it) and say what it knows about you. The first time, a page asks you to name the connection (for example "Claude work"), choose whether it can write, and sign in with GitHub.
 
 - **Claude** (web, desktop, phone): once per account; Claude Code on the same account picks it up.
 - **ChatGPT**: on the web only. Read and write on Business, Enterprise and Edu; read only on Pro.
 - **Also** Claude Code, Codex, Cursor, VS Code and Copilot CLI, Gemini CLI, Antigravity, LM Studio, Grok Build, and any other app that can connect to MCP servers on the web (Zed, Warp, Raycast, Devin…), at your server's address followed by `/mcp`.
 
-**Claude Code** also has a plugin: it reads the memory at the start of every session and, after a commit, stops once to save what it learned, with no line to add to your settings. The Claude Code guide in Connections gives the two commands to install it.
+**Claude Code** also has a plugin: it reads the memory at the start of every session and, after a commit, stops once to save what it learned, with no line to add to your settings. The Claude Code guide in Assistants gives the two commands to install it.
 
-**Cloud agents** that work without a browser, such as Codex cloud, Antigravity's remote agents and Copilot's cloud agent, connect with a token instead. Each has its own guide in Connect an assistant: create the token there, give it to the agent in the way that app asks for (an environment secret, a network secret, a repository secret), then add the block the guide gives you to AGENTS.md at the root of the repository the agent works on, and commit and push it. Claude Code on the web needs no token: it uses your Claude connection. Each token is a connection like the others: you choose what it may do and which folders it sees, see when it was last used, and can revoke it. If an agent loses its token, Regenerate gives the same connection a new one.
+**Cloud agents** that work without a browser, such as Codex cloud, Antigravity's remote agents and Copilot's cloud agent, connect with a token instead. Each has its own guide in Connect an assistant: create the token there, give it to the agent in the way that app asks for (an environment secret, a network secret, a repository secret), then add the block the guide gives you to AGENTS.md at the root of the repository the agent works on, and commit and push it. Claude Code on the web needs no token: it uses your Claude connection. Each token is a connection like the others: you choose what it may do and which folders it sees, see when it was last used, and can disconnect it. If an agent loses its token, Regenerate gives the same connection a new one.
 
 In apps that offer ready-made commands (Claude among them), assistants that can write get three: **Wrap up the session** saves where the project stands, the next steps, the decisions and the lessons; **Start a project** creates its note; **Tidy the memory** merges duplicates and removes what is no longer true, asking before deleting anything. Apps that let you attach files to a chat can attach any note.
 
@@ -96,35 +96,35 @@ Open your server's address in any browser, phone included, and sign in with GitH
 
 - **Memory**: opens on Today: what waits for you, where each project stands and its next steps, and the memory's health (how much of it every chat loads, and what to tidy). Browse, read, edit, create, rename, move, archive and delete notes; rules show as cards you can edit one by one, next steps can be ticked on the page, each note lists the notes that mention it, and lessons read as a list; <kbd>Ctrl</kbd> <kbd>K</kbd> searches everything.
 - **Proposals**: approve, reword or discard what the assistants propose: a new rule (in the group you choose), a change or a removal. A reason for discarding reaches every assistant. **Import** turns the memories of another assistant (ChatGPT's list, for example) into proposals.
-- **Activity**: every change, by you and your assistants, with what it changed line by line; undo one, or bring a note back as it was.
-- **Connections**: each connected assistant, what it may do, when it was last used and two weeks of activity, with how many of its chats read your rules and saved something. Choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or disconnect it.
+- **Activity**: every change, by you and your assistants, with the note before and after it; undo one, or bring a note back as it was.
+- **Assistants**: each connected assistant, how it is doing and when it was last used. Its own page shows two weeks of activity, with how many of its chats read your rules and saved something. There you choose what each one may do (write, propose changes for your approval, or only read) and which folders it sees, look at what it receives at the start of a chat, rename it or disconnect it.
 - **Settings**: protected files, the sensitive-data check, the size per note (a warning, or assistants' writes refused past it), search by meaning, theme and language, and the version (with one-click updates).
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/today.webp" width="100%" alt="Today: proposals waiting for you, each project's status and open next steps, the latest changes and the memory's health">
+      <img src="docs/screenshots/today.webp" width="100%" alt="Today: the proposals waiting for you, each project's status and open next steps, and the latest changes">
       <br><sub><b>Today</b>: what waits for you, where each project stands</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/proposals.webp" width="100%" alt="The Proposals page: an assistant proposes to change a global rule, the current line struck through above the new one">
+      <img src="docs/screenshots/proposals.webp" width="100%" alt="The Proposals page: an assistant proposes to change a global rule, the rule as it is now beside what it would become">
       <br><sub><b>Proposals</b>: a change to a rule, waiting for your review</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/activity.webp" width="100%" alt="The Activity page with one change open: the line it changed in a project note, and the button to undo it">
+      <img src="docs/screenshots/activity.webp" width="100%" alt="The Activity page with one change open: the project note before and after it, side by side, and the button to undo it">
       <br><sub><b>Activity</b>: what each change did, and undo</sub>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/access.webp" width="100%" alt="The Connections page with a connection's access open: propose changes only, and see only the projects folder">
-      <br><sub><b>Access</b>: what a connection may do, and which notes it sees</sub>
+      <img src="docs/screenshots/access.webp" width="100%" alt="An assistant's page: it asks before writing, sees only the projects folder, and how its last chats went">
+      <br><sub><b>An assistant</b>: what it may do, and which notes it sees</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/screenshots/settings.webp" width="100%" alt="The Settings page with protected files, the sensitive-data check, the size of notes, theme, language and where the memory lives">
-      <br><sub><b>Settings</b>: protected files, sensitive-data check, theme</sub>
+      <img src="docs/screenshots/settings.webp" width="100%" alt="The Settings page: the one thing to do first, then the look and the privacy settings, each with its drawing">
+      <br><sub><b>Settings</b>: what needs you first, then everything else</sub>
     </td>
     <td width="50%" valign="top">
       <img src="docs/screenshots/memory-dark.webp" width="100%" alt="The Memory page in the dark theme, with a project note open">
@@ -156,7 +156,7 @@ Doing it with git, or coming from 0.1.0: see [Technical details](TECHNICAL.md#up
 
 ## Disconnect or start over
 
-- **One assistant:** press *Revoke* on the Connections page. Connections unused for 90 days expire by themselves.
+- **One assistant:** open its page in Assistants and press *Disconnect*. Connections unused for 90 days expire by themselves.
 - **Everything, right now:** on GitHub, suspend or uninstall the memory's app (Settings → Applications → Installed GitHub Apps). Your notes stay in your repository.
 - **Start over:** see [Technical details](TECHNICAL.md#start-over).
 

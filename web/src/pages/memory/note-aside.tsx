@@ -57,8 +57,8 @@ export function NoteAside({ path, file, outline, commits, onHistory }: { path: s
         </section>
       )}
       {file && session.data && (
-        <section className="card side-card side-card-accent">
-          <h2 className="eyebrow eyebrow-accent">{t("app.note.file")}</h2>
+        <section className="card side-card">
+          <h2 className="eyebrow">{t("app.note.file")}</h2>
           <p className="mono file-path">{path}</p>
           <p className="muted small">
             {fileSize(new TextEncoder().encode(file.content).byteLength)} · {file.protected ? t("app.note.fileProtected") : t("app.note.fileOpen")}

@@ -154,6 +154,6 @@ export const setupPt: Record<keyof typeof setupIt, string> = {
   // ---- step 4: connect the assistants
   "setup.connect.title": "Conecte seus assistentes",
   "setup.connect.lede":
-    "Sua memória está pronta. Escolha um assistente e siga os passos: basta uma vez por assistente, e você pode adicionar mais depois em Conexões.",
+    "Sua memória está pronta. Escolha um assistente e siga os passos: basta uma vez por assistente, e você pode adicionar mais depois em Assistentes.",
   "setup.connect.finish": "Pronto, abrir minha memória",
 };

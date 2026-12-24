@@ -1,6 +1,6 @@
 /** The frame around every page: top bar, navigation, search, account, the notices about new versions. */
 
-import { LogOut, Moon, Search, Settings2, Sun } from "lucide-react";
+import { LogOut, Moon, Search, Settings, Sun } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import { type ApiError, request, type Session, useApi, whenSignedOut } from "./api/index.ts";
 import { type MessageKey, tn, useLang, useT } from "./i18n/index.ts";
@@ -19,6 +19,7 @@ import { updateAvailable, useProgress, useVersion } from "./version.ts";
 // Each page's code comes when it opens. The sign-in page is not among them: it shows when requests are refused.
 const ActivityPage = lazy(async () => ({ default: (await import("./pages/activity.tsx")).ActivityPage }));
 const ConnectPage = lazy(async () => ({ default: (await import("./pages/connect.tsx")).ConnectPage }));
+const ConnectionPage = lazy(async () => ({ default: (await import("./pages/connection.tsx")).ConnectionPage }));
 const ConnectionsPage = lazy(async () => ({ default: (await import("./pages/connections.tsx")).ConnectionsPage }));
 const MemoryPage = lazy(async () => ({ default: (await import("./pages/memory.tsx")).MemoryPage }));
 const ProposalsPage = lazy(async () => ({ default: (await import("./pages/proposals.tsx")).ProposalsPage }));
@@ -77,6 +78,7 @@ const TITLES: Record<Route["page"], MessageKey> = {
   proposals: "app.title.proposals",
   activity: "app.title.activity",
   connections: "app.title.connections",
+  connection: "app.title.connections",
   connect: "app.title.connect",
   settings: "app.title.settings",
 };
@@ -114,12 +116,12 @@ function Shell({ session }: { session: Session }) {
   }, []);
 
   useEffect(() => {
-    if (route.page !== "memory") document.title = `${t(TITLES[route.page])} · One AI Memory`;
+    if (route.page !== "memory" && route.page !== "connection") document.title = `${t(TITLES[route.page])} · One AI Memory`;
   }, [route.page, lang, t]);
 
   // After moving to another page, focus goes to its title (or the page itself while it loads):
   // a screen reader then reads where it landed, instead of staying on the link that was pressed.
-  const routeKey = route.page === "memory" ? `memory:${route.path ?? ""}` : route.page;
+  const routeKey = route.page === "memory" ? `memory:${route.path ?? ""}` : route.page === "connection" ? `connection:${route.id}` : route.page;
   const arrived = useRef(false);
   useEffect(() => {
     if (!arrived.current) {
@@ -162,7 +164,7 @@ function Shell({ session }: { session: Session }) {
       </a>
       <header className="topbar">
         <a href="/" className="brand" onClick={onLinkClick}>
-          <img src={squirrelSmall} alt="" width={36} height={36} />
+          <img src={squirrelSmall} alt="" />
           <span>One AI Memory</span>
         </a>
         <nav className="nav-pill" aria-label={t("app.nav.label")}>
@@ -183,7 +185,7 @@ function Shell({ session }: { session: Session }) {
           <NavItem route={{ page: "activity" }} active={route.page === "activity"}>
             {t("app.title.activity")}
           </NavItem>
-          <NavItem route={{ page: "connections" }} active={route.page === "connections" || route.page === "connect"}>
+          <NavItem route={{ page: "connections" }} active={["connections", "connection", "connect"].includes(route.page)}>
             {t("app.title.connections")}
           </NavItem>
           <NavItem route={{ page: "settings" }} active={route.page === "settings"} className="nav-settings">
@@ -208,9 +210,6 @@ function Shell({ session }: { session: Session }) {
             <span className="search-trigger-label">{t("app.search.title")}</span>
             <Kbd>{isMac ? "⌘ K" : "Ctrl K"}</Kbd>
           </button>
-          <IconButton label={dark ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={(event) => changeTheme(dark ? "light" : "dark", event.currentTarget)}>
-            {dark ? <Sun size={18} /> : <Moon size={18} />}
-          </IconButton>
           {/* On phones Settings leaves the scrolling row (it fell off the screen) for this button. */}
           <a
             href={hrefOf({ page: "settings" })}
@@ -219,13 +218,16 @@ function Shell({ session }: { session: Session }) {
             aria-current={route.page === "settings" ? "page" : undefined}
             title={t("app.title.settings")}
           >
-            <Settings2 size={18} aria-hidden />
+            <Settings size={18} aria-hidden />
             <span className="sr-only">
               {t("app.title.settings")}
               {newVersion && ` (${t("app.nav.updateAvailable")})`}
             </span>
             {newVersion && <span className={`nav-dot${version.data?.security ? " nav-dot-security" : ""}`} aria-hidden />}
           </a>
+          <IconButton label={dark ? t("app.theme.toLight") : t("app.theme.toDark")} onClick={(event) => changeTheme(dark ? "light" : "dark", event.currentTarget)}>
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </IconButton>
           <AccountMenu session={session} />
         </div>
       </header>
@@ -236,7 +238,8 @@ function Shell({ session }: { session: Session }) {
             {route.page === "memory" && <MemoryPage path={route.path} index={index} />}
             {route.page === "proposals" && <ProposalsPage />}
             {route.page === "activity" && <ActivityPage />}
-            {route.page === "connections" && <ConnectionsPage />}
+            {route.page === "connections" && <ConnectionsPage index={index} />}
+            {route.page === "connection" && <ConnectionPage key={route.id} id={route.id} />}
             {route.page === "connect" && <ConnectPage />}
             {route.page === "settings" && <SettingsPage />}
           </Suspense>

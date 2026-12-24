@@ -684,14 +684,13 @@ export function clientOf(...names: Array<string | null | undefined>): Client | n
   return CLIENTS.find((client) => client.matches?.test(text)) ?? null;
 }
 
-/** The places of the same assistant: the guide's tabs (none for "other apps", or a group of one). */
-export function placesOf(client: Client): readonly Client[] {
-  if (client.group === "other") return [];
-  const family = CLIENTS.filter((c) => c.group === client.group);
-  return family.length > 1 ? family : [];
-}
+/** The apps of a group: the guide's tabs. */
+export const appsOf = (group: ClientGroup): readonly Client[] => CLIENTS.filter((client) => client.group === group);
 
-/** The short line under the name in the picker: where it runs. Also the guide's tab label. */
+/** The apps of the same assistant: connecting one can show up as another. "Other apps" have nothing in common. */
+export const placesOf = (client: Client): readonly Client[] => (client.group === "other" ? [] : appsOf(client.group));
+
+/** Where an app runs, in a word or two. */
 export const clientSubtitle = (client: Client, t: Translate) => t(`connect.${client.key}.sub`);
 
 /** One sentence under the name in the instructions. */

@@ -1,6 +1,6 @@
-/** "Connect an assistant": pick an app, follow its guide (design/one-ai-memory-ui.figcraft, frames "07 Collega"). */
+/** "Connect an assistant": pick an app, follow its guide (design/one-ai-memory-ui.figcraft). */
 
-import { ArrowLeft } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { useApi } from "../api/index.ts";
 import { ErrorNote, Loading } from "../components/ui.tsx";
 import { useT } from "../i18n/index.ts";
@@ -12,15 +12,14 @@ export function ConnectPage() {
   const session = useApi("GET /api/session");
   return (
     <div className="page-wide">
+      <a className="back-link" href={hrefOf({ page: "connections" })} onClick={onLinkClick} aria-label={t("connect.backLabel")}>
+        <ChevronLeft size={16} aria-hidden /> {t("connect.back")}
+      </a>
       <header className="page-head">
         <div>
           <h1>{t("connect.title")}</h1>
           <p className="page-lede">{t("connect.lede")}</p>
         </div>
-        <a className="btn btn-secondary" href={hrefOf({ page: "connections" })} onClick={onLinkClick} aria-label={t("connect.backLabel")}>
-          <ArrowLeft size={16} aria-hidden />
-          {t("connect.back")}
-        </a>
       </header>
       {session.error && <ErrorNote error={session.error} onRetry={session.reload} />}
       {!session.data && !session.error && <Loading />}

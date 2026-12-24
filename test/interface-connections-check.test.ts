@@ -79,11 +79,11 @@ describe("the check", () => {
     assert.deepEqual([0, 59_999, 60_000, 599_999, 600_000].map(nextLook), [5_000, 5_000, 20_000, 20_000, null]);
   });
 
-  it("links to Connections, except in the setup, which has no other page to open yet", async () => {
+  it("links to Assistants, except in the setup, which has no other page to open yet", async () => {
     const { CheckResult } = await page.load<typeof import("../web/src/pages/connect/check.tsx")>("pages/connect/check.tsx");
     const status = { state: "connected", connection: connection("n", "Codex") } as const;
     const draw = (inSetup: boolean) => page.draw(createElement(CheckResult, { status, kind: "new", app: "Codex", inSetup, onAgain: () => undefined })).html;
-    assert.match(draw(false), /Connected: Codex.*It&#x27;s in <a href="\/connections">Connections<\/a>\./);
-    assert.match(draw(true), /Connected: Codex.*It&#x27;s in Connections\./);
+    assert.match(draw(false), /Connected: Codex.*It&#x27;s in <a href="\/connections">Assistants<\/a>\./);
+    assert.match(draw(true), /Connected: Codex.*It&#x27;s in Assistants\./);
   });
 });

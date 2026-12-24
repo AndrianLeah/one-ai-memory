@@ -13,6 +13,7 @@ describe("addresses", () => {
       { page: "proposals" },
       { page: "activity" },
       { page: "connections" },
+      { page: "connection", id: "a1b2:c3/d4" },
       { page: "connect" },
       { page: "settings" },
     ];
@@ -23,6 +24,7 @@ describe("addresses", () => {
   it("show today for what is not a page", () => {
     assert.deepEqual(parseRoute("/memory/"), { page: "memory", path: null });
     assert.deepEqual(parseRoute("/nothing"), { page: "memory", path: null });
+    assert.deepEqual(parseRoute("/connections/"), { page: "connections" });
   });
 
   it("open even when they are cut or typed wrong", () => {

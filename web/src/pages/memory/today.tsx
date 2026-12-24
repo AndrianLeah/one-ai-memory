@@ -1,7 +1,7 @@
-/** Today, the memory's first page: the projects and their next steps, what needs care, what waits and what is new. */
+/** Today, the memory's first page: what waits for you, the projects and their next steps, what to tidy up, what is new. */
 
 import { ArrowRight } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { type MemoryIndex, type ProjectCard, type Today, useApi } from "../../api/index.ts";
 import { ErrorNote, Loading } from "../../components/ui.tsx";
 import { getLang, tn, useLang, useT } from "../../i18n/index.ts";
@@ -24,23 +24,20 @@ export function TodayView({ index }: { index: MemoryIndex }) {
     document.title = `${t("app.today.title")} · One AI Memory`;
   }, [t, lang]);
   const { data } = today;
-  const health = data && <Health today={data} index={index} />;
 
   return (
     <>
       <article className="card note-card today">
         <div className="note-body">
-          <p className="eyebrow eyebrow-accent">{new Intl.DateTimeFormat(getLang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
+          <p className="today-date">{new Intl.DateTimeFormat(getLang(), { weekday: "long", day: "numeric", month: "long" }).format(new Date())}</p>
           <div className="prose">
             <h1>{t("app.today.title")}</h1>
-            <p className="today-lede">{t("app.today.lede")}</p>
           </div>
           {today.error && <ErrorNote error={today.error} onRetry={today.reload} />}
           {!data && !today.error && <Loading />}
           {data && (
             <>
-              {/* What needs care comes first when there is some; a healthy memory waits at the end. */}
-              {data.issues.length > 0 && health}
+              {data.proposals > 0 && <Waiting proposals={data.proposals} />}
               <h2 className="today-heading">{t("app.today.projects")}</h2>
               {data.projects.length === 0 && <p className="muted">{t("app.today.noProjects")}</p>}
               <ul className="today-projects">
@@ -48,24 +45,35 @@ export function TodayView({ index }: { index: MemoryIndex }) {
                   <Project key={project.path} project={project} />
                 ))}
               </ul>
-              {data.issues.length === 0 && health}
+              {data.issues.length > 0 && <Issues today={data} index={index} />}
+              <p className="today-budget">
+                {data.issues.length === 0 && t("app.today.healthy")} {contextBudget(data.contextBytes)}
+              </p>
             </>
           )}
         </div>
       </article>
       <aside className="note-aside" aria-label={t("app.note.details")}>
-        {data && data.proposals > 0 && (
-          <section className="card side-card side-card-accent">
-            <h2 className="eyebrow eyebrow-accent">{t("app.today.waiting")}</h2>
-            <p className="small">{tn("app.today.proposals", data.proposals)}</p>
-            <a className="link-button" href={hrefOf({ page: "proposals" })} onClick={onLinkClick}>
-              {t("app.today.openProposals")} <ArrowRight size={15} aria-hidden />
-            </a>
-          </section>
-        )}
         <Recent since={since} />
       </aside>
     </>
+  );
+}
+
+/** The proposals to decide: the page's one thing to do. */
+function Waiting({ proposals }: { proposals: number }) {
+  const t = useT();
+  const titleId = useId();
+  return (
+    <section className="task" aria-labelledby={titleId}>
+      <div className="task-text">
+        <h2 id={titleId}>{tn("app.today.proposals", proposals)}</h2>
+        <p>{t("app.today.proposalsText")}</p>
+      </div>
+      <a className="btn btn-primary" href={hrefOf({ page: "proposals" })} onClick={onLinkClick}>
+        {t("app.today.openProposals")}
+      </a>
+    </section>
   );
 }
 
@@ -89,12 +97,12 @@ function Project({ project }: { project: ProjectCard }) {
         <a href={noteHref(path)} onClick={onLinkClick}>
           {project.title}
         </a>
-        {project.status && <span className="muted">{project.status}</span>}
         {project.updated && <span className="today-when">{ago(project.updated)}</span>}
       </p>
-      {project.next.length === 0 ? (
-        <p className="muted small">{t("app.today.noSteps")}</p>
-      ) : (
+      <p className="today-status">
+        {project.status} {project.next.length === 0 && t("app.today.noSteps")}
+      </p>
+      {project.next.length > 0 && (
         <ul className="today-steps">
           {project.next.map((step) => (
             <li key={step.line}>
@@ -109,50 +117,40 @@ function Project({ project }: { project: ProjectCard }) {
   );
 }
 
-/** How much every chat starts from, and the notes that need care. */
-function Health({ today, index }: { today: Today; index: MemoryIndex }) {
+/** The notes to tidy up, when there is time. */
+function Issues({ today, index }: { today: Today; index: MemoryIndex }) {
   const t = useT();
   // The names the library gives ("December journal"), so a note is called the same everywhere.
   const titleOf = (path: string) => {
     const entry = index.files.find((file) => file.path === path);
     return entry ? libraryTitle(entry, index.proposalsFile) : path;
   };
-  const share = t("app.today.contextShare", { percent: today.contextPercent });
   return (
     <>
       <h2 className="today-heading">{t("app.today.health")}</h2>
-      <section className="today-health">
-        <p>{t("app.today.budget", contextBudget(today.contextBytes))}</p>
-        <span className="meter" role="meter" aria-valuenow={today.contextPercent} aria-valuemin={0} aria-valuemax={100} aria-label={share}>
-          <span style={{ width: `${Math.min(100, today.contextPercent)}%` }} />
-        </span>
-        <p className="muted small">{share}</p>
-        {today.issues.length === 0 ? (
-          <p className="muted small">{t("app.today.healthy")}</p>
-        ) : (
-          <ul className="today-issues">
-            {today.issues.map((issue, i) => {
-              const version = issue.kind === "stale" && today.projects.find((project) => project.path === issue.path)?.version;
-              return (
-                // By its note, so that a button whose request is on its way stays the same one when the rows above it go.
-                <li key={issue.kind === "stale" ? issue.path : i}>
-                  <span className="issue-dot" aria-hidden />
-                  <span>{issueText(issue, titleOf)}</span>
-                  {issue.kind === "stale" && version ? (
-                    <ArchiveButton path={issue.path} version={version} proposalsFile={index.proposalsFile} />
-                  ) : (
-                    "path" in issue && (
-                      <a className="link-button" href={noteHref(issue.path)} onClick={onLinkClick}>
-                        {t("app.today.open")}
-                      </a>
-                    )
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      <ul className="today-issues">
+        {today.issues.map((issue, i) => {
+          const version = issue.kind === "stale" && today.projects.find((project) => project.path === issue.path)?.version;
+          return (
+            // By its note, so that a button whose request is on its way stays the same one when the rows above it go.
+            <li key={issue.kind === "stale" ? issue.path : i}>
+              <span>
+                <strong>{"path" in issue ? titleOf(issue.path) : t("app.library.title")}</strong>
+                {issueText(issue)}
+              </span>
+              {issue.kind === "stale" && version ? (
+                <ArchiveButton path={issue.path} version={version} proposalsFile={index.proposalsFile} />
+              ) : (
+                "path" in issue && (
+                  <a className="link-button" href={noteHref(issue.path)} onClick={onLinkClick}>
+                    {t("app.today.open")}
+                  </a>
+                )
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </>
   );
 }

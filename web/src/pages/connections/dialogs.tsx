@@ -1,4 +1,4 @@
-/** What the "…" menu of a connection opens: a new name, a new token, or its end. */
+/** What the page of a connection asks: a new name, a new token, or its end. */
 
 import { type FormEvent, useId, useState } from "react";
 import { type Connection, request, useMutation } from "../../api/index.ts";
@@ -78,11 +78,15 @@ export function RenameDialog({ open, onClose, connection }: Props) {
   );
 }
 
-export function RevokeDialog({ open, onClose, connection }: Props) {
+/** `onRevoked`: where to go when its page is gone with it. */
+export function RevokeDialog({ open, onClose, connection, onRevoked }: Props & { onRevoked?: () => void }) {
   const t = useT();
   const { run, busy } = useMutation(() => request("POST /api/connections/revoke", { body: { id: connection.id } }), {
     changes: ["GET /api/connections"],
-    done: () => toast(t("app.connections.revoked", { name: connection.label })),
+    done: () => {
+      toast(t("app.connections.revoked", { name: connection.label }));
+      onRevoked?.();
+    },
   });
   const revoke = async () => {
     await run();

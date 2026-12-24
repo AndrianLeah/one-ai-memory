@@ -5,11 +5,10 @@ import { CONTEXT_FILE } from "../../../../src/layouts.ts";
 import { taskNames } from "../../../../src/sections.ts";
 import { inProjects, isArchived, isJournal, isLessons, isTemplate } from "../../../../src/vocabulary.ts";
 import { ApiError, type MemoryIndex, useApi } from "../../api/index.ts";
-import { BadgeStack } from "../../assistants.tsx";
 import { useLeaveGuard } from "../../components/leave.tsx";
 import { useSensitiveGuard } from "../../components/sensitive.tsx";
 import { Button, ErrorNote, Loading } from "../../components/ui.tsx";
-import { tn, useT } from "../../i18n/index.ts";
+import { useT } from "../../i18n/index.ts";
 import { describeNote, groupName } from "../../library.ts";
 import { MarkdownView, type NoteEdit, NoteEditContext, NotePlaceContext } from "../../markdown.tsx";
 import { noteQueue } from "../../memory/queue.ts";
@@ -18,7 +17,6 @@ import { titleFromMarkdown } from "../../note-tree.ts";
 import { leaveFirst, navigate, noteHref } from "../../router.ts";
 import { ago } from "../../time.ts";
 import { toast } from "../../toast.ts";
-import { whoOf } from "../../who.ts";
 import { Editor } from "./editor.tsx";
 import { HistoryDialog } from "./history-dialog.tsx";
 import { useMemoryLang } from "./memory-lang.ts";
@@ -102,15 +100,6 @@ export function Note({
     document.title = `${title} · One AI Memory`;
   }, [title]);
   const commits = history.data?.commits ?? [];
-  const you = t("app.you");
-  const authors = useMemo(() => {
-    const clients = new Map<string, string>();
-    for (const change of commits) {
-      const who = whoOf(change, you);
-      if (!clients.has(who)) clients.set(who, change.client);
-    }
-    return [...clients].map(([name, client]) => ({ name, client }));
-  }, [history.data, you]);
   const updated = entry?.updated ?? commits[0]?.date ?? null;
   const notFound = latest.error instanceof ApiError && latest.error.status === 404;
 
@@ -119,11 +108,6 @@ export function Note({
     if (file) {
       return (
         <div className="note-body">
-          <p className="eyebrow eyebrow-accent">
-            {[shown?.kind ?? t("app.memory.note"), file.protected && t("app.note.protected"), updated && t("app.note.updated", { when: ago(updated) })]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
           <div className="prose" ref={article} id="note-title">
             <NotePlaceContext.Provider value={place}>
               {isLessons(path) || isJournal(path) ? (
@@ -156,18 +140,12 @@ export function Note({
     <>
       <article className="card note-card" aria-labelledby="note-title">
         <div className="note-toolbar">
-          <nav className="crumbs" aria-label={t("app.note.breadcrumb")}>
-            {shown && shown.group !== "pinned" && <span>{groupName(shown.group)}</span>}
-            {shown && shown.group !== "pinned" && <span aria-hidden>›</span>}
-            <span className="crumb-current">{title}</span>
-          </nav>
+          <p className="note-place">
+            {[shown && shown.group !== "pinned" ? groupName(shown.group) : (shown?.kind ?? t("app.memory.note")), file?.protected && t("app.note.protected"), updated && t("app.note.updated", { when: ago(updated) })]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
           <div className="note-actions">
-            {authors.length > 0 && (
-              <span className="authors">
-                <BadgeStack people={authors.slice(0, 4)} size={28} />
-                <span className="muted">{tn("app.note.authors", authors.length)}</span>
-              </span>
-            )}
             <Button kind="ghost" onClick={() => setHistoryOpen(true)} disabled={!commits.length}>
               {t("app.note.history")}
             </Button>

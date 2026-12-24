@@ -1,15 +1,19 @@
-/** The size per note: past it a note shows up under Memory health ("warn"), or assistants' writes are refused ("refuse"). */
+/** The size per note: past it a note shows up on Today, among the things to tidy up ("warn"), or assistants' writes are refused ("refuse"). */
 
 import { useEffect, useState } from "react";
 import type { Settings } from "../../api/index.ts";
 import { Segmented } from "../../components/ui.tsx";
-import { useT } from "../../i18n/index.ts";
+import { tn, useT } from "../../i18n/index.ts";
 import { pressed } from "../../keys.ts";
+import { Setting } from "./section.tsx";
 import { useSave } from "./use-save.ts";
 
-export function NoteSizeCard({ settings }: { settings: Settings }) {
+/** About how much text a printed page holds. */
+const PAGE_KB = 2;
+
+export function NoteSize({ settings }: { settings: Settings }) {
   const t = useT();
-  // Two saves: leaving the field by choosing "Refuse" changes both settings.
+  // Two saves: leaving the field by choosing "Block it" changes both settings.
   const limit = useSave(settings);
   const mode = useSave(settings);
   const kb = Math.round(settings.noteSizeLimit / 1024);
@@ -25,13 +29,11 @@ export function NoteSizeCard({ settings }: { settings: Settings }) {
   };
 
   return (
-    <section className="card settings-card">
-      <h2 className="card-title">{t("app.settings.noteSize.title")}</h2>
-      <p className="muted">{t("app.settings.noteSize.text")}</p>
-      <div className="setting-group">
-        <label className="setting-label" htmlFor="setting-note-size">
-          {t("app.settings.noteSize.limit")}
-        </label>
+    <>
+      <Setting
+        title={<label htmlFor="setting-note-size">{t("app.settings.noteSize.limit")}</label>}
+        text={<p>{tn("app.settings.noteSize.pages", Math.max(1, Math.round(kb / PAGE_KB)), { kb })}</p>}
+      >
         <span className="size-field">
           <input
             id="setting-note-size"
@@ -46,13 +48,10 @@ export function NoteSizeCard({ settings }: { settings: Settings }) {
               if (pressed(e, "Enter")) e.currentTarget.blur(); // leaving the field saves it, once
             }}
           />
-          <span className="muted">KB</span>
+          <span>KB</span>
         </span>
-      </div>
-      <div className="setting-group">
-        <p className="setting-label" id="setting-note-mode">
-          {t("app.settings.noteSize.past")}
-        </p>
+      </Setting>
+      <Setting title={t("app.settings.noteSize.past")} titleId="setting-note-mode" text={<p>{t("app.settings.noteSize.hint")}</p>} stack>
         <Segmented<Settings["noteSizeMode"]>
           label={t("app.settings.noteSize.past")}
           labelledBy="setting-note-mode"
@@ -63,8 +62,7 @@ export function NoteSizeCard({ settings }: { settings: Settings }) {
             { value: "refuse", label: t("app.settings.noteSize.refuse") },
           ]}
         />
-      </div>
-      <p className="muted small">{t("app.settings.noteSize.hint")}</p>
-    </section>
+      </Setting>
+    </>
   );
 }

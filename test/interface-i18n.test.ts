@@ -70,11 +70,6 @@ describe("plurals", () => {
       "app.proposals.similar",
       "app.proposals.changeInstead",
       "app.health.indexFull",
-      "app.settings.semantic.ready",
-      "app.connections.rulesRead",
-      "app.connections.savedIn",
-      "app.connections.proposedIn",
-      "app.connections.skippedRules",
       "setup.eyebrow",
     ];
     const counting = (key: string, text: string) => /\{(?:n|count)\}/.test(text) && !/\.(?:one|other)$/.test(key) && !EXCEPTIONS.includes(key);

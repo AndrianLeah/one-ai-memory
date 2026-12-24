@@ -153,7 +153,6 @@ export const setupKo: Record<keyof typeof setupIt, string> = {
 
   // ---- step 4: connect the assistants
   "setup.connect.title": "어시스턴트 연결",
-  "setup.connect.lede":
-    "메모리가 준비됐어요. 어시스턴트를 고르고 단계를 따라 하세요. 어시스턴트마다 한 번이면 되고, 나중에 연결 화면에서 더 추가할 수 있어요.",
+  "setup.connect.lede": "메모리가 준비됐어요. 어시스턴트를 고르고 단계를 따라 하세요. 어시스턴트마다 한 번이면 되고, 나중에 어시스턴트 화면에서 더 추가할 수 있어요.",
   "setup.connect.finish": "완료, 내 메모리 열기",
 };

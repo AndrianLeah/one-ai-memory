@@ -5,7 +5,7 @@ import { ChevronDown, X } from "lucide-react";
 import { useT } from "../i18n/index.ts";
 import { pressed } from "../keys.ts";
 
-type ButtonKind = "primary" | "secondary" | "ghost" | "danger";
+type ButtonKind = "primary" | "secondary" | "ghost" | "danger" | "danger-line";
 
 export function Button({
   kind = "secondary",
@@ -63,29 +63,37 @@ export function Tag({ children, tone = "neutral", mono = false }: { children: Re
   return <span className={`tag tag-${tone}${mono ? " mono" : ""}`}>{children}</span>;
 }
 
+/** On or off, with the word beside it (screen readers have it from the switch). */
 export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (value: boolean) => void; label: string; disabled?: boolean }) {
+  const t = useT();
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      className="toggle"
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-    >
-      <span className="toggle-knob" />
-    </button>
+    <span className="toggle-line">
+      <span aria-hidden>{t(checked ? "app.common.on" : "app.common.off")}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        className="toggle"
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+      >
+        <span className="toggle-knob" />
+      </button>
+    </span>
   );
 }
 
+/** One choice out of a few: side by side in a box, as tabs over what they filter, or as pictures. */
 export function Segmented<T extends string>({
+  kind = "box",
   value,
   options,
   onChange,
   label,
   labelledBy,
 }: {
+  kind?: "box" | "tabs" | "pictures";
   value: T;
   options: Array<{ value: T; label: ReactNode }>;
   onChange: (value: T) => void;
@@ -110,7 +118,7 @@ export function Segmented<T extends string>({
   return (
     <div
       ref={group}
-      className="segmented"
+      className={kind === "box" ? "segmented" : `segmented segmented-${kind}`}
       role="radiogroup"
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
@@ -215,6 +223,11 @@ export function ErrorNote({ error, onRetry, retry }: { error: Error; onRetry?: (
       )}
     </div>
   );
+}
+
+/** An object drawn as an engraving, beside a title that already names it. */
+export function Engraving({ of }: { of: "key" | "sun-moon" | "padlock" | "jar" | "sprout" | "squirrel" }) {
+  return <span className={`engraving engraving-${of}`} aria-hidden />;
 }
 
 /** A link that opens in a new tab, and says so to screen readers. */

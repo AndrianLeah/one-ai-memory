@@ -71,7 +71,7 @@ export async function handleTokenMcp(request: Request, env: McpEnv, options: Ser
     if (!record) {
       return refusal(
         401,
-        "This One AI Memory token isn't valid: check it was copied whole. If it was, it no longer works: it was revoked, or it went unused for 90 days. Ask the memory's owner for a new one in Connections.",
+        "This One AI Memory token isn't valid: check it was copied whole. If it was, it no longer works: it was revoked, or it went unused for 90 days. Ask the memory's owner for a new one in Assistants.",
       );
     }
     const { githubId, login, label, connectionId } = record;

@@ -13,7 +13,7 @@ export function ProposalRow({ proposal, onOpen, onDiscard }: { proposal: Pending
   const quoteId = useId();
   return (
     <article className="card proposal-row" aria-labelledby={quoteId}>
-      <AssistantBadge name={proposal.author} size={32} />
+      <AssistantBadge name={proposal.author} size={40} />
       <div className="proposal-row-text">
         <p id={quoteId} className={`proposal-row-quote${proposal.kind === "remove" ? " proposal-quote-removed" : ""}`}>
           “{proposal.rule}”

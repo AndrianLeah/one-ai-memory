@@ -94,7 +94,7 @@ function projectSection(files: Record<string, { content: string }>, wanted: stri
 /**
  * What memory_context returns to a connection: its rules of use, context.md, the
  * proposals it should know about and the index of the notes it sees. The owner's
- * Connections page shows the same text ("what it sees").
+ * Assistants page shows the same text ("what it sees").
  */
 export async function memoryContextText(store: GitHubStore, session: Session, project?: string): Promise<string> {
   const { mode, folders, settings, layout } = session;

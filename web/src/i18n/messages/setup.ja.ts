@@ -153,7 +153,6 @@ export const setupJa: Record<keyof typeof setupIt, string> = {
 
   // ---- step 4: connect the assistants
   "setup.connect.title": "アシスタントを接続",
-  "setup.connect.lede":
-    "メモリの準備ができました。アシスタントを選んで手順に従ってください。接続はアシスタントごとに1回で済み、あとから「接続」でいくつでも追加できます。",
+  "setup.connect.lede": "メモリの準備ができました。アシスタントを選んで手順に従ってください。接続はアシスタントごとに1回で済み、あとから「アシスタント」でいくつでも追加できます。",
   "setup.connect.finish": "完了、メモリを開く",
 };

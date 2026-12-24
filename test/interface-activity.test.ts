@@ -43,6 +43,29 @@ describe("a change that is open", () => {
   });
 });
 
+describe("what a change did", () => {
+  const drawn = async (patch: string) => {
+    const { Diff } = await page.load<typeof import("../web/src/components/changes.tsx")>("components/changes.tsx");
+    return page.draw(createElement(Diff, { patch })).html;
+  };
+
+  it("shows a line that changed as before and after, each with its own version only", async () => {
+    const html = await drawn("@@ -1,3 +1,3 @@\n # Tuner\n \n-- [ ] Test it\n+- [x] Test it");
+    const [before, after] = [html.slice(0, html.indexOf("half-new")), html.slice(html.indexOf("half-new"))];
+    assert.match(before, /\[ \] Test it/);
+    assert.doesNotMatch(before, /\[x\]/);
+    assert.match(after, /\[x\] Test it/);
+    assert.doesNotMatch(after, /\[ \]/);
+    assert.doesNotMatch(html, /@@/);
+  });
+
+  it("shows lines only added, or only removed, once", async () => {
+    const html = await drawn("@@ -1 +1,2 @@\n # Tuner\n+New line");
+    assert.doesNotMatch(html, /halves/);
+    assert.equal(html.match(/New line/g)?.length, 1);
+  });
+});
+
 describe("the time of a change", () => {
   it("is the reader's clock, written as the language does", () => {
     process.env.TZ = "Europe/Rome";

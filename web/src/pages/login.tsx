@@ -27,7 +27,7 @@ export function LoginPage() {
             {message}
           </p>
         )}
-        <a className="btn btn-ink btn-block" href="/login">
+        <a className="btn btn-primary btn-block" href="/login">
           {t("app.login.signIn")}
         </a>
         <p className="login-note">{t("app.login.note")}</p>

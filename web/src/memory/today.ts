@@ -1,8 +1,7 @@
-/** What Today says: since when things are new, what needs care, and how much a chat starts from. Pure: Node tests it. */
+/** What Today says: since when things are new, what to tidy up, and how much a chat starts from. Pure: Node tests it. */
 
 import type { HealthIssue } from "../../../src/api-types.ts";
 import { getLang, t, tn } from "../i18n/translate.ts";
-import { aboutTokens } from "../size.ts";
 
 const LAST_VISIT = "one-ai-memory:last-visit";
 const VISIT_START = "one-ai-memory:visit-start";
@@ -24,28 +23,29 @@ export function lastVisit(storage: Pick<Storage, "getItem" | "setItem"> = localS
   return storage.getItem(LAST_VISIT);
 }
 
-/** What needs care, in words. `titleOf`: a note's name as the library shows it. */
-export function issueText(issue: HealthIssue, titleOf: (path: string) => string): string {
+/** What to tidy up, in words: they stand under the note's name. */
+export function issueText(issue: HealthIssue): string {
   switch (issue.kind) {
     case "contextLarge":
       return t("app.health.contextLarge", { percent: issue.percent });
     case "indexFull":
       return t("app.health.indexFull", { count: issue.count, limit: issue.limit });
     case "noteLarge":
-      return t("app.health.noteLarge", { title: titleOf(issue.path), kb: issue.kb });
+      return t("app.health.noteLarge", { kb: issue.kb });
     case "noSummary":
-      return t("app.health.noSummary", { title: titleOf(issue.path) });
+      return t("app.health.noSummary");
     case "stale":
-      return t("app.health.stale", { title: titleOf(issue.path), days: issue.days });
+      return t("app.health.stale", { days: issue.days });
     case "untitled":
-      return tn("app.health.untitled", issue.count, { title: titleOf(issue.path) });
+      return tn("app.health.untitled", issue.count);
     case "brokenLink":
-      return t("app.health.brokenLink", { title: titleOf(issue.path), target: issue.target });
+      return t("app.health.brokenLink", { target: issue.target });
   }
 }
 
-/** What every chat starts by reading, in tokens and in kilobytes, as the language writes numbers. */
-export const contextBudget = (bytes: number): { tokens: string; size: string } => ({
-  tokens: aboutTokens(bytes),
-  size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 0 }).format(bytes / 1024),
-});
+/** A page of text, more or less: 2 KB. */
+export const PAGE_BYTES = 2048;
+
+/** What every chat starts by reading, in kilobytes and in pages. */
+export const contextBudget = (bytes: number): string =>
+  tn("app.today.budget", Math.max(1, Math.round(bytes / PAGE_BYTES)), { size: new Intl.NumberFormat(getLang(), { maximumFractionDigits: 0 }).format(bytes / 1024) });
