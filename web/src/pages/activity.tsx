@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { type CommitDetail, request, useApi, useMutation } from "../api/index.ts";
+import { inkStyle } from "../assistants.tsx";
 import { ChangeRow } from "../components/changes.tsx";
 import { Button, ErrorNote, Loading, Segmented } from "../components/ui.tsx";
 import { toast } from "../toast.ts";
 import { whoOf } from "../who.ts";
 import { useT } from "../i18n/index.ts";
 import { byDay, NOTHING_LISTED, noteOf, olderPage, PAGE_SIZE, touchesNotes, withNewest, withOlder } from "../memory/changes.ts";
+import { decoded } from "../route.ts";
 import { navigate, noteHref } from "../router.ts";
 import { clockTime } from "../time.ts";
 
@@ -19,7 +21,8 @@ export function ActivityPage() {
   const [list, setList] = useState(NOTHING_LISTED);
   /** The first page as it was last put in the list: it is read again while older ones are open under it. */
   const [seen, setSeen] = useState<typeof first.data>();
-  const [who, setWho] = useState(EVERYONE);
+  // An assistant's page links here with its name after "#": its changes only.
+  const [who, setWho] = useState(() => decoded(location.hash.slice(1)) || EVERYONE);
   const [openSha, setOpenSha] = useState<string | null>(null);
   if (first.data && first.data !== seen) {
     setSeen(first.data);
@@ -28,7 +31,8 @@ export function ActivityPage() {
 
   const you = t("app.you");
   const all = list.commits;
-  const people = [...new Set(all.map((c) => whoOf(c, you)))];
+  const people = [...new Set([...all.map((c) => whoOf(c, you)), ...(who === EVERYONE ? [] : [who])])];
+  const client = (person: string) => all.find((c) => whoOf(c, you) === person)?.client;
   const shown = who === EVERYONE ? all : all.filter((c) => whoOf(c, you) === who);
   const days = byDay(shown);
 
@@ -38,33 +42,44 @@ export function ActivityPage() {
   });
 
   return (
-    <div className="page-narrow">
+    <div className="page-wide">
       <header className="page-head">
         <div>
           <h1>{t("app.title.activity")}</h1>
           <p className="page-lede">{t("app.activity.lede")}</p>
         </div>
-        {people.length > 1 && (
-          <Segmented<string>
-            label={t("app.activity.who")}
-            value={who}
-            onChange={setWho}
-            options={[{ value: EVERYONE, label: t("app.activity.everyone") }, ...people.map((p) => ({ value: p, label: p }))]}
-          />
-        )}
       </header>
+      {people.length > 1 && (
+        <Segmented<string>
+          kind="tabs"
+          label={t("app.activity.who")}
+          value={who}
+          onChange={setWho}
+          options={[
+            { value: EVERYONE, label: t("app.activity.everyone") },
+            ...people.map((person) => ({
+              value: person,
+              label: (
+                <>
+                  <span className="ink-dot" style={inkStyle(person, client(person))} aria-hidden /> {person}
+                </>
+              ),
+            })),
+          ]}
+        />
+      )}
 
       {first.error && <ErrorNote error={first.error} onRetry={first.reload} />}
       {!first.data && !first.error && <Loading />}
-      {first.data && all.length === 0 && (
+      {first.data && shown.length === 0 && (
         <section className="card empty-card">
           <p className="muted">{t("app.activity.empty")}</p>
         </section>
       )}
       <div className="activity">
         {days.map((day) => (
-          <section key={day.key} className="card activity-day">
-            <h2 className="card-title">{day.label}</h2>
+          <section key={day.key} className="activity-day">
+            <h2>{day.label}</h2>
             <ul className="changes">
               {day.changes.map((change) => (
                 <ChangeRow

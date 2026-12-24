@@ -2,9 +2,8 @@
 
 import "../../styles/connect.css";
 import { type MouseEvent, useCallback, useEffect, useId, useRef, useState } from "react";
-import { type ClientId, CLIENTS, clientById, clientSubtitle, DEFAULT_CLIENT, GROUPS, isClientId, onboardMessage } from "../../clients.ts";
+import { appsOf, type ClientId, clientById, DEFAULT_CLIENT, GROUPS, isClientId, onboardMessage } from "../../clients.ts";
 import { Snippet } from "../../components/snippet.tsx";
-import { Tag } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.ts";
 import { decoded } from "../../route.ts";
 import { ClientAvatar } from "./avatar.tsx";
@@ -41,7 +40,7 @@ export function ClientPicker({ mcpUrl, inSetup = false }: { mcpUrl: string; inSe
   const onboardId = useId();
   const client = clientById(selected);
 
-  /** A row of the list, or a tab of the guide: `fromList` brings the guide into view on one-column screens. */
+  /** A maker in the list, or a tab of its guide: `fromList` brings the guide into view on one-column screens. */
   const choose = (event: MouseEvent<HTMLAnchorElement>, id: ClientId, fromList: boolean) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; // new tab: keep the link
     event.preventDefault();
@@ -56,6 +55,44 @@ export function ClientPicker({ mcpUrl, inSetup = false }: { mcpUrl: string; inSe
 
   return (
     <div className="client-picker">
+      <div className="client-layout">
+        {/* One row per maker; its apps are the tabs of the guide beside it. */}
+        <nav ref={listRef} className="client-list" aria-label={t("connect.listLabel")}>
+          {GROUPS.map((group) => {
+            const apps = appsOf(group);
+            const active = group === client.group;
+            const name = t(`connect.group.${group}`);
+            // The app whose initials stand for the maker.
+            const face = group === "other" ? apps.at(-1)! : group === "copilot" ? clientById("copilot-cli") : apps[0]!;
+            return (
+              <a
+                key={group}
+                href={`#${apps[0]!.id}`}
+                className={`client-row${active ? " active" : ""}`}
+                aria-current={active ? "true" : undefined}
+                onClick={(event) => choose(event, active ? client.id : apps[0]!.id, true)}
+              >
+                <ClientAvatar client={face} size={40} />
+                <span className="client-row-text">
+                  <span className="client-row-name">{name}</span>
+                  <span className="client-row-sub">
+                    {apps
+                      .map((app) => app.name(t))
+                      .filter((app) => app !== name)
+                      .join(", ")}
+                  </span>
+                </span>
+              </a>
+            );
+          })}
+        </nav>
+
+        <div ref={detailRef} className="client-main">
+          {/* Keyed by app: a guide's token and check start over when another app is picked. */}
+          <GuideView key={client.id} client={client} mcpUrl={mcpUrl} inSetup={inSetup} onPlace={(event, id) => choose(event, id, false)} />
+        </div>
+      </div>
+
       {/* For any app already connected: one message makes it load the memory, keep it on and show that it works. */}
       <section className="client-onboard" aria-labelledby={onboardId}>
         <div className="client-onboard-text">
@@ -64,44 +101,8 @@ export function ClientPicker({ mcpUrl, inSetup = false }: { mcpUrl: string; inSe
           </h2>
           <p>{t("connect.onboard.text")}</p>
         </div>
-        <Snippet value={onboardMessage(t)} prose primary />
+        <Snippet value={onboardMessage(t)} prose />
       </section>
-
-      <div className="client-layout">
-        <nav ref={listRef} className="card client-list" aria-label={t("connect.listLabel")}>
-          {GROUPS.map((group) => (
-            <div key={group} className="client-group">
-              <h2 className="eyebrow client-group-label">{t(`connect.group.${group}`)}</h2>
-              <ul>
-                {CLIENTS.filter((c) => c.group === group).map((c) => (
-                  <li key={c.id}>
-                    <a
-                      href={`#${c.id}`}
-                      className={`client-row${c.id === selected ? " active" : ""}`}
-                      aria-current={c.id === selected ? "true" : undefined}
-                      onClick={(event) => choose(event, c.id, true)}
-                    >
-                      <ClientAvatar client={c} size={32} />
-                      <span className="client-row-text">
-                        <span className="client-row-name">{c.name(t)}</span>
-                        <span className="client-row-meta">
-                          <Tag>{t(`connect.effort.${c.effort}`)}</Tag>
-                          <span className="client-row-sub">{clientSubtitle(c, t)}</span>
-                        </span>
-                      </span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        <div ref={detailRef} className="client-main">
-          {/* Keyed by app: a guide's token and check start over when another app is picked. */}
-          <GuideView key={client.id} client={client} mcpUrl={mcpUrl} inSetup={inSetup} onPlace={(event, id) => choose(event, id, false)} />
-        </div>
-      </div>
     </div>
   );
 }

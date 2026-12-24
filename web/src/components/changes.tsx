@@ -1,33 +1,53 @@
 /** One change to the memory, opened to show what it did: the Activity page and a note's history. */
 
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { splitLines } from "../../../src/text.ts";
 import { type Change, type CommitDetail, useApi } from "../api/index.ts";
-import { AssistantBadge } from "../assistants.tsx";
+import { inkStyle } from "../assistants.tsx";
 import { type MessageKey, useT } from "../i18n/index.ts";
 import { noteHref, onLinkClick } from "../router.ts";
 import { whoOf } from "../who.ts";
 import { ErrorNote, Loading } from "./ui.tsx";
 
-/** A unified diff, line by line: added in green, removed in red, the rest muted. */
+/** What was there and what there is now, side by side (one over the other on a phone). */
+export function Halves({ titles: [then, now], before, after }: { titles: [string, string]; before: ReactNode; after: ReactNode }) {
+  return (
+    <div className="halves">
+      <div>
+        <p className="half-title">{then}</p>
+        {before}
+      </div>
+      <div className="half-new">
+        <p className="half-title">{now}</p>
+        {after}
+      </div>
+    </div>
+  );
+}
+
+/** A unified diff: lines only added or only removed as a list; lines that changed as before and after. */
 export function Diff({ patch }: { patch: string | null }) {
   const t = useT();
   if (!patch) return <p className="muted small">{t("app.activity.noPatch")}</p>;
+  // Unchanged blank lines only push the change away.
+  const lines = splitLines(patch).filter((line) => !line.startsWith("\\") && line.trim() !== "");
+  const has = (sign: string) => lines.some((line) => line[0] === sign);
+  if (!has("+") || !has("-")) return <DiffLines lines={lines} />;
+  const without = (sign: string) => <DiffLines lines={lines.filter((line) => line[0] !== sign)} />;
+  return <Halves titles={[t("app.activity.before"), t("app.activity.after")]} before={without("+")} after={without("-")} />;
+}
+
+function DiffLines({ lines }: { lines: string[] }) {
   return (
     <pre className="diff">
-      {splitLines(patch).map((line, i) => {
-        if (line.startsWith("@@") || line.startsWith("\\")) {
-          return (
-            <span key={i} className="diff-hunk">
-              {line}
-            </span>
-          );
-        }
+      {lines.map((line, i) => {
+        // Between two places of the same note; the first needs no mark.
+        if (line.startsWith("@@")) return i === 0 ? null : <span key={i} className="diff-hunk">{"⋯"}</span>;
         const kind = line[0] === "+" ? "add" : line[0] === "-" ? "del" : "ctx";
         return (
           <span key={i} className={`diff-${kind}`}>
-            {kind === "add" ? "+ " : kind === "del" ? "− " : "  "}
-            {line.slice(1)}
+            {line.slice(1) || " "}
           </span>
         );
       })}
@@ -54,12 +74,15 @@ export function ChangeRow({
   return (
     <li className={`change${open ? " open" : ""}`}>
       <button type="button" className="change-head" aria-expanded={open} onClick={onToggle}>
-        <AssistantBadge name={who} client={change.client} size={32} />
-        <span className="change-text">
-          {who} · {change.subject}
-          {change.sensitive && <span className="tag tag-warning">{t("app.history.sensitive")}</span>}
-        </span>
         <span className="change-time">{when}</span>
+        <span className="inked change-text" style={inkStyle(who, change.client)}>
+          <span>
+            {change.subject}
+            {change.sensitive && <span className="tag tag-warning">{t("app.history.sensitive")}</span>}
+          </span>
+        </span>
+        <span className="change-who">{who}</span>
+        <ChevronDown size={16} aria-hidden />
       </button>
       {open && <ChangeBody sha={change.sha} actions={actions} />}
     </li>

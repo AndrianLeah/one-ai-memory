@@ -154,6 +154,6 @@ export const setupDe: Record<keyof typeof setupIt, string> = {
   // ---- step 4: connect the assistants
   "setup.connect.title": "Verbinde deine Assistenten",
   "setup.connect.lede":
-    "Dein Gedächtnis ist bereit. Wähle einen Assistenten und folge den Schritten: Einmal pro Assistent genügt, und weitere kannst du später unter Verbindungen hinzufügen.",
+    "Dein Gedächtnis ist bereit. Wähle einen Assistenten und folge den Schritten: Einmal pro Assistent genügt, und weitere kannst du später unter Assistenten hinzufügen.",
   "setup.connect.finish": "Fertig, mein Gedächtnis öffnen",
 };

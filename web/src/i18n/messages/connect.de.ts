@@ -4,9 +4,9 @@ import type { connectIt } from "./connect.it.ts";
 export const connectDe: Record<keyof typeof connectIt, string> = {
   // ---- page "Connect an assistant" ----
   "connect.title": "Assistent verbinden",
-  "connect.lede": "Wähle die App, die du benutzt, und ich richte die Verbindung ein. Du musst nur noch den Zugriff erlauben und dich mit GitHub anmelden.",
-  "connect.back": "Verbindungen",
-  "connect.backLabel": "Zurück zu Verbindungen",
+  "connect.lede": "Wähl die App, die du benutzt. Die Verbindung bereite ich vor.",
+  "connect.back": "Assistenten",
+  "connect.backLabel": "Zurück zu Assistenten",
 
   // ---- picker ----
   "connect.listLabel": "Apps zum Verbinden",
@@ -18,7 +18,7 @@ export const connectDe: Record<keyof typeof connectIt, string> = {
   "connect.effort.click": "Ein Klick",
   "connect.effort.command": "Ein Befehl",
   "connect.effort.steps": "Ein paar Schritte",
-  "connect.placesLabel": "Wo du {app} nutzt",
+  "connect.placesLabel": "Die Apps von {app}",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "Kopieren",
@@ -57,23 +57,23 @@ export const connectDe: Record<keyof typeof connectIt, string> = {
   "connect.check.waitingCallText": "Starte eine Aufgabe mit {app}: Diese Seite merkt es von selbst.",
   "connect.check.connected": "Verbunden: {name}",
   "connect.check.called": "Verbunden: {name} hat das Gedächtnis aufgerufen",
-  "connect.check.connectedText": "Sie steht unter {connections}.",
-  "connect.check.connections": "Verbindungen",
+  "connect.check.connectedText": "Du findest ihn unter {connections}.",
+  "connect.check.connections": "Assistenten",
   "connect.check.stopped": "Ich sehe die Verbindung noch nicht",
   "connect.check.stoppedText": "Ich habe nach 10 Minuten aufgehört zu prüfen. Wenn du die Schritte abgeschlossen hast, prüfe erneut.",
   "connect.check.again": "Erneut prüfen",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "Token erstellen",
-  "connect.token.text": "Sein Name ist schon ausgefüllt: Du siehst ihn unter Verbindungen und in den Änderungen, die es speichert.",
+  "connect.token.text": "Sein Name ist schon ausgefüllt: Du siehst ihn unter Assistenten und in den Änderungen, die es speichert.",
   "connect.token.nameLabel": "Name des Tokens",
   "connect.token.create": "Token erstellen",
-  "connect.token.created": "Token „{name}“ erstellt: Es steht unter Verbindungen.",
+  "connect.token.created": "Token „{name}“ erstellt: Es steht unter Assistenten.",
   "connect.token.failed": "Das Token wurde nicht erstellt: {error}",
   "connect.token.onlyNow": "Du siehst das Token nur jetzt: Kopiere es.",
   "connect.token.noteLead": "Das Token öffnet dein Gedächtnis für jeden, der es liest.",
   "connect.token.note":
-    "Im Agenten können der Agent und alles, was er ausführt, es lesen: Gib ihm nur den nötigen Zugriff (Zugriff, unter Verbindungen) und widerrufe es im Zweifel.",
+    "Im Agenten können der Agent und alles, was er ausführt, es lesen: Gib ihm nur den nötigen Zugriff (auf seiner Seite, unter Assistenten) und trenne ihn im Zweifel.",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "Gedächtnis zu AGENTS.md hinzufügen",
@@ -206,7 +206,7 @@ export const connectDe: Record<keyof typeof connectIt, string> = {
   "connect.cloud.desc": "Für Agenten, die ohne Browser arbeiten, wie die Cloud-Agenten von Cursor: Sie verbinden sich mit einem Token, das du hier erstellst.",
   "connect.cloud.agent": "der Agent",
   "connect.cloud.tokenName": "Cloud-Agent",
-  "connect.cloud.tokenText": "Benenne es nach dem Agenten oder dem Projekt: Den Namen siehst du unter Verbindungen und in den Änderungen, die er speichert.",
+  "connect.cloud.tokenText": "Benenne es nach dem Agenten oder dem Projekt: Den Namen siehst du unter Assistenten und in den Änderungen, die er speichert.",
   "connect.cloud.step2": "Gib dem Agenten das Token",
   "connect.cloud.step2Text":
     "Hat die App Netzwerk-Secrets, füge ein Bearer-Secret für {host} hinzu; sonst lege die Variable {variable} an. Lass den Agenten deinen Server erreichen, auch mit POST-Anfragen.",

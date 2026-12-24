@@ -23,7 +23,25 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- The web interface has a new look: larger, quieter text, bigger buttons, one main thing to do on each page, and drawings where they help you find your way. Light and dark.
+- Connections is now called Assistants. Addresses and saved links stay the same.
+- Each assistant has its own page: what it may do, which notes it sees, how its last chats went and its latest changes. If some of its chats start without your rules, the page tells you what to do.
+- Settings is rewritten in plain words and starts with what needs you, such as an access to GitHub that is about to end. Technical details are folded at the end.
+- Today starts with the proposals waiting for you, then your projects, then the notes to tidy up when you have time.
+- A change is shown as before and after, side by side, in Proposals, in Activity and in a note's history.
+- Connect an assistant lists Claude, ChatGPT, Gemini, GitHub Copilot and the other apps, each with the places where you use it.
+- Updating to 1.0.0 needs nothing from you: your notes, your assistants and your settings stay as they are.
+
 ### Italiano
+
+- L'interfaccia web ha un aspetto nuovo: testi più grandi e più calmi, pulsanti più grandi, una sola cosa principale da fare in ogni pagina e disegni dove aiutano a orientarsi. Chiara e scura.
+- Connessioni ora si chiama Assistenti. Indirizzi e link salvati restano gli stessi.
+- Ogni assistente ha la sua pagina: cosa può fare, quali note vede, come sono andate le ultime chat e le sue ultime modifiche. Se alcune chat partono senza le tue regole, la pagina ti dice cosa fare.
+- Le Impostazioni sono riscritte in parole semplici e iniziano da ciò che richiede te, come un accesso a GitHub che sta per scadere. I dettagli tecnici sono chiusi in fondo.
+- Oggi inizia dalle proposte che aspettano una risposta, poi i progetti, poi le note da sistemare quando hai tempo.
+- Una modifica si vede come prima e dopo, fianco a fianco, nelle Proposte, nell'Attività e nella cronologia di una nota.
+- Collega un assistente elenca Claude, ChatGPT, Gemini, GitHub Copilot e le altre app, ognuna con i posti in cui la usi.
+- Per passare alla 1.0.0 non devi fare nulla: note, assistenti e impostazioni restano come sono.
 
 ## 0.11.0 - 2026-12-23
 

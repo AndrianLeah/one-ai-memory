@@ -77,28 +77,26 @@ export function ProposalCard({
     }
   };
 
-  const added = (
-    <li className="preview-added">
-      <span aria-hidden>+</span>
-      {editing ? (
-        <textarea className="input" value={line} onChange={(e) => choose({ wording: e.target.value })} rows={2} aria-label={t("app.proposals.ruleText")} autoFocus />
-      ) : (
-        <span>{line}</span>
-      )}
-    </li>
+  const wording = editing ? (
+    <textarea className="input" value={line} onChange={(e) => choose({ wording: e.target.value })} rows={3} aria-label={t("app.proposals.ruleText")} autoFocus />
+  ) : (
+    <span>{line}</span>
   );
 
   return (
     <article ref={card} className="card proposal-card" tabIndex={-1} aria-labelledby={headId} onKeyDown={onKeyDown}>
       <header className="proposal-head" id={headId}>
-        <AssistantBadge name={proposal.author} size={32} />
+        <AssistantBadge name={proposal.author} size={40} />
         <span>
           <strong>{proposal.author}</strong> <span className="muted">{actionOf(kind, proposal.target)}</span>
         </span>
         <span className="muted small proposal-date">{proposalDate(proposal.date)}</span>
       </header>
-      <blockquote className={`proposal-quote${kind === "remove" ? " proposal-quote-removed" : ""}`}>“{kind === "remove" && match ? match.text : proposal.rule}”</blockquote>
-      {(proposal.when || proposal.why) && (
+      {/* A change shows the two lines whole, side by side: nothing to quote above them. */}
+      {(kind !== "change" || gone) && (
+        <blockquote className={`proposal-quote${kind === "remove" ? " proposal-quote-removed" : ""}`}>“{kind === "remove" && match ? match.text : proposal.rule}”</blockquote>
+      )}
+      {(kind !== "change" || gone) && (proposal.when || proposal.why) && (
         <p className="tags">
           {proposal.when && kind !== "remove" && <span className="tag">{t("app.markdown.when", { value: proposal.when })}</span>}
           {proposal.why && <span className="tag">{t("app.markdown.why", { value: proposal.why })}</span>}
@@ -124,32 +122,30 @@ export function ProposalCard({
         </div>
       )}
 
-      {!gone && <Preview proposal={proposal} view={view} added={added} onGroup={(group) => choose({ group })} />}
+      {!gone && <Preview proposal={proposal} view={view} wording={wording} onGroup={(group) => choose({ group })} />}
 
+      <footer className="proposal-foot">
+        <Button kind="primary" onClick={approve} busy={busy} disabled={!canApprove}>
+          {t("app.proposals.approve")}
+        </Button>
+        {kind !== "remove" && (
+          <Button kind="secondary" onClick={() => setEditing(!editing)} disabled={busy || gone}>
+            {editing ? t("app.common.done") : t("app.common.edit")}
+          </Button>
+        )}
+        <Button kind="ghost" onClick={onDiscard} disabled={busy}>
+          {t("app.proposals.discard")}
+        </Button>
+        <span className="muted small shortcut-hint">
+          {withNodes(t("app.proposals.shortcuts"), { approve: <Kbd>{approveKey.toUpperCase()}</Kbd>, discard: <Kbd>{discardKey.toUpperCase()}</Kbd> })}
+        </span>
+      </footer>
       {proposal.body && (
         <details className="proposal-source">
           <summary>{t("app.proposals.original")}</summary>
           <pre>{proposal.body}</pre>
         </details>
       )}
-      <footer className="proposal-foot">
-        <span className="muted small shortcut-hint">
-          {withNodes(t("app.proposals.shortcuts"), { approve: <Kbd>{approveKey.toUpperCase()}</Kbd>, discard: <Kbd>{discardKey.toUpperCase()}</Kbd> })}
-        </span>
-        <div className="proposal-buttons">
-          <Button kind="ghost" onClick={onDiscard} disabled={busy}>
-            {t("app.proposals.discard")}
-          </Button>
-          {kind !== "remove" && (
-            <Button kind="secondary" onClick={() => setEditing(!editing)} disabled={busy || gone}>
-              {editing ? t("app.common.done") : t("app.common.edit")}
-            </Button>
-          )}
-          <Button kind="primary" onClick={approve} busy={busy} disabled={!canApprove}>
-            {t("app.proposals.approve")}
-          </Button>
-        </div>
-      </footer>
       {guard.dialog}
     </article>
   );

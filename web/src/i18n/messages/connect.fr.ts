@@ -4,9 +4,9 @@ import type { connectIt } from "./connect.it.ts";
 export const connectFr: Record<keyof typeof connectIt, string> = {
   // ---- page "Connect an assistant" ----
   "connect.title": "Connecter un assistant",
-  "connect.lede": "Choisissez l'app que vous utilisez et je prépare la connexion. Il ne vous reste qu'à autoriser l'accès et à vous connecter avec GitHub.",
-  "connect.back": "Connexions",
-  "connect.backLabel": "Retour aux Connexions",
+  "connect.lede": "Choisissez l'app que vous utilisez. Je prépare la connexion.",
+  "connect.back": "Assistants",
+  "connect.backLabel": "Retour aux Assistants",
 
   // ---- picker ----
   "connect.listLabel": "Apps à connecter",
@@ -18,7 +18,7 @@ export const connectFr: Record<keyof typeof connectIt, string> = {
   "connect.effort.click": "Un clic",
   "connect.effort.command": "Une commande",
   "connect.effort.steps": "Quelques étapes",
-  "connect.placesLabel": "Où vous utilisez {app}",
+  "connect.placesLabel": "Les apps de {app}",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "Copier",
@@ -57,23 +57,23 @@ export const connectFr: Record<keyof typeof connectIt, string> = {
   "connect.check.waitingCallText": "Lancez une tâche avec {app} : cette page le remarque toute seule.",
   "connect.check.connected": "Connecté : {name}",
   "connect.check.called": "Connecté : {name} a appelé la mémoire",
-  "connect.check.connectedText": "Elle est dans {connections}.",
-  "connect.check.connections": "Connexions",
+  "connect.check.connectedText": "Vous le trouvez dans {connections}.",
+  "connect.check.connections": "Assistants",
   "connect.check.stopped": "Je ne vois pas encore la connexion",
   "connect.check.stoppedText": "J'ai arrêté de vérifier au bout de 10 minutes. Si vous avez terminé les étapes, vérifiez de nouveau.",
   "connect.check.again": "Vérifier de nouveau",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "Créer un jeton",
-  "connect.token.text": "Son nom est déjà rempli : vous le verrez dans Connexions et dans les modifications qu'il enregistre.",
+  "connect.token.text": "Son nom est déjà rempli : vous le verrez dans Assistants et dans les modifications qu'il enregistre.",
   "connect.token.nameLabel": "Nom du jeton",
   "connect.token.create": "Créer le jeton",
-  "connect.token.created": "Jeton « {name} » créé : il est dans Connexions.",
+  "connect.token.created": "Jeton « {name} » créé : il est dans Assistants.",
   "connect.token.failed": "Le jeton n'a pas été créé : {error}",
   "connect.token.onlyNow": "Vous ne voyez le jeton que maintenant : copiez-le.",
   "connect.token.noteLead": "Le jeton ouvre votre mémoire à quiconque le lit.",
   "connect.token.note":
-    "Dans l'agent, l'agent et tout ce qu'il exécute peuvent le lire : ne lui donnez que l'accès nécessaire (Accès, dans Connexions) et révoquez-le au moindre doute.",
+    "Dans l'agent, l'agent et tout ce qu'il exécute peuvent le lire : ne lui donnez que l'accès nécessaire (sur sa page, dans Assistants) et déconnectez-le au moindre doute.",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "Ajouter la mémoire à AGENTS.md",
@@ -206,7 +206,7 @@ export const connectFr: Record<keyof typeof connectIt, string> = {
   "connect.cloud.desc": "Pour les agents qui travaillent sans navigateur, comme les agents cloud de Cursor : ils se connectent avec un jeton que vous créez ici.",
   "connect.cloud.agent": "l'agent",
   "connect.cloud.tokenName": "Agent cloud",
-  "connect.cloud.tokenText": "Donnez-lui le nom de l'agent ou du projet : vous verrez ce nom dans Connexions et dans les modifications qu'il enregistre.",
+  "connect.cloud.tokenText": "Donnez-lui le nom de l'agent ou du projet : vous verrez ce nom dans Assistants et dans les modifications qu'il enregistre.",
   "connect.cloud.step2": "Donnez le jeton à l'agent",
   "connect.cloud.step2Text":
     "Si l'app a des secrets réseau, ajoutez-en un de type Bearer pour {host} ; sinon, créez la variable {variable}. Laissez l'agent joindre votre serveur, requêtes POST comprises.",

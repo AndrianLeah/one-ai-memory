@@ -4,9 +4,9 @@ import type { connectIt } from "./connect.it.ts";
 export const connectZh: Record<keyof typeof connectIt, string> = {
   // ---- page "Connect an assistant" ----
   "connect.title": "连接助手",
-  "connect.lede": "选择你用的应用，我来设置连接。你只需允许访问并用 GitHub 登录。",
-  "connect.back": "连接",
-  "connect.backLabel": "返回“连接”",
+  "connect.lede": "选择你使用的应用，连接由我来准备。",
+  "connect.back": "助手",
+  "connect.backLabel": "返回“助手”",
 
   // ---- picker ----
   "connect.listLabel": "可连接的应用",
@@ -18,7 +18,7 @@ export const connectZh: Record<keyof typeof connectIt, string> = {
   "connect.effort.click": "一键完成",
   "connect.effort.command": "一条命令",
   "connect.effort.steps": "几个步骤",
-  "connect.placesLabel": "你在哪里使用{app}",
+  "connect.placesLabel": "{app} 的应用",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "复制",
@@ -58,22 +58,21 @@ export const connectZh: Record<keyof typeof connectIt, string> = {
   "connect.check.connected": "已连接：{name}",
   "connect.check.called": "已连接：{name}调用了记忆",
   "connect.check.connectedText": "它在{connections}中。",
-  "connect.check.connections": "连接",
+  "connect.check.connections": "助手",
   "connect.check.stopped": "还没有看到连接",
   "connect.check.stoppedText": "10分钟后我停止了检查。如果你已完成这些步骤，请再检查一次。",
   "connect.check.again": "再检查一次",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "创建令牌",
-  "connect.token.text": "名称已填好：你会在“连接”和它保存的更改中看到它。",
+  "connect.token.text": "名称已填好：你会在“助手”和它保存的更改中看到它。",
   "connect.token.nameLabel": "令牌名称",
   "connect.token.create": "创建令牌",
-  "connect.token.created": "令牌“{name}”已创建：它在“连接”中。",
+  "connect.token.created": "令牌“{name}”已创建：它在“助手”中。",
   "connect.token.failed": "令牌未能创建：{error}",
   "connect.token.onlyNow": "令牌只在此刻显示：请复制它。",
   "connect.token.noteLead": "谁拿到令牌，谁就能打开你的记忆。",
-  "connect.token.note":
-    "智能体以及它运行的任何程序都能读到令牌：只给它所需的权限（在“连接”的“权限”中），有疑问就撤销它。",
+  "connect.token.note": "智能体以及它运行的任何程序都能读到令牌：只给它所需的权限（在“助手”中它自己的页面上），有疑问就断开它。",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "把记忆添加到 AGENTS.md",
@@ -206,7 +205,7 @@ export const connectZh: Record<keyof typeof connectIt, string> = {
   "connect.cloud.desc": "适用于无需浏览器的智能体，比如 Cursor 的云端智能体：它们用你在这里创建的令牌连接。",
   "connect.cloud.agent": "智能体",
   "connect.cloud.tokenName": "云端智能体",
-  "connect.cloud.tokenText": "用智能体或项目的名称来命名：你会在“连接”和它保存的更改中看到这个名称。",
+  "connect.cloud.tokenText": "用智能体或项目的名称来命名：你会在“助手”和它保存的更改中看到这个名称。",
   "connect.cloud.step2": "把令牌交给智能体",
   "connect.cloud.step2Text":
     "如果应用有网络密钥，为 {host} 添加一个 Bearer 类型的；否则创建变量 {variable}。让智能体能访问你的服务器，包括 POST 请求。",

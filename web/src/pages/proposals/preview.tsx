@@ -1,6 +1,7 @@
 /** How the note will look: the section the line is in, or goes in, with what the proposal does to it. */
 
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { Halves } from "../../components/changes.tsx";
 import type { PendingProposal } from "../../api/index.ts";
 import { tn, useT } from "../../i18n/index.ts";
 import type { ProposalView } from "../../memory/proposal.ts";
@@ -20,13 +21,13 @@ function PreviewLine({ n, text, mark }: { n: number | null; text: string; mark?:
 export function Preview({
   proposal,
   view,
-  added,
+  wording,
   onGroup,
 }: {
   proposal: PendingProposal;
   view: ProposalView;
   /** The new line, as the card shows or edits it. */
-  added: ReactNode;
+  wording: ReactNode;
   onGroup: (group: string | null) => void;
 }) {
   const t = useT();
@@ -51,19 +52,21 @@ export function Preview({
           </select>
         </label>
       )}
-      <ul className="preview-rules">
-        {items.map((item, i) =>
-          item.removed ? (
-            <Fragment key="match">
-              <PreviewLine n={item.n} text={item.text} mark="removed" />
-              {kind === "change" && added}
-            </Fragment>
-          ) : (
-            <PreviewLine key={i} n={item.n} text={item.text} />
-          ),
-        )}
-        {kind === "add" && added}
-      </ul>
+      {kind === "change" ? (
+        <Halves before={match?.text} titles={[t("app.proposals.now"), t("app.proposals.then")]} after={wording} />
+      ) : (
+        <ul className="preview-rules">
+          {items.map((item, i) => (
+            <PreviewLine key={i} n={item.n} text={item.text} mark={item.removed ? "removed" : undefined} />
+          ))}
+          {kind === "add" && (
+            <li className="preview-added">
+              <span aria-hidden>+</span>
+              {wording}
+            </li>
+          )}
+        </ul>
+      )}
       {under > 0 && <p className="muted small">{tn("app.proposals.under", under)}</p>}
       {kind === "add" && !proposal.groups.some((one) => one.path === group) && (
         <p className="muted small">{t("app.proposals.firstRule", { section: proposal.section })}</p>

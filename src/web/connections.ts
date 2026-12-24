@@ -1,4 +1,4 @@
-/** Connections: the assistants the owner connected, what each may do and see, and the tokens for cloud agents. */
+/** Assistants: the ones the owner connected, what each may do and see, and the tokens for cloud agents. */
 
 import { type Access, parseFolders, parseMode, saveAccess } from "../access.ts";
 import type { Connection } from "../api-types.ts";
@@ -13,7 +13,7 @@ import { memoryContextText } from "../tools/context.ts";
 import { activityOver, chatsOver, readUsage } from "../usage.ts";
 import type { Handlers, WebRequest } from "./request.ts";
 
-/** How far back Connections looks. */
+/** How far back Assistants looks. */
 const DAYS = 14;
 
 const gone = () => new HttpError(404, "connectionGone");

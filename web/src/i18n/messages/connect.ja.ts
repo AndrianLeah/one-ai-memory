@@ -4,9 +4,9 @@ import type { connectIt } from "./connect.it.ts";
 export const connectJa: Record<keyof typeof connectIt, string> = {
   // ---- page "Connect an assistant" ----
   "connect.title": "アシスタントを接続",
-  "connect.lede": "お使いのアプリを選べば、接続の準備はこちらで行います。あなたの作業は、アクセスを許可して GitHub でサインインするだけです。",
-  "connect.back": "接続",
-  "connect.backLabel": "接続に戻る",
+  "connect.lede": "使うアプリを選んでください。接続の準備はこちらでします。",
+  "connect.back": "アシスタント",
+  "connect.backLabel": "アシスタントに戻る",
 
   // ---- picker ----
   "connect.listLabel": "接続できるアプリ",
@@ -18,7 +18,7 @@ export const connectJa: Record<keyof typeof connectIt, string> = {
   "connect.effort.click": "ワンクリック",
   "connect.effort.command": "コマンド1つ",
   "connect.effort.steps": "数ステップ",
-  "connect.placesLabel": "{app}を使う場所",
+  "connect.placesLabel": "{app}のアプリ",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "コピー",
@@ -58,22 +58,21 @@ export const connectJa: Record<keyof typeof connectIt, string> = {
   "connect.check.connected": "接続しました：{name}",
   "connect.check.called": "接続しました：{name}がメモリを呼び出しました",
   "connect.check.connectedText": "{connections}にあります。",
-  "connect.check.connections": "接続",
+  "connect.check.connections": "アシスタント",
   "connect.check.stopped": "まだ接続が見つかりません",
   "connect.check.stoppedText": "10分たったので確認をやめました。手順を終えているなら、もう一度確認してください。",
   "connect.check.again": "もう一度確認",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "トークンを作成",
-  "connect.token.text": "名前は入力済みです。「接続」と、保存される変更に表示されます。",
+  "connect.token.text": "名前は入力済みです。「アシスタント」と、保存される変更に表示されます。",
   "connect.token.nameLabel": "トークンの名前",
   "connect.token.create": "トークンを作成",
-  "connect.token.created": "トークン「{name}」を作成しました。「接続」にあります。",
+  "connect.token.created": "トークン「{name}」を作成しました。「アシスタント」にあります。",
   "connect.token.failed": "トークンを作成できませんでした：{error}",
   "connect.token.onlyNow": "トークンが表示されるのは今だけです。コピーしてください。",
   "connect.token.noteLead": "トークンがあれば、読んだ人は誰でもあなたのメモリを開けます。",
-  "connect.token.note":
-    "エージェントと、そこで実行されるものはすべてトークンを読めます。必要なアクセス権だけを与え（「接続」のアクセス権）、疑わしいときは解除してください。",
+  "connect.token.note": "エージェントと、そこで実行されるものはすべてトークンを読めます。必要なアクセス権だけを与え（「アシスタント」のそのページで）、疑わしいときは切断してください。",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "メモリを AGENTS.md に追加",
@@ -206,7 +205,7 @@ export const connectJa: Record<keyof typeof connectIt, string> = {
   "connect.cloud.desc": "Cursor のクラウドエージェントのように、ブラウザなしで動くエージェント向けです。ここで作成するトークンで接続します。",
   "connect.cloud.agent": "エージェント",
   "connect.cloud.tokenName": "クラウドエージェント",
-  "connect.cloud.tokenText": "エージェントやプロジェクトにちなんだ名前を付けてください。「接続」と、保存される変更にその名前が表示されます。",
+  "connect.cloud.tokenText": "エージェントやプロジェクトにちなんだ名前を付けてください。「アシスタント」と、保存される変更にその名前が表示されます。",
   "connect.cloud.step2": "エージェントにトークンを渡す",
   "connect.cloud.step2Text":
     "アプリにネットワークシークレットがあれば、{host} 用の Bearer を追加します。なければ変数 {variable} を作成してください。エージェントがあなたのサーバーに、POST リクエストを含めて接続できるようにします。",

@@ -1,7 +1,7 @@
 /*
- * Design tokens, exported from design/one-ai-memory-ui.figcraft: colours from the "Tema"
- * variables (modes Chiaro and Scuro), sizes and durations from "Misure", type from the text
- * styles. Change them there first, then here. No value outside these scales in the styles.
+ * Design tokens, exported from the design files in design/ (the app: page "Fondamenta" of
+ * one-ai-memory-ui.figcraft): colours in the modes Chiaro and Scuro, sizes, durations and
+ * text styles. Change them there first, then here. No value outside these scales in the styles.
  */
 
 :root {
@@ -15,8 +15,11 @@
   --type-page: 400 44px/52px var(--font-serif); /* Serif/44 Titolo pagina, -2% */
   --type-section: 400 26px/32px var(--font-serif); /* Serif/26 Titolo sezione, -1% */
   --type-panel: 500 20px/28px var(--font-serif); /* Serif/20 Titolo pannello */
+  --type-lede: 400 20px/28px var(--font-serif); /* Serif/20 Frase d'apertura */
   --type-summary: italic 400 20px/28px var(--font-serif); /* Serif/20 Sommario */
-  --type-body: 400 16px/26px var(--font-ui); /* Sans/16 Corpo */
+  --type-body: 400 16px/26px var(--font-ui); /* Sans/16 Corpo: the notes */
+  --type-text: 400 16px/24px var(--font-ui); /* Sans/16 Testo: the pages */
+  --type-text-strong: 500 16px/24px var(--font-ui); /* Sans/16 Testo forte: buttons, names of settings */
   --type-ui: 400 14px/20px var(--font-ui); /* Sans/14 Interfaccia */
   --type-ui-strong: 500 14px/20px var(--font-ui); /* Sans/14 Interfaccia forte */
   --type-note: 400 13px/18px var(--font-ui); /* Sans/13 Nota */
@@ -47,12 +50,15 @@
 
   /* Sizes. */
   --size-icon: 16px;
-  --size-control-small: 32px;
-  --size-control: 36px;
+  --size-tick: 20px; /* the box of a step */
+  --size-control-small: 40px; /* in the bars */
+  --size-control: 44px; /* everywhere else: a finger's width */
   --size-bar: 64px;
+  --size-drawing: 72px; /* an engraving beside a title */
   --column-library: 280px;
   --column-margin: 296px;
   --column-text: 680px;
+  --column-page: 1040px;
   --column-site: 1120px;
 
   /* Motion. */
@@ -70,7 +76,8 @@
   --surface-sunken: #ebe5d8;
   --surface-hover: rgb(27 26 23 / 0.039);
   --line-hairline: rgb(11 11 12 / 0.078);
-  --line-strong: rgb(11 11 12 / 0.149);
+  --line-strong: rgb(11 11 12 / 0.2);
+  --line-frame: #0b0b0c; /* around the one thing to do on a page */
   --text-primary: #0b0b0c;
   --text-secondary: #4d4940;
   --text-tertiary: #69645a;
@@ -78,6 +85,10 @@
   --accent-soft: #e4e6f8;
   --accent-text: #3c46a6;
   --on-accent: #ffffff;
+  --chosen: #6875e8; /* what is on or picked: switches, choices, counts */
+  --on-chosen: #0b0b0c;
+  --button: #0b0b0c; /* a page's main button */
+  --on-button: #fcfaf5;
   --ai-claude: #d97757;
   --ai-chatgpt: #12a37f;
   --ai-gemini: #4f7df3;
@@ -100,19 +111,24 @@
     color-scheme: dark;
     --bg-canvas: #111114;
     --surface-panel: #18181d;
-    --surface-paper: #141418;
-    --surface-raised: #1e1e24;
-    --surface-sunken: #1b1b21;
+    --surface-paper: #1b1b21;
+    --surface-raised: #232329;
+    --surface-sunken: #2a2a31;
     --surface-hover: rgb(255 255 255 / 0.051);
     --line-hairline: rgb(239 233 220 / 0.090);
-    --line-strong: rgb(239 233 220 / 0.169);
+    --line-strong: rgb(239 233 220 / 0.24);
+    --line-frame: #bcb5a7;
     --text-primary: #efe9dc;
     --text-secondary: #bcb5a7;
-    --text-tertiary: #958f82;
+    --text-tertiary: #a39c8e;
     --accent: #8e99f4;
     --accent-soft: #23264b;
     --accent-text: #b7beff;
     --on-accent: #0b0b0c;
+    --chosen: #8e99f4;
+    --on-chosen: #0b0b0c;
+    --button: #efe9dc;
+    --on-button: #0b0b0c;
     --ai-claude: #ec9374;
     --ai-chatgpt: #43cba2;
     --ai-gemini: #86a6ff;
@@ -131,19 +147,24 @@
   color-scheme: dark;
   --bg-canvas: #111114;
   --surface-panel: #18181d;
-  --surface-paper: #141418;
-  --surface-raised: #1e1e24;
-  --surface-sunken: #1b1b21;
+  --surface-paper: #1b1b21;
+  --surface-raised: #232329;
+  --surface-sunken: #2a2a31;
   --surface-hover: rgb(255 255 255 / 0.051);
   --line-hairline: rgb(239 233 220 / 0.090);
-  --line-strong: rgb(239 233 220 / 0.169);
+  --line-strong: rgb(239 233 220 / 0.24);
+  --line-frame: #bcb5a7;
   --text-primary: #efe9dc;
   --text-secondary: #bcb5a7;
-  --text-tertiary: #958f82;
+  --text-tertiary: #a39c8e;
   --accent: #8e99f4;
   --accent-soft: #23264b;
   --accent-text: #b7beff;
   --on-accent: #0b0b0c;
+  --chosen: #8e99f4;
+  --on-chosen: #0b0b0c;
+  --button: #efe9dc;
+  --on-button: #0b0b0c;
   --ai-claude: #ec9374;
   --ai-chatgpt: #43cba2;
   --ai-gemini: #86a6ff;

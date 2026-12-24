@@ -154,6 +154,6 @@ export const setupEn: Record<keyof typeof setupIt, string> = {
   // ---- step 4: connect the assistants
   "setup.connect.title": "Connect your assistants",
   "setup.connect.lede":
-    "Your memory is ready. Pick an assistant and follow the steps: once per assistant is enough, and you can add more later from Connections.",
+    "Your memory is ready. Pick an assistant and follow the steps: once per assistant is enough, and you can add more later from Assistants.",
   "setup.connect.finish": "Done, open my memory",
 };

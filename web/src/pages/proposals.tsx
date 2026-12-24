@@ -26,17 +26,22 @@ export function ProposalsPage() {
   const month = monthOf(thisMonth) ?? thisMonth;
 
   return (
-    <div className="page-narrow">
+    <div className="page-wide">
       <header className="page-head">
         <div>
           <h1>{t("app.title.proposals")}</h1>
           <p className="page-lede">{t("app.proposals.lede")}</p>
         </div>
-        <span className="page-head-actions">
-          <Button kind="secondary" onClick={() => setImporting(true)}>
-            {t("app.import.open")}
-          </Button>
+        <Button kind="secondary" onClick={() => setImporting(true)}>
+          {t("app.import.open")}
+        </Button>
+      </header>
+      <ImportDialog open={importing} onClose={() => setImporting(false)} onDone={() => setTab("pending")} />
+
+      <div className="two-columns">
+        <div>
           <Segmented<Tab>
+            kind="tabs"
             label={t("app.proposals.status")}
             value={tab}
             onChange={setTab}
@@ -53,12 +58,6 @@ export function ProposalsPage() {
               { value: "discarded", label: t("app.proposals.tab.discarded") },
             ]}
           />
-        </span>
-      </header>
-      <ImportDialog open={importing} onClose={() => setImporting(false)} onDone={() => setTab("pending")} />
-
-      <div className="two-columns">
-        <div className="stack">
           {proposals.error && <ErrorNote error={proposals.error} onRetry={proposals.reload} />}
           {!data && !proposals.error && <Loading />}
           {data && tab === "pending" && <PendingList pending={data.pending} proposalsFile={data.proposalsFile} />}
@@ -93,7 +92,7 @@ export function ProposalsPage() {
           </section>
           {data && (
             <div className="stat-row">
-              <div className="stat stat-accent">
+              <div className="stat">
                 <span className="stat-value">{approvedThisMonth}</span>
                 <span className="stat-label">{t("app.proposals.approvedIn", { month })}</span>
               </div>

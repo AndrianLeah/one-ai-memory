@@ -11,7 +11,7 @@ export function AssistantBadge(props: { name?: string | null; client?: string | 
     "--badge-ink": assistant.ink,
     width: size,
     height: size,
-    fontSize: Math.max(12, Math.min(13, Math.round(size * 0.42))),
+    fontSize: size < 40 ? 12 : 14,
   } as CSSProperties;
   return (
     <span className="badge" style={style} title={props.title ?? props.name ?? undefined} aria-hidden={props.title ? undefined : true}>

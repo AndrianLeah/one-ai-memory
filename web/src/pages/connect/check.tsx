@@ -3,12 +3,12 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Check as CheckKind, Client } from "../../clients.ts";
-import { Button, withNodes } from "../../components/ui.tsx";
+import { Button, Engraving, withNodes } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.ts";
 import { hrefOf, onLinkClick } from "../../router.ts";
 import { type CheckStatus, useConnectionCheck } from "./use-connection-check.ts";
 
-/** `inSetup`: the setup shows no other page until it is finished, so Connections is named there, not linked. */
+/** `inSetup`: the setup shows no other page until it is finished, so Assistants is named there, not linked. */
 export function ConnectionCheck({ client, kind, tokenId, inSetup }: { client: Client; kind: CheckKind; tokenId: string | null; inSetup: boolean }) {
   const t = useT();
   const [status, again] = useConnectionCheck(client, kind, tokenId);
@@ -59,7 +59,8 @@ export function CheckResult({
   }
 
   return (
-    <div className={`client-check client-check-${status.state}`}>
+    <div className="client-check">
+      <Engraving of="squirrel" />
       <div className="client-check-text" role="status">
         <p className="client-check-title">
           {mark}

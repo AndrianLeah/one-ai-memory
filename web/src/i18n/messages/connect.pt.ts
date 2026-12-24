@@ -4,9 +4,9 @@ import type { connectIt } from "./connect.it.ts";
 export const connectPt: Record<keyof typeof connectIt, string> = {
   // ---- page "Connect an assistant" ----
   "connect.title": "Conectar um assistente",
-  "connect.lede": "Escolha o app que você usa e eu preparo a conexão. Para você só resta permitir o acesso e entrar com o GitHub.",
-  "connect.back": "Conexões",
-  "connect.backLabel": "Voltar para Conexões",
+  "connect.lede": "Escolha o app que você usa. Eu preparo a conexão.",
+  "connect.back": "Assistentes",
+  "connect.backLabel": "Voltar para Assistentes",
 
   // ---- picker ----
   "connect.listLabel": "Apps para conectar",
@@ -18,7 +18,7 @@ export const connectPt: Record<keyof typeof connectIt, string> = {
   "connect.effort.click": "Um clique",
   "connect.effort.command": "Um comando",
   "connect.effort.steps": "Alguns passos",
-  "connect.placesLabel": "Onde você usa o {app}",
+  "connect.placesLabel": "Os apps de {app}",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "Copiar",
@@ -58,22 +58,22 @@ export const connectPt: Record<keyof typeof connectIt, string> = {
   "connect.check.connected": "Conectado: {name}",
   "connect.check.called": "Conectado: {name} chamou a memória",
   "connect.check.connectedText": "Está em {connections}.",
-  "connect.check.connections": "Conexões",
+  "connect.check.connections": "Assistentes",
   "connect.check.stopped": "Ainda não vejo a conexão",
   "connect.check.stoppedText": "Parei de verificar após 10 minutos. Se você já terminou os passos, verifique de novo.",
   "connect.check.again": "Verificar de novo",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "Criar um token",
-  "connect.token.text": "O nome já está preenchido: você o verá em Conexões e nas alterações que ele salvar.",
+  "connect.token.text": "O nome já está preenchido: você o verá em Assistentes e nas alterações que ele salvar.",
   "connect.token.nameLabel": "Nome do token",
   "connect.token.create": "Criar o token",
-  "connect.token.created": "Token “{name}” criado: está em Conexões.",
+  "connect.token.created": "Token “{name}” criado: está em Assistentes.",
   "connect.token.failed": "O token não foi criado: {error}",
   "connect.token.onlyNow": "Você só vê o token agora: copie-o.",
   "connect.token.noteLead": "O token abre sua memória para quem o ler.",
   "connect.token.note":
-    "No agente, o próprio agente e tudo o que ele executa podem lê-lo: dê só o acesso de que ele precisa (Acesso, em Conexões) e revogue-o se tiver dúvida.",
+    "No agente, o próprio agente e tudo o que ele executa podem lê-lo: dê só o acesso de que ele precisa (na página dele, em Assistentes) e desconecte-o se tiver dúvida.",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "Adicionar a memória ao AGENTS.md",
@@ -206,7 +206,7 @@ export const connectPt: Record<keyof typeof connectIt, string> = {
   "connect.cloud.desc": "Para agentes que funcionam sem navegador, como os agentes na nuvem do Cursor: eles se conectam com um token que você cria aqui.",
   "connect.cloud.agent": "o agente",
   "connect.cloud.tokenName": "Agente na nuvem",
-  "connect.cloud.tokenText": "Dê a ele o nome do agente ou do projeto: você verá o nome em Conexões e nas alterações que ele salvar.",
+  "connect.cloud.tokenText": "Dê a ele o nome do agente ou do projeto: você verá o nome em Assistentes e nas alterações que ele salvar.",
   "connect.cloud.step2": "Dê o token ao agente",
   "connect.cloud.step2Text":
     "Se o app tiver segredos de rede, adicione um Bearer para {host}; senão, crie a variável {variable}. Deixe o agente alcançar seu servidor, inclusive com requisições POST.",

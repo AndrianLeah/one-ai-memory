@@ -97,7 +97,7 @@ describe("the wizard's choices", () => {
     assert.match(html, new RegExp(`<option value="${LANGUAGES.at(-1)!.code}"[^>]*>${LANGUAGES.at(-1)!.name}</option>`));
   });
 
-  it("name Connections without linking to it in the last step: no other page can open yet", async () => {
+  it("name Assistants without linking to it in the last step: no other page can open yet", async () => {
     const { ClientPicker } = await page.load<typeof import("../web/src/pages/connect/picker.tsx")>("pages/connect/picker.tsx");
     const { props } = await draw(wizard("connect"));
     assert.equal(props({ component: ClientPicker }).inSetup, true);

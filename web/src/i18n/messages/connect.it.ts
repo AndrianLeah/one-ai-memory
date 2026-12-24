@@ -2,9 +2,9 @@
 export const connectIt = {
   // ---- page "Collega un assistente" ----
   "connect.title": "Collega un assistente",
-  "connect.lede": "Scegli l'app che usi: preparo io il collegamento. A te resta solo da consentire l'accesso ed entrare con GitHub.",
-  "connect.back": "Connessioni",
-  "connect.backLabel": "Torna a Connessioni",
+  "connect.lede": "Scegli l'app che usi. Il collegamento lo preparo io.",
+  "connect.back": "Assistenti",
+  "connect.backLabel": "Torna a Assistenti",
 
   // ---- picker ----
   "connect.listLabel": "App da collegare",
@@ -16,7 +16,7 @@ export const connectIt = {
   "connect.effort.click": "Un clic",
   "connect.effort.command": "Un comando",
   "connect.effort.steps": "Qualche passo",
-  "connect.placesLabel": "Dove usi {app}",
+  "connect.placesLabel": "Le app di {app}",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "Copia",
@@ -56,22 +56,22 @@ export const connectIt = {
   "connect.check.connected": "Collegato: {name}",
   "connect.check.called": "Collegato: {name} ha chiamato la memoria",
   "connect.check.connectedText": "Lo trovi in {connections}.",
-  "connect.check.connections": "Connessioni",
+  "connect.check.connections": "Assistenti",
   "connect.check.stopped": "Non vedo ancora il collegamento",
   "connect.check.stoppedText": "Ho smesso di controllare dopo 10 minuti. Se hai finito i passaggi, controlla di nuovo.",
   "connect.check.again": "Controlla di nuovo",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "Crea un token",
-  "connect.token.text": "Il nome è già scritto: lo vedrai in Connessioni e nelle modifiche che salva.",
+  "connect.token.text": "Il nome è già scritto: lo vedrai in Assistenti e nelle modifiche che salva.",
   "connect.token.nameLabel": "Nome del token",
   "connect.token.create": "Crea il token",
-  "connect.token.created": "Token «{name}» creato: lo trovi in Connessioni.",
+  "connect.token.created": "Token «{name}» creato: lo trovi in Assistenti.",
   "connect.token.failed": "Non ho creato il token: {error}",
   "connect.token.onlyNow": "Il token lo vedi solo ora: copialo adesso.",
   "connect.token.noteLead": "Il token apre la tua memoria a chi lo legge.",
   "connect.token.note":
-    "Nell'agente lo leggono l'agente e ciò che esegue: dagli solo l'accesso che serve (Accesso, in Connessioni) e revocalo se hai dubbi.",
+    "Nell'agente lo leggono l'agente e ciò che esegue: dagli solo l'accesso che serve (nella sua pagina, in Assistenti) e scollegalo se hai dubbi.",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "Aggiungi la memoria ad AGENTS.md",
@@ -209,7 +209,7 @@ export const connectIt = {
   "connect.cloud.desc": "Per gli agenti che lavorano senza browser, come gli agenti nel cloud di Cursor: si collegano con un token che crei qui.",
   "connect.cloud.agent": "l'agente",
   "connect.cloud.tokenName": "Agente nel cloud",
-  "connect.cloud.tokenText": "Dagli il nome dell'agente o del progetto: lo vedrai in Connessioni e nelle modifiche che salva.",
+  "connect.cloud.tokenText": "Dagli il nome dell'agente o del progetto: lo vedrai in Assistenti e nelle modifiche che salva.",
   "connect.cloud.step2": "Dai il token all'agente",
   "connect.cloud.step2Text":
     "Se l'app ha i segreti di rete, aggiungine uno di tipo Bearer per {host}; altrimenti crea la variabile {variable}. Lascia raggiungere il tuo server, richieste POST comprese.",

@@ -6,7 +6,7 @@ A plugin that makes Claude Code use your [One AI Memory](https://github.com/Andr
 - **When the conversation gets compacted**, the summary keeps the memory's rules, and Claude reads them again if they're gone.
 - **After a commit**, if Claude saved nothing to the memory since, it stops once to save where the project stands, the next steps, decisions and lessons, or to say there's nothing worth keeping. At most once every half hour.
 
-It adds only these reminders: it has no server of its own and calls no model. Claude Code uses the connection to One AI Memory it already has, so connect it first (Connections → Connect an assistant → Claude Code, or Claude on the same account). It needs Node.js 18 or newer.
+It adds only these reminders: it has no server of its own and calls no model. Claude Code uses the connection to One AI Memory it already has, so connect it first (Assistants → Connect an assistant → Claude Code, or Claude on the same account). It needs Node.js 18 or newer.
 
 ## Install
 

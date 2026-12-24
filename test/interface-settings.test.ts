@@ -41,15 +41,15 @@ const changes = () => page.asked().filter((asked) => asked.route === "PUT /api/s
 describe("a control of Settings", () => {
   it("changes its own setting only: the others may have changed on another device since the page read them", async () => {
     const { props } = await open();
-    props({ role: "switch", "aria-label": "Block sensitive data" }).onClick();
+    props({ role: "switch", "aria-label": "Keep out passwords and cards" }).onClick();
     await settled();
     assert.deepEqual(changes(), [{ blockSensitive: false }]);
 
-    props({ role: "switch", "aria-label": "Search by meaning" }).onClick();
+    props({ role: "switch", "aria-label": "Find with other words too" }).onClick();
     await settled();
     assert.deepEqual(changes(), [{ semanticSearch: false }]);
 
-    props({ role: "radio", children: "Refuse" }).onClick();
+    props({ role: "radio", children: "Block it" }).onClick();
     await settled();
     assert.deepEqual(changes(), [{ noteSizeMode: "refuse" }]);
   });
@@ -65,14 +65,26 @@ describe("a control of Settings", () => {
   it("shows what the server saved, at once", async () => {
     const { props } = await open();
     page.answer(() => ({ protectedPaths: ["context.md", "private/", "rules/"], blockSensitive: false, semanticSearch: true, noteSizeLimit: 16 * 1024, noteSizeMode: "warn" }));
-    props({ role: "switch", "aria-label": "Block sensitive data" }).onClick();
+    props({ role: "switch", "aria-label": "Keep out passwords and cards" }).onClick();
     await settled();
     assert.deepEqual(page.asked().map((asked) => asked.route), ["PUT /api/settings"]);
     const { SettingsPage } = await page.load<typeof import("../web/src/pages/settings.tsx")>("pages/settings.tsx");
     const now = page.draw(createElement(SettingsPage));
-    assert.equal(now.props({ role: "switch", "aria-label": "Block sensitive data" })["aria-checked"], false);
+    assert.equal(now.props({ role: "switch", "aria-label": "Keep out passwords and cards" })["aria-checked"], false);
     assert.match(now.html, /rules\//, "a path protected from another device meanwhile");
     assert.match(now.html, /me\/memory/, "the rest of the page stays");
+  });
+});
+
+describe("the access to GitHub", () => {
+  it("opens Settings only when its end is near or past, and only for a personal token", async () => {
+    const { accessEnd } = await page.load<typeof import("../web/src/pages/settings/where.tsx")>("pages/settings/where.tsx");
+    const inDays = (days: number) => new Date(Date.now() + days * 86_400_000 + 3_600_000).toISOString();
+    const days = (tokenExpiresAt: string | null, access: Settings["access"] = { kind: "token" }) => accessEnd({ ...SETTINGS, access, tokenExpiresAt })?.days ?? null;
+    assert.equal(days(null), null);
+    assert.equal(days(inDays(40)), null);
+    assert.ok(days(inDays(5))! >= 5);
+    assert.ok(days(inDays(-3))! <= 0, "past");
   });
 });
 
@@ -160,7 +172,7 @@ describe("a status of the index that changes while a step is on its way", () => 
 
 describe("how to add a language", () => {
   it("names the file that holds the list of languages", async () => {
-    const { AddLanguageDialog } = await page.load<typeof import("../web/src/pages/settings/appearance-card.tsx")>("pages/settings/appearance-card.tsx");
+    const { AddLanguageDialog } = await page.load<typeof import("../web/src/pages/settings/appearance.tsx")>("pages/settings/appearance.tsx");
     const { html } = page.draw(createElement(AddLanguageDialog, { open: true, onClose: () => undefined }));
     const file = /web\/src\/i18n\/\w+\.ts/.exec(html)?.[0];
     assert.ok(file, "a file is named");

@@ -40,6 +40,12 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 export const groupName = (group: Group): string => (isFolder(group) ? capitalize(group.slice("folder:".length)) : t(GROUP_NAMES[group]));
 
+/** How many notes there are and when one last changed: "8 note · aggiornata 2 ore fa". */
+export function notesLine(files: readonly MemoryEntry[]): string {
+  const last = files.reduce<string | null>((latest, { updated }) => (updated && (!latest || updated > latest) ? updated : latest), null);
+  return [tn("app.library.notes", files.length), last && t("app.library.updated", { when: ago(last) })].filter(Boolean).join(" · ");
+}
+
 /** A note's name as the library shows it ("December journal"). */
 export const libraryTitle = (file: MemoryEntry, proposalsFile: string): string => describeNote(file, 0, proposalsFile).title;
 
@@ -101,12 +107,6 @@ export function describeNote(file: MemoryEntry, proposals: number, proposalsFile
     kind: folder ? capitalize(folder) : t("app.memory.note"),
     group: folder && !PROJECT_FOLDERS.includes(`${folder}/`) ? `folder:${folder}` : "other",
   };
-}
-
-/** Two letters tell projects apart where one ("O" for onpage-ui, One AI Memory…) did not. */
-export function initials(title: string): string {
-  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return (words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0] ?? "?").slice(0, 2)).toUpperCase();
 }
 
 /** The fixed groups first, then the owner's folders by name, then the other notes and the archive. */

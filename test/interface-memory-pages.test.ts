@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { HealthIssue } from "../src/api-types.ts";
 import { LAYOUTS, MEMORY_LANGS } from "../src/layouts.ts";
-import { appEn } from "../web/src/i18n/messages/app.en.ts";
 import { fileName, folderOf, foldersOf, newNotePath, startingText } from "../web/src/memory/new-note.ts";
 import { itemInView, outlineOf, sectionRead } from "../web/src/memory/outline.ts";
 import { contextBudget, issueText, lastVisit } from "../web/src/memory/today.ts";
@@ -91,7 +90,7 @@ describe("Today", () => {
     assert.equal(lastVisit(storage, back + HOUR / 2), "2026-12-20T09:30:00.000Z", "it stays put while you work");
   });
 
-  it("says each thing that needs care, with the note's name", () => {
+  it("says each thing to tidy up, in words that stand under the note's name", () => {
     const issues: HealthIssue[] = [
       { kind: "contextLarge", path: "context.md", percent: 90 },
       { kind: "indexFull", count: 300, limit: 250 },
@@ -101,17 +100,13 @@ describe("Today", () => {
       { kind: "untitled", path: "a.md", count: 2 },
       { kind: "brokenLink", path: "a.md", target: "b.md" },
     ];
-    const texts = issues.map((issue) => issueText(issue, (path) => `«${path}»`));
+    const texts = issues.map((issue) => issueText(issue));
     assert.equal(new Set(texts).size, issues.length);
-    for (const [i, text] of texts.entries()) {
-      assert.doesNotMatch(text, /[{}]/);
-      if (i > 1) assert.match(text, /«a\.md»/);
-    }
+    for (const text of texts) assert.doesNotMatch(text, /[{}]|a\.md/);
   });
 
-  it("gives the size of what a chat starts from in round numbers", () => {
-    const { tokens, size } = contextBudget(20_480);
-    assert.deepEqual([tokens, size], ["5,100", "20"]);
-    assert.match(appEn["app.today.budget"], /\{size\} KB.*\{tokens\}/);
+  it("gives the size of what a chat starts from in round numbers, and in pages", () => {
+    assert.match(contextBudget(20_480), /about 20 KB .* 10 pages\./);
+    assert.match(contextBudget(900), /about 1 KB .* 1 page\./);
   });
 });

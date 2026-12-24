@@ -30,7 +30,7 @@ export interface TokenRecord {
   renewedAt: string;
 }
 
-/** The list Connections reads (the record holds the rest). */
+/** The list Assistants reads (the record holds the rest). */
 interface TokenEntry {
   connectionId: string;
   hash: string;
@@ -68,7 +68,7 @@ export async function findToken(kv: CacheKV, token: string): Promise<TokenRecord
   const hash = await hashToken(token);
   const [value, list] = await Promise.all([readStored(kv, recordKey(hash)), readStored(kv, LIST_KEY)]);
   const record = recordOf(value);
-  // The list is what Connections shows and what Revoke rewrites: a record it doesn't hold
+  // The list is what Assistants shows and what Disconnect rewrites: a record it doesn't hold
   // (one a location still caches after a revoke, or one lost when two writes raced) never
   // works, so no token works unseen, and a renewal never brings a revoked one back.
   const listed = Array.isArray(list) && list.some((entry) => (entry as Partial<TokenEntry> | null)?.hash === hash);

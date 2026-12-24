@@ -153,7 +153,6 @@ export const setupZh: Record<keyof typeof setupIt, string> = {
 
   // ---- step 4: connect the assistants
   "setup.connect.title": "连接你的助手",
-  "setup.connect.lede":
-    "你的记忆已就绪。选一个助手并按步骤操作：每个助手只需做一次，之后你还可以在“连接”中添加更多。",
+  "setup.connect.lede": "你的记忆已就绪。选一个助手并按步骤操作：每个助手只需做一次，之后你还可以在“助手”中添加更多。",
   "setup.connect.finish": "完成，打开我的记忆",
 };

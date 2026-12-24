@@ -2,7 +2,7 @@
 
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { type MouseEvent, type ReactNode, useId, useState } from "react";
-import { type Client, type ClientId, clientDescription, clientSubtitle, type Copy, placesOf, type Step, type Text } from "../../clients.ts";
+import { appsOf, type Client, type ClientId, clientDescription, clientSubtitle, type Copy, type Step, type Text } from "../../clients.ts";
 import { Snippet } from "../../components/snippet.tsx";
 import { NewTabLink, withNodes } from "../../components/ui.tsx";
 import { useT } from "../../i18n/index.ts";
@@ -25,35 +25,36 @@ export function GuideView({
   const titleId = useId();
   const [token, setToken] = useState<CreatedToken | null>(null);
   const guide = client.guide(mcpUrl, t);
-  const places = placesOf(client);
+  const apps = appsOf(client.group);
 
   return (
-    <section className="card client-detail" aria-labelledby={titleId}>
+    <section className="client-detail" aria-labelledby={titleId}>
+      <nav className="client-places" aria-label={t(`connect.group.${client.group}`)}>
+        {apps.map((app) => (
+          <a
+            key={app.id}
+            href={`#${app.id}`}
+            className={app.id === client.id ? "active" : undefined}
+            aria-current={app.id === client.id ? "page" : undefined}
+            onClick={(event) => onPlace(event, app.id)}
+          >
+            {app.name(t)}
+          </a>
+        ))}
+      </nav>
       <header className="client-head">
-        <ClientAvatar client={client} size={32} />
+        <ClientAvatar client={client} size={40} />
         <div>
           <h2 id={titleId} className="client-name">
             {client.name(t)}
           </h2>
           <p className="client-desc">{clientDescription(client, t)}</p>
+          {/* How much it takes, and where it runs. */}
+          <p className="client-effort">
+            {t(`connect.effort.${client.effort}`)} · {clientSubtitle(client, t)}
+          </p>
         </div>
       </header>
-
-      {places.length > 0 && (
-        <nav className="client-places" aria-label={t("connect.placesLabel", { app: t(`connect.group.${client.group}`) })}>
-          {places.map((place) => (
-            <a
-              key={place.id}
-              href={`#${place.id}`}
-              className={place.id === client.id ? "active" : undefined}
-              aria-current={place.id === client.id ? "page" : undefined}
-              onClick={(event) => onPlace(event, place.id)}
-            >
-              {clientSubtitle(place, t)}
-            </a>
-          ))}
-        </nav>
-      )}
 
       <ol className="client-steps" role="list">
         {guide.steps.map((step, i) => (

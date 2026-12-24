@@ -4,9 +4,9 @@ import type { connectIt } from "./connect.it.ts";
 export const connectKo: Record<keyof typeof connectIt, string> = {
   // ---- page "Connect an assistant" ----
   "connect.title": "어시스턴트 연결",
-  "connect.lede": "사용하는 앱을 고르면 연결을 설정해 드려요. 남은 일은 접근을 허용하고 GitHub로 로그인하는 것뿐이에요.",
-  "connect.back": "연결",
-  "connect.backLabel": "연결로 돌아가기",
+  "connect.lede": "사용하는 앱을 고르세요. 연결은 제가 준비할게요.",
+  "connect.back": "어시스턴트",
+  "connect.backLabel": "어시스턴트로 돌아가기",
 
   // ---- picker ----
   "connect.listLabel": "연결할 앱",
@@ -18,7 +18,7 @@ export const connectKo: Record<keyof typeof connectIt, string> = {
   "connect.effort.click": "클릭 한 번",
   "connect.effort.command": "명령어 하나",
   "connect.effort.steps": "몇 단계",
-  "connect.placesLabel": "{app}을(를) 쓰는 곳",
+  "connect.placesLabel": "{app} 앱",
 
   // ---- shared pieces of the instructions ----
   "connect.copy": "복사",
@@ -58,22 +58,21 @@ export const connectKo: Record<keyof typeof connectIt, string> = {
   "connect.check.connected": "연결됨: {name}",
   "connect.check.called": "연결됨: {name}이(가) 메모리를 호출했어요",
   "connect.check.connectedText": "{connections}에 있어요.",
-  "connect.check.connections": "연결",
+  "connect.check.connections": "어시스턴트",
   "connect.check.stopped": "아직 연결이 보이지 않아요",
   "connect.check.stoppedText": "10분이 지나 확인을 멈췄어요. 단계를 모두 마쳤다면 다시 확인하세요.",
   "connect.check.again": "다시 확인",
 
   // ---- tokens, for agents that work without a browser ----
   "connect.token.title": "토큰 만들기",
-  "connect.token.text": "이름이 이미 채워져 있어요. 연결 화면과 저장되는 변경 기록에 이 이름이 보여요.",
+  "connect.token.text": "이름이 이미 채워져 있어요. 어시스턴트 화면과 저장되는 변경 기록에 이 이름이 보여요.",
   "connect.token.nameLabel": "토큰 이름",
   "connect.token.create": "토큰 만들기",
-  "connect.token.created": "토큰 “{name}”을(를) 만들었어요. 연결 화면에 있어요.",
+  "connect.token.created": "토큰 “{name}”을(를) 만들었어요. 어시스턴트 화면에 있어요.",
   "connect.token.failed": "토큰을 만들지 못했어요: {error}",
   "connect.token.onlyNow": "토큰은 지금만 볼 수 있어요. 복사해 두세요.",
   "connect.token.noteLead": "토큰을 읽는 사람은 누구나 내 메모리를 열 수 있어요.",
-  "connect.token.note":
-    "에이전트와 에이전트가 실행하는 모든 것이 토큰을 읽을 수 있어요. 필요한 접근 권한만 주고(연결 화면의 접근 권한), 의심스러우면 연결을 해제하세요.",
+  "connect.token.note": "에이전트와 에이전트가 실행하는 모든 것이 토큰을 읽을 수 있어요. 필요한 접근 권한만 주고(어시스턴트 화면의 해당 페이지에서), 의심스러우면 연결을 해제하세요.",
 
   // ---- the AGENTS.md step of the cloud guides ----
   "connect.agents.title": "AGENTS.md에 메모리 추가",
@@ -206,7 +205,7 @@ export const connectKo: Record<keyof typeof connectIt, string> = {
   "connect.cloud.desc": "Cursor의 클라우드 에이전트처럼 브라우저 없이 작동하는 에이전트용이에요. 여기서 만든 토큰으로 연결해요.",
   "connect.cloud.agent": "에이전트",
   "connect.cloud.tokenName": "클라우드 에이전트",
-  "connect.cloud.tokenText": "에이전트나 프로젝트 이름으로 지으세요. 연결 화면과 저장되는 변경 기록에 이 이름이 보여요.",
+  "connect.cloud.tokenText": "에이전트나 프로젝트 이름으로 지으세요. 어시스턴트 화면과 저장되는 변경 기록에 이 이름이 보여요.",
   "connect.cloud.step2": "에이전트에 토큰 주기",
   "connect.cloud.step2Text":
     "앱에 네트워크 시크릿이 있다면 {host}용 Bearer 시크릿을 추가하고, 없다면 변수 {variable}을(를) 만드세요. 에이전트가 POST 요청을 포함해 내 서버에 접근할 수 있게 하세요.",

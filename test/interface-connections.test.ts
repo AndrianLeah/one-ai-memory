@@ -1,10 +1,13 @@
-/** Connections: what a connection sees and does, and what its dialogs ask the server. */
+/** Assistants: what a connection sees and does, how it is doing, and what its dialogs ask the server. */
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { createElement } from "react";
 import type { Connection, MemoryIndex } from "../src/api-types.ts";
+import { accessOf, sameAccess, savedAs } from "../web/src/pages/connections/access.ts";
 import { folderChoices, OUTSIDE } from "../web/src/pages/connections/folders.ts";
+import { stateOf, toFixFirst } from "../web/src/pages/connections/state.ts";
+import { summaryOf } from "../web/src/pages/connections/words.ts";
 import { type Interface, openInterface, refused, settled } from "./interface-page.ts";
 
 let page: Interface;
@@ -50,13 +53,56 @@ describe("the folders a connection can be given", () => {
   });
 });
 
-describe("the access dialog", () => {
+describe("how a connection is doing", () => {
+  const doing = (label: string, chats: number, loaded: number, lastUsed: string | null = "2026-12-20T10:00:00Z"): Connection => ({
+    ...CONNECTION,
+    label,
+    lastUsed,
+    chats: { ...CONNECTION.chats, chats, loaded },
+  });
+
+  it("asks for a hand when more than one chat in ten starts without the rules", () => {
+    assert.equal(stateOf(doing("a", 10, 9)), "works");
+    assert.equal(stateOf(doing("a", 10, 8)), "rules");
+    assert.equal(stateOf(doing("a", 0, 0)), "works");
+    assert.equal(stateOf(doing("a", 0, 0, null)), "unused");
+  });
+
+  it("puts the ones that need a hand first, the rest as they come", () => {
+    const names = toFixFirst([doing("a", 1, 1), doing("b", 4, 0), doing("c", 0, 0), doing("d", 9, 1)]).map(({ label }) => label);
+    assert.deepEqual(names, ["b", "d", "a", "c"]);
+  });
+
+  it("is summed up in a line: how many work, and which one needs a hand", () => {
+    assert.match(summaryOf([doing("Claude", 1, 1), doing("Codex", 2, 2), doing("ChatGPT", 4, 0)]), /2 .*ChatGPT/);
+    assert.doesNotMatch(summaryOf([doing("Claude", 1, 1)]), /Claude/);
+  });
+});
+
+describe("the access of a connection", () => {
+  it("is saved only when it changes: the order of the folders doesn't count, nor do ticks behind All", () => {
+    const some = accessOf({ mode: "write", folders: ["a/", "b/"] });
+    assert.equal(sameAccess({ ...some, folders: ["b/", "a/"] }, some), true);
+    assert.equal(sameAccess({ ...some, folders: ["a/"] }, some), false);
+    assert.equal(sameAccess({ ...some, mode: "read" }, some), false);
+    assert.equal(sameAccess({ ...some, some: false }, some), false);
+    const all = accessOf({ mode: "write", folders: null });
+    assert.equal(sameAccess({ ...all, folders: ["a/"] }, all), true);
+    assert.deepEqual(savedAs({ ...some, some: false }), { mode: "write", folders: null });
+  });
+
+  it("offers Save only once something changed", async () => {
+    const { AccessForm } = await page.load<typeof import("../web/src/pages/connections/access-form.tsx")>("pages/connections/access-form.tsx");
+    const { html } = page.draw(createElement(AccessForm, { connection: CONNECTION }));
+    assert.doesNotMatch(html, />Save</);
+  });
+
   it("lists and ticks a folder that no longer exists, and says so", async () => {
     const { setCached } = await page.load<typeof import("../web/src/api/index.ts")>("api/index.ts");
-    const { AccessDialog } = await page.load<typeof import("../web/src/pages/connections/access-dialog.tsx")>("pages/connections/access-dialog.tsx");
+    const { AccessForm } = await page.load<typeof import("../web/src/pages/connections/access-form.tsx")>("pages/connections/access-form.tsx");
     setCached("GET /api/memory", { files: [{ path: "projects/home.md" }] } as MemoryIndex);
     const connection = { ...CONNECTION, folders: ["old/", "projects/"] };
-    const { html } = page.draw(createElement(AccessDialog, { open: true, onClose: () => undefined, connection }));
+    const { html } = page.draw(createElement(AccessForm, { connection }));
     const list = html.slice(html.indexOf('<ul class="folder-list">'), html.indexOf("</ul>"));
     const lines = list.split("<li>").slice(1).map((line) => ({ ticked: line.includes("checked"), text: line.replace(/<[^>]+>/g, "").trim() }));
     assert.deepEqual(lines, [
@@ -68,11 +114,8 @@ describe("the access dialog", () => {
 });
 
 describe("a connection's dialogs", () => {
-  const draw = async (name: "RenameDialog" | "RevokeDialog" | "AccessDialog", onClose: () => void) => {
-    const dialogs = {
-      ...(await page.load<typeof import("../web/src/pages/connections/dialogs.tsx")>("pages/connections/dialogs.tsx")),
-      ...(await page.load<typeof import("../web/src/pages/connections/access-dialog.tsx")>("pages/connections/access-dialog.tsx")),
-    };
+  const draw = async (name: "RenameDialog" | "RevokeDialog", onClose: () => void) => {
+    const dialogs = await page.load<typeof import("../web/src/pages/connections/dialogs.tsx")>("pages/connections/dialogs.tsx");
     page.asked();
     return page.draw(createElement(dialogs[name], { open: true, onClose, connection: CONNECTION }));
   };
@@ -81,21 +124,23 @@ describe("a connection's dialogs", () => {
     let closed = 0;
     page.answer(() => ({ ok: true }));
     const { props } = await draw("RevokeDialog", () => closed++);
-    props({ tag: "button", children: "Revoke" }).onClick();
+    props({ tag: "button", children: "Disconnect" }).onClick();
     await settled();
     assert.deepEqual(page.asked(), [{ route: "POST /api/connections/revoke", body: { id: "oauth:g1" } }]);
     assert.equal(closed, 1);
   });
 
-  it("stay open when saving fails, with the reason in a message", async () => {
+  it("say why when the server couldn't, and stay on the page", async () => {
     const { currentToasts } = await page.load<typeof import("../web/src/toast.ts")>("toast.ts");
-    let closed = 0;
+    let left = 0;
     page.answer(() => refused(503, "GitHub is unreachable"));
-    const { props } = await draw("AccessDialog", () => closed++);
-    props({ tag: "button", children: "Save" }).onClick();
+    const { RevokeDialog } = await page.load<typeof import("../web/src/pages/connections/dialogs.tsx")>("pages/connections/dialogs.tsx");
+    page.asked();
+    const { props } = page.draw(createElement(RevokeDialog, { open: true, onClose: () => undefined, connection: CONNECTION, onRevoked: () => left++ }));
+    props({ tag: "button", children: "Disconnect" }).onClick();
     await settled();
-    assert.deepEqual(page.asked().map((asked) => asked.route), ["POST /api/connections/access"]);
-    assert.deepEqual([closed, currentToasts().at(-1)?.message], [0, "GitHub is unreachable"]);
+    assert.deepEqual(page.asked().map((asked) => asked.route), ["POST /api/connections/revoke"]);
+    assert.deepEqual([left, currentToasts().at(-1)?.message], [0, "GitHub is unreachable"]);
   });
 
   it("ask nothing when the name is the one it has", async () => {
