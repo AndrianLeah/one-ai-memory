@@ -23,7 +23,11 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+- An assistant that reads your rules no longer shows "Needs a step" because of its long chats: when a chat comes back to your memory after a pause, it is not counted as a new one that skipped the rules. The count of each assistant's chats starts again with this update.
+
 ### Italiano
+
+- Un assistente che legge le tue regole non risulta più "Da sistemare" per colpa delle chat lunghe: quando una chat torna alla memoria dopo una pausa, non conta come una nuova che non ha letto le regole. Con questo aggiornamento il conteggio delle chat di ogni assistente riparte da capo.
 
 ## 1.0.0 - 2026-12-24
 
