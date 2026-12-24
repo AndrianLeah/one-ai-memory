@@ -2405,9 +2405,29 @@ kbd {
 }
 
 /* "Bastano tre" is wide: the moon stands above it. */
-@media (max-width: 639px) {
+@media (max-width: 719px) {
   html[lang="it"] .closing .moon {
     top: 20px;
+  }
+}
+
+/* Where a line of the title reaches the right side, the moon stands above the squirrel instead. */
+@media (max-width: 379px) {
+  .hero .moon {
+    --moon-up: 120px;
+    --moon-over: 0px;
+    top: auto;
+    bottom: 236px;
+  }
+}
+
+@media (min-width: 440px) and (max-width: 639px) {
+  .hero .moon,
+  html[lang] .closing .moon {
+    --moon-up: 120px;
+    --moon-over: 0px;
+    top: auto;
+    bottom: 236px;
   }
 }
 
