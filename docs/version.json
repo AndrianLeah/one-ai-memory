@@ -1,7 +1,24 @@
 {
   "schema": 1,
-  "latest": "1.0.0",
+  "latest": "1.0.1",
   "releases": [
+    {
+      "version": "1.0.1",
+      "date": "2026-12-24",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v1.0.1",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v1.0.1/one-ai-memory-1.0.1.tar.gz",
+      "sha256": "55cbd1d010899aa52d9b3554353ecf7fd5f0337a191b475fb25808f2d39051e8",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "An assistant that reads your rules no longer shows \"Needs a step\" because of its long chats: when a chat comes back to your memory after a pause, it is not counted as a new one that skipped the rules. The count of each assistant's chats starts again with this update."
+        ],
+        "it": [
+          "Un assistente che legge le tue regole non risulta più \"Da sistemare\" per colpa delle chat lunghe: quando una chat torna alla memoria dopo una pausa, non conta come una nuova che non ha letto le regole. Con questo aggiornamento il conteggio delle chat di ogni assistente riparte da capo."
+        ]
+      }
+    },
     {
       "version": "1.0.0",
       "date": "2026-12-24",
@@ -438,27 +455,6 @@
         ],
         "it": [
           "Il README e il sito spiegano con parole semplici a cosa serve One AI Memory, perché è utile e per chi è; i dettagli tecnici sono passati in TECHNICAL.md. L'app in sé non cambia."
-        ]
-      }
-    },
-    {
-      "version": "0.4.0",
-      "date": "2026-12-04",
-      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.4.0",
-      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.4.0/one-ai-memory-0.4.0.tar.gz",
-      "sha256": "fdec4cc0d29372ad14b92b0908a8bd9f90c9898a0759c19753e8cb044ed4d71a",
-      "security": false,
-      "manual": null,
-      "notes": {
-        "en": [
-          "Search by meaning: assistants (memory_search) and Ctrl K also find notes written with other words or in another language. It runs on Workers AI in your own Cloudflare account, within its daily free allowance, and is on by default; turn it off in Settings, which then deletes its index.",
-          "Settings shows how far search by meaning has got: the first time, it prepares the index while the page is open, and afterwards it follows every change by itself.",
-          "Search by keyword ignores words that say nothing, like \"the\", \"of\", \"che\" or \"di\", so they no longer decide the results."
-        ],
-        "it": [
-          "Ricerca per significato: gli assistenti (memory_search) e Ctrl K trovano anche le note scritte con altre parole o in un'altra lingua. Funziona con Workers AI nel tuo account Cloudflare, dentro la sua quota gratuita giornaliera, ed è attiva fin da subito; puoi spegnerla nelle Impostazioni, che allora ne eliminano l'indice.",
-          "Le Impostazioni mostrano a che punto è la ricerca per significato: la prima volta prepara l'indice mentre la pagina è aperta, poi segue da sola ogni modifica.",
-          "La ricerca per parole ignora le parole che non dicono nulla, come \"il\", \"di\", \"che\" o \"the\", così non decidono più i risultati."
         ]
       }
     }
