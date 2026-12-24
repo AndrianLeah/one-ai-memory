@@ -1,21 +1,22 @@
 /*
- * One AI Memory, the website (GitHub Pages, /docs): "Underground", from the "Sito" pages of
+ * One AI Memory, the website (GitHub Pages, /docs), from the "Sito" pages of
  * design/one-ai-memory-ui.figcraft (desktop and phone, light and dark).
- * Sky on top, the ground below, and in the ground the memory: each assistant is an entrance, what
- * is connected is a chamber dug in the earth, and one line, the shaft, joins them all.
+ * The sky on top, the ground below, and in the ground the memory: the one chamber dug in the
+ * earth, with a thin line from every assistant. After it the page is quiet on purpose: one grid
+ * (two or three columns, 64 between them), titles at 44, panels with a hairline.
  * Type, spacing and the reading surfaces are the tokens of web/src/styles/tokens.css; what only the
- * website has (sky, ground, ink layers, the large titles) is under "the website's own settings".
+ * website has (sky, ground, rock, the large titles) is under "the website's own settings".
  *
- * The drawings (edges, grass, soil, stars, galleries, shaft) come from earth.js and are laid over
- * room that is already there: without JavaScript the page keeps its texts, chambers and colours.
+ * The drawings (grass, borders, stars, lines, the dug edge) come from earth.js and are laid over
+ * room that is already there: without JavaScript the page keeps its texts, panels and colours.
  *
- * Motion ("Sito · Movimento"; see main.js): lines that dig themselves, opacity, small moves, the
- * height of what opens. It never moves the layout. Every hidden start state lives under html.js
- * inside prefers-reduced-motion: no-preference, so without JavaScript or with reduced motion the
- * page shows its final state.
+ * Motion ("Sito · Movimento"; see main.js): opacity, small moves, a light down a line, the height
+ * of what opens. It never moves the layout. Every hidden start state lives under html.js inside
+ * prefers-reduced-motion: no-preference, so without JavaScript or with reduced motion the page
+ * shows its final state.
  *
- * What stacks on what: backgrounds and soil 0, the shaft 1, texts and chambers 2, the bar 10. On
- * narrow screens the shaft passes behind the texts, so those have the ground's own colour.
+ * What stacks on what: backgrounds 0, the ground's surface and the lines 1, chambers and panels 2,
+ * the bar 10.
  */
 
 /* ---- fonts (SIL Open Font License, see fonts/LICENSE-*.txt) ------------------------------- */
@@ -71,6 +72,7 @@
   --type-body: 400 16px/26px var(--font-ui);
   --type-ui: 400 14px/20px var(--font-ui);
   --type-ui-strong: 500 14px/20px var(--font-ui);
+  --type-action: 500 16px/24px var(--font-ui);
   --type-note: 400 13px/18px var(--font-ui);
   --type-label: 500 13px/18px var(--font-ui);
   --type-code: 400 13px/20px var(--font-mono);
@@ -125,8 +127,13 @@
   --on-accent: #ffffff;
   --ai-claude: #d97757;
   --ai-chatgpt: #12a37f;
-  --ai-gemini: #4f7df3;
+  --ai-gemini: #2b8be8;
   --ai-code: #d9951e;
+  --ai-cursor: #d263a6;
+  --ai-vscode: #2a9099;
+  --ai-lmstudio: #a868e0;
+  --ai-grok: #7f8c14;
+  --ai-other: #d8566e;
   --success: #1d7350;
   --success-soft: #e2f3ea;
   --warning: #87560f;
@@ -159,8 +166,13 @@
     --on-accent: #0b0b0c;
     --ai-claude: #ec9374;
     --ai-chatgpt: #43cba2;
-    --ai-gemini: #86a6ff;
+    --ai-gemini: #62b4fb;
     --ai-code: #f0bc5e;
+    --ai-cursor: #ef84c6;
+    --ai-vscode: #6fdcdc;
+    --ai-lmstudio: #c08cf8;
+    --ai-grok: #a9bb45;
+    --ai-other: #f47d92;
     --success: #5cc79e;
     --success-soft: #17322a;
     --warning: #edbe6e;
@@ -189,8 +201,13 @@
   --on-accent: #0b0b0c;
   --ai-claude: #ec9374;
   --ai-chatgpt: #43cba2;
-  --ai-gemini: #86a6ff;
+  --ai-gemini: #62b4fb;
   --ai-code: #f0bc5e;
+  --ai-cursor: #ef84c6;
+  --ai-vscode: #6fdcdc;
+  --ai-lmstudio: #c08cf8;
+  --ai-grok: #a9bb45;
+  --ai-other: #f47d92;
   --success: #5cc79e;
   --success-soft: #17322a;
   --warning: #edbe6e;
@@ -208,44 +225,35 @@
   --ground: #efe9dc;
   --chamber: #fcfaf5;
   --mark: #0b0b0c; /* outlines and every stroke of the graver */
-  --shaft: #6875e8;
   --rock: #0b0b0c;
-  --layer-chatgpt: #12a37f;
-  --layer-claude: #d97757;
-  --layer-code: #d9951e;
-  --on-layer: #0b0b0c;
   --night: 0;
-  --on-rock: #efe9dc;
-  --rock-line: rgb(239 233 220 / 0.24);
-  --terminal-ok: #5cc79e;
 
   --type-opening: 400 clamp(72px, 10vw, 144px) / 0.9167 var(--font-serif); /* 144 on 132 */
   --type-lead: italic 400 26px/36px var(--font-serif);
   --type-number: italic 400 26px/36px var(--font-serif);
-  --type-heading: var(--type-display); /* the title of a section: 72 on 76 */
   --tracking-opening: -0.04em;
-  --tracking-heading: var(--tracking-display);
 
   --column-site: 1312px;
   --gutter: clamp(16px, 4.57vw - 2px, 64px);
   --size-bar: 72px;
   --size-avatar: 40px;
-  --radius-chamber: 64px;
+  --gap-section: 144px;
+  --gap-column: var(--space-16);
+  --radius-chamber: 64px; /* the memory */
+  --radius-panel: 20px; /* everything else */
   --line-mark: 2px;
-  --line-gallery: 10px;
+  --line-link: 2px;
 
   --ease-enter: cubic-bezier(0.2, 0.7, 0.2, 1); /* things that appear */
-  --ease-travel: cubic-bezier(0.6, 0, 0.2, 1); /* what runs along a gallery */
   interpolate-size: allow-keywords;
 }
 
 @media (max-width: 1119px) {
   :root {
     --size-bar: 64px;
+    --gap-section: 112px;
     --radius-chamber: 40px;
-    --line-gallery: 8px;
-    --type-heading: var(--type-page);
-    --tracking-heading: var(--tracking-page);
+    --radius-panel: 16px;
     --type-lead: var(--type-summary);
   }
 }
@@ -270,12 +278,7 @@
     --ground: #221f1c;
     --chamber: #141418;
     --mark: #d6cfc0;
-    --shaft: #8e99f4;
     --rock: #060607;
-    --layer-chatgpt: #17463a;
-    --layer-claude: #5b3327;
-    --layer-code: #5a4316;
-    --on-layer: #efe9dc;
     --night: 1; /* stars and moon show */
   }
 }
@@ -287,12 +290,7 @@
   --ground: #221f1c;
   --chamber: #141418;
   --mark: #d6cfc0;
-  --shaft: #8e99f4;
   --rock: #060607;
-  --layer-chatgpt: #17463a;
-  --layer-claude: #5b3327;
-  --layer-code: #5a4316;
-  --on-layer: #efe9dc;
   --night: 1; /* stars and moon show */
 }
 
@@ -474,6 +472,7 @@ kbd {
 .btn-large {
   height: var(--space-12);
   padding: 0 var(--space-6);
+  font: var(--type-action);
 }
 
 /* On the sky: the install button of the bar, the opening and the invitation. */
@@ -534,17 +533,6 @@ kbd {
   background: color-mix(in srgb, var(--accent) 76%, var(--text-primary));
 }
 
-.btn-danger {
-  color: var(--danger);
-}
-
-/* A drawing of a button, not a control. */
-.btn-static,
-.btn-static:hover {
-  background: var(--chamber);
-  cursor: default;
-}
-
 /* The arrow of Install steps forward on hover. */
 .btn-go .icon {
   transition: transform var(--motion-fast) var(--ease);
@@ -570,33 +558,13 @@ main {
   fill: var(--mark);
 }
 
-/* The small finds: acorns, stones, the moon. */
-.art-body {
-  fill: var(--ground);
-  stroke: var(--mark);
-  stroke-width: 2;
-}
-
-.art-body-chamber {
-  fill: var(--chamber);
-}
-
-.art-cut {
-  fill: var(--mark);
-}
-
+/* The moon. */
 .art-moon {
   fill: var(--brand-ivory);
 }
 
 .art-moon-cut {
   fill: var(--sky);
-}
-
-.find {
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
 }
 
 /* The border of a layer: the layer itself starts half-way down its wave. */
@@ -622,35 +590,7 @@ main .edge {
   left: 0;
   width: 100%;
   height: 48px;
-}
-
-.edge .edge-fill {
   fill: var(--fill, var(--ground));
-}
-
-.edge .edge-line {
-  fill: none;
-  stroke: var(--mark);
-  stroke-width: var(--line-mark);
-}
-
-main .veins {
-  z-index: 0;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  fill: var(--on-layer);
-  opacity: 0.5;
-}
-
-main .soil {
-  z-index: 0;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 112px;
-  overflow: hidden;
-  fill: var(--line-strong);
 }
 
 /* The surface of the ground, with its grass. */
@@ -685,9 +625,8 @@ html.js .ground {
   stroke-width: var(--line-mark);
 }
 
-/* The galleries and the shaft. */
-main .galleries,
-main .shaft {
+/* The lines from the assistants to the memory: quiet, but for whoever is writing. */
+main .lines {
   z-index: 1;
   top: 0;
   left: 0;
@@ -695,65 +634,88 @@ main .shaft {
   height: 100%;
 }
 
-.gallery,
-.gallery-light,
-.shaft path {
+.line,
+.line-light {
   fill: none;
-  stroke: var(--shaft);
-  stroke-width: var(--line-gallery);
+  stroke: var(--line-strong);
+  stroke-width: var(--line-link);
   stroke-linecap: round;
+  transition:
+    stroke var(--motion-base) var(--ease),
+    opacity var(--motion-fast) var(--ease);
 }
 
-.gallery {
-  stroke: var(--gallery, var(--text-tertiary));
+.line-light {
+  stroke: var(--ink);
+  stroke-width: 6px;
 }
 
-.gallery-all {
-  stroke: var(--shaft);
+.memory[data-writer="claude"] .line[data-ink="claude"],
+.memory[data-writer="chatgpt"] .line[data-ink="chatgpt"],
+.memory[data-writer="codex"] .line[data-ink="codex"] {
+  stroke: var(--ink);
 }
 
-.gallery-light {
-  stroke: var(--brand-ivory);
-  stroke-width: 4px;
+/* An assistant that has gone by, out of the window. */
+.line.is-away,
+.line-light.is-away {
+  opacity: 0;
 }
 
-.shaft .shaft-chatgpt {
-  stroke: var(--ai-chatgpt);
-}
-
-/* Each assistant's own colour, wherever it writes, enters or digs. */
+/* Each assistant's own colour, on its line and on its changes. */
 [data-ink="claude"],
 [data-entry="claude"] {
-  --gallery: var(--ai-claude);
+  --ink: var(--ai-claude);
 }
 
 [data-ink="chatgpt"],
 [data-entry="chatgpt"] {
-  --gallery: var(--ai-chatgpt);
+  --ink: var(--ai-chatgpt);
 }
 
 [data-ink="codex"],
 [data-entry="codex"] {
-  --gallery: var(--text-primary);
+  --ink: var(--text-primary);
 }
 
 [data-ink="code"],
 [data-entry="code"] {
-  --gallery: var(--ai-code);
+  --ink: var(--ai-code);
 }
 
 [data-ink="gemini"],
 [data-entry="gemini"] {
-  --gallery: var(--ai-gemini);
+  --ink: var(--ai-gemini);
 }
 
-[data-ink="memory"] {
-  --gallery: var(--shaft);
+[data-ink="cursor"],
+[data-entry="cursor"] {
+  --ink: var(--ai-cursor);
 }
 
-/* ---- chambers ------------------------------------------------------------------------------- */
+[data-ink="vscode"],
+[data-entry="vscode"] {
+  --ink: var(--ai-vscode);
+}
 
-/* What is connected to the memory is dug in the ground; what is not has only a dashed outline. */
+[data-ink="lmstudio"],
+[data-entry="lmstudio"] {
+  --ink: var(--ai-lmstudio);
+}
+
+[data-ink="grok"],
+[data-entry="grok"] {
+  --ink: var(--ai-grok);
+}
+
+[data-ink="other"],
+[data-entry="other"] {
+  --ink: var(--ai-other);
+}
+
+/* ---- the chamber and the panels ------------------------------------------------------------- */
+
+/* The memory: dug in the ground, with the strokes of the graver around it (earth.js). The only one. */
 .chamber {
   position: relative;
   z-index: 2;
@@ -764,15 +726,6 @@ main .shaft {
   color: var(--text-primary);
 }
 
-.chamber[data-cut] {
-  border: var(--line-mark) dashed var(--text-tertiary);
-  background: transparent;
-}
-
-.window[data-cut] {
-  background: var(--chamber);
-}
-
 main .dug {
   z-index: -1;
   top: calc(-1 * var(--line-mark));
@@ -781,8 +734,18 @@ main .dug {
   height: calc(100% + 2 * var(--line-mark));
 }
 
-.rock .dug {
-  fill: var(--on-rock);
+/* Everything else that shows an app. What is not connected to the memory has a dashed outline. */
+.panel {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-panel);
+  background: var(--chamber);
+  color: var(--text-primary);
+}
+
+.panel[data-cut] {
+  border: 1px dashed var(--text-tertiary);
 }
 
 /* ---- avatars: the app's initials ----------------------------------------------------------- */
@@ -825,47 +788,50 @@ main .dug {
   color: var(--chamber);
 }
 
-.av-plain {
-  border: var(--line-mark) solid var(--text-tertiary);
-  background: var(--chamber);
-  color: var(--text-primary);
+.av-cursor {
+  background: var(--ai-cursor);
 }
 
-/* ---- section heads ------------------------------------------------------------------------- */
+.av-vscode {
+  background: var(--ai-vscode);
+}
+
+.av-lmstudio {
+  background: var(--ai-lmstudio);
+}
+
+.av-grok {
+  background: var(--ai-grok);
+}
+
+.av-other {
+  background: var(--ai-other);
+}
+
+/* ---- sections: a title, a line under it, the same three columns ------------------------------ */
 
 .section {
   position: relative;
-  padding-bottom: var(--space-32);
+  padding-bottom: var(--gap-section);
 }
 
 .section-head {
-  display: grid;
-  grid-template-columns: minmax(0, 624fr) minmax(0, 576fr);
-  grid-template-rows: auto 1fr;
-  column-gap: 8.5%;
-  row-gap: var(--space-4);
-}
-
-.eyebrow {
-  color: var(--accent-text);
-  font: var(--type-ui-strong);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 760px;
 }
 
 .section-head h1,
 .section-head h2 {
-  max-width: 576px;
-  font: var(--type-heading);
-  letter-spacing: var(--tracking-heading);
+  font: var(--type-page);
+  letter-spacing: var(--tracking-page);
   text-wrap: balance;
 }
 
 .section-lede {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  margin-top: var(--space-12);
   color: var(--text-secondary);
-  font: var(--type-lead);
-  font-variation-settings: "opsz" 26;
+  font: var(--type-summary);
   text-wrap: pretty;
 }
 
@@ -873,17 +839,54 @@ main .dug {
   color: inherit;
 }
 
-/* In a column: the title beside a chamber. */
-.split .section-head,
-.faq-head {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-6);
+.diff-grid,
+.steps,
+.facts-grid,
+.split,
+.faq-grid {
+  display: grid;
+  align-items: start;
+  column-gap: var(--gap-column);
 }
 
-.split .section-lede,
-.faq-head .section-lede {
-  margin-top: 0;
+.diff-grid,
+.steps,
+.facts-grid {
+  margin-top: var(--space-12);
+}
+
+.diff-grid,
+.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.steps,
+.facts-grid,
+.faq-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.step,
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--line-strong);
+}
+
+.step h3,
+.fact h3 {
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
+}
+
+.step p,
+.fact p {
+  color: var(--text-secondary);
+  font: var(--type-body);
+  text-wrap: pretty;
 }
 
 /* ---- chats: who, the conversation, the field ------------------------------------------------ */
@@ -927,6 +930,7 @@ main .dug {
   align-self: flex-end;
   max-width: 88%;
   padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line-hairline);
   border-radius: var(--radius-m);
   background: var(--surface-sunken);
   font: var(--type-body);
@@ -939,13 +943,6 @@ main .dug {
   gap: var(--space-3);
 }
 
-.reply-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
 .answer {
   font: var(--type-body);
   text-wrap: pretty;
@@ -953,36 +950,30 @@ main .dug {
 
 /* A call to the memory, as the app shows it: mono, on the sunken paper, under the avatar. */
 .tool {
+  display: grid;
   align-self: flex-start;
   margin-left: calc(var(--size-control-small) + var(--space-3));
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-s);
-  background: var(--surface-sunken);
-  color: var(--text-secondary);
-  font: var(--type-key);
+  color: var(--accent-text);
+  font: var(--type-label);
 }
 
 .tool-reading,
 .tool-done {
   display: inline-flex;
+  grid-area: 1 / 1;
   align-items: center;
+  justify-self: start;
   gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-s);
+  background: var(--accent-soft);
 }
 
 .tool-done .icon {
-  color: var(--success);
+  color: inherit;
 }
 
-/* "Reading…" and "Read" share one place, as wide as the longer, so nothing moves when they swap. */
-.tool {
-  display: inline-grid;
-}
-
-.tool-reading,
-.tool-done {
-  grid-area: 1 / 1;
-}
-
+/* "Reading…" and "Read" share one place, so nothing moves when they swap. */
 .tool-reading,
 .tool.is-reading .tool-done {
   visibility: hidden;
@@ -1032,21 +1023,6 @@ main .dug {
   animation-delay: 300ms;
 }
 
-.code-block {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-m);
-  background: var(--surface-sunken);
-}
-
-.code-copy {
-  color: var(--text-secondary);
-  font: var(--type-label);
-}
-
 .window-composer {
   padding-top: var(--space-4);
   border-top: 1px solid var(--line-hairline);
@@ -1065,8 +1041,8 @@ main .dug {
 }
 
 .sheet-title {
-  font: var(--type-page);
-  letter-spacing: var(--tracking-page);
+  font: var(--type-section);
+  letter-spacing: var(--tracking-section);
 }
 
 .sheet-summary {
@@ -1144,7 +1120,7 @@ main .dug {
   width: 10px;
   min-height: 56px;
   border-radius: var(--radius-round);
-  background: var(--gallery, var(--text-primary));
+  background: var(--ink, var(--text-primary));
   transform-origin: top;
 }
 
@@ -1237,7 +1213,7 @@ main .dug {
 .lang {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin-right: var(--space-1);
   font: var(--type-ui);
 }
@@ -1246,8 +1222,16 @@ main .dug {
   font: var(--type-ui);
 }
 
+.lang .hit::after {
+  right: calc(50% - 17px);
+  left: calc(50% - 17px);
+}
+
 .lang button[aria-pressed="true"] {
   font: var(--type-ui-strong);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .theme-btn {
@@ -1289,7 +1273,8 @@ main .dug {
   outline-color: var(--accent);
 }
 
-.bar.is-ground .bar-nav a {
+.bar.is-ground .bar-nav a,
+.bar.is-ground .bar-star {
   color: var(--text-secondary);
 }
 
@@ -1378,7 +1363,7 @@ main .stars {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font: var(--type-ui);
+  font: var(--type-body);
 }
 
 .hero-title,
@@ -1408,12 +1393,12 @@ main .stars {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  margin-top: var(--space-16);
+  margin-top: var(--space-12);
 }
 
 .hero-note {
-  margin-top: var(--space-6);
-  font: var(--type-note);
+  margin-top: var(--space-4);
+  font: var(--type-body);
 }
 
 .hero-note a,
@@ -1446,45 +1431,27 @@ main .stars {
   height: 12px;
 }
 
-/* ======================================================================== the entrances and the memory */
+/* ======================================================================== the assistants and the memory */
 
 .memory {
   position: relative;
-  padding-bottom: var(--space-32);
+  padding: calc(var(--space-16) + var(--space-3)) 0 var(--gap-section);
   background: var(--ground);
-}
-
-main .memory > .soil {
-  top: 0;
-  height: 100%;
 }
 
 .works-label {
-  position: absolute;
-  z-index: 2;
-  top: var(--space-4);
-  left: calc(max(var(--gutter), 50% - var(--column-site) / 2) + 82px);
-  padding: 0 var(--space-2);
-  background: var(--ground);
-  font: var(--type-label);
+  font: var(--type-panel);
+  text-align: center;
 }
 
 .entries {
-  position: absolute;
-  z-index: 2;
-  top: 44px;
-  left: 50%;
   width: min(var(--column-site), 100% - 2 * var(--gutter));
-  transform: translateX(-50%);
+  margin: var(--space-8) auto 0;
 }
 
 .entry-list {
   display: grid;
   grid-template-columns: repeat(10, minmax(0, 1fr));
-}
-
-.entry-copy {
-  display: none;
 }
 
 .entry {
@@ -1541,23 +1508,20 @@ main .memory > .soil {
 
 .entry-label {
   position: relative;
-  padding: 0 var(--space-2);
-  background: var(--ground);
+  min-height: 40px; /* two lines for every name: "saving…" takes the second */
   text-align: center;
 }
 
 .entry-name {
   display: block;
   font: var(--type-ui-strong);
+  text-wrap: balance;
 }
 
-/* "saving…" hangs under the name of whoever writes: its room is over the gallery, not in the row. */
 .entry-status {
   position: absolute;
-  top: 100%;
+  top: 20px;
   left: 50%;
-  padding: 0 var(--space-2);
-  background: var(--ground);
   color: var(--accent-text);
   font: var(--type-note);
   white-space: nowrap;
@@ -1581,7 +1545,7 @@ main .memory > .soil {
 }
 
 .memory-room {
-  padding-top: 400px; /* the galleries run in here */
+  padding-top: 160px; /* the lines run in here */
 }
 
 .memory-chamber {
@@ -1600,10 +1564,6 @@ main .memory > .soil {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-}
-
-.recent {
-  padding-top: var(--space-2);
 }
 
 /* ChatGPT's rule: in on its turn, quiet after it, unseen when the loop starts again. It keeps its
@@ -1644,52 +1604,7 @@ main .memory > .soil {
   opacity: 0;
 }
 
-.find-acorn-1 {
-  top: 640px;
-  left: 28px;
-  width: 66px;
-  height: 92px;
-  transform: rotate(-24deg);
-}
-
-.find-acorn-2 {
-  top: 700px;
-  right: 11px;
-  width: 55px;
-  height: 76px;
-  transform: rotate(28deg);
-}
-
-.find-stone-1 {
-  top: 538px;
-  right: -8px;
-  width: 64px;
-  height: 44px;
-}
-
-.find-stone-2 {
-  top: 498px;
-  left: -34px;
-  width: 64px;
-  height: 44px;
-}
-
-.find-stone-3 {
-  top: 581px;
-  right: 66px;
-  width: 28px;
-  height: 22px;
-}
-
 /* ======================================================================== the difference */
-
-.diff-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 624fr));
-  align-items: start;
-  column-gap: var(--space-16);
-  margin-top: var(--space-10);
-}
 
 .diff-case {
   display: flex;
@@ -1702,24 +1617,18 @@ main .memory > .soil {
 }
 
 .diff-label {
-  margin-bottom: var(--space-10);
-  padding-left: var(--space-12);
+  margin-bottom: var(--space-4);
   color: var(--text-secondary);
-  font: var(--type-ui-strong);
-}
-
-.diff-with .diff-label {
-  color: var(--accent-text);
+  font: var(--type-panel);
 }
 
 .diff-outcome {
-  margin-top: var(--space-10);
-  padding-left: var(--space-12);
+  margin-top: var(--space-4);
   color: var(--text-secondary);
-  font: var(--type-lead);
-  font-variation-settings: "opsz" 26;
+  font: var(--type-summary);
 }
 
+.diff-with .diff-label,
 .diff-outcome-accent {
   color: var(--accent-text);
 }
@@ -1748,190 +1657,18 @@ main .memory > .soil {
   background: var(--text-primary);
 }
 
-/* ======================================================================== see it work */
-
-.see-head {
-  position: relative;
-  min-height: 220px;
-}
-
-.see-controls {
-  position: absolute;
-  bottom: 0;
-  left: 56.1%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.see-pause {
-  background: var(--ground);
-}
-
-.see-tag {
-  color: var(--text-secondary);
-  font: var(--type-note);
-}
-
-/* "Pause" and "Resume" share one place, so the button keeps its width. */
-.btn.see-pause {
-  display: inline-grid;
-  place-items: center;
-}
-
-.see-pause > span {
-  grid-area: 1 / 1;
-}
-
-.see-resume-label,
-.see-pause[data-paused] .see-pause-label {
-  visibility: hidden;
-}
-
-.see-pause[data-paused] .see-resume-label {
-  visibility: visible;
-}
-
-/* Nothing loops without JavaScript or with reduced motion: no Pause. */
-html:not(.js) .see-pause {
-  display: none;
-}
-
-.story {
-  margin-top: var(--space-16);
-}
-
-.stage {
-  display: grid;
-  grid-template-columns: minmax(0, 388fr) minmax(0, 74fr) minmax(0, 388fr) minmax(0, 74fr) minmax(0, 388fr);
-  align-items: stretch;
-}
-
-.stage > .chamber {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-height: 440px;
-  padding: var(--space-10) clamp(24px, 2.8vw, 40px) var(--space-8);
-}
-
-.stage > .window {
-  gap: var(--space-6);
-}
-
-/* The gallery between two chambers, in the ink of who digs it. */
-.passage {
-  position: relative;
-  z-index: 3;
-  align-self: center;
-  height: var(--line-gallery);
-  background: var(--gallery);
-  transform-origin: left;
-}
-
-.story-steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 388fr));
-  column-gap: 5.64%;
-  margin-top: var(--space-12);
-}
-
-.story-steps li {
-  background: var(--ground);
-}
-
-.story-step {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: 100%;
-  text-align: left;
-}
-
-.story-step:disabled {
-  cursor: default;
-}
-
-.story-bar {
-  display: block;
-  height: 4px;
-  border-radius: var(--radius-round);
-  background: var(--line-strong);
-  overflow: hidden;
-}
-
-.story-fill {
-  display: block;
-  height: 100%;
-  border-radius: var(--radius-round);
-  background: var(--gallery);
-  transform: scaleX(var(--p, 1));
-  transform-origin: left;
-}
-
-.story-row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  color: var(--text-secondary);
-  font: var(--type-panel);
-}
-
-.story-n {
-  color: var(--accent);
-  font: var(--type-summary);
-}
-
-.story-step[aria-current="step"] .story-row,
-.story-step:not(:disabled):hover .story-row {
-  color: var(--text-primary);
-}
-
-/* The stage as the story goes (main.js sets .is-on on each cue at its moment). A chamber that is
-   not in use fades its contents, not itself: the ground stays behind it. */
-html.js .story .cue:not(.is-on) {
-  opacity: 0;
-}
-
-html.js .story .cue-lit:not(.is-on) {
-  border-color: color-mix(in srgb, var(--mark) 40%, var(--ground));
-  opacity: 1;
-}
-
-html.js .story .cue-lit:not(.is-on) > * {
-  opacity: 0.4;
-}
-
-html.js .story .passage:not(.is-on) {
-  opacity: 1;
-  transform: scaleX(0);
-}
-
-/* Between two rounds the contents fade out, go back to the start and fade in. */
-html.js .story.is-fading .stage > .chamber > *,
-html.js .story.is-fading .passage {
-  opacity: 0;
-}
-
-/* ======================================================================== every change, signed */
-
-.inks {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.inks > * {
-  grid-column: 1;
-}
+/* ======================================================================== you stay in charge */
 
 .points {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  margin-top: var(--space-8);
 }
 
 .points li {
   display: grid;
+  text-wrap: pretty;
   grid-template-columns: var(--size-icon) minmax(0, 1fr);
   gap: var(--space-2);
   font: var(--type-body);
@@ -1942,259 +1679,28 @@ html.js .story.is-fading .passage {
   color: var(--accent-text);
 }
 
-.inks-points {
-  grid-row: 2;
-  margin-top: var(--space-12);
-}
-
-.inks-today {
-  margin-top: var(--space-12);
-}
-
-.today-title {
-  font: var(--type-section);
-  letter-spacing: var(--tracking-section);
-}
-
-/* Three layers of ink, the last change on top. */
-.strata {
-  margin-top: var(--space-6);
-}
-
-.stratum {
-  --fill: var(--layer-chatgpt);
-  position: relative;
-  padding: var(--space-8) 0;
-  color: var(--on-layer);
-}
-
-.stratum[data-ink="claude"] {
-  --fill: var(--layer-claude);
-}
-
-.stratum[data-ink="code"] {
-  --fill: var(--layer-code);
-}
-
-.stratum :focus-visible {
-  outline-color: var(--accent);
-}
-
-.strata-end {
-  --fill: var(--ground);
-  height: 0;
-}
-
-.today-row {
+.proposal {
   display: grid;
-  grid-template-columns: var(--space-16) var(--size-avatar) minmax(0, max-content) auto;
-  align-items: center;
-  justify-content: start;
-  gap: var(--space-6);
-  outline: none;
+  min-height: 440px;
+  padding: var(--space-10) var(--space-12) var(--space-8);
 }
 
-.today-row .avatar {
-  border: var(--line-mark) solid var(--on-layer);
+.proposal-card,
+.proposal-result {
+  grid-area: 1 / 1;
+  min-width: 0;
 }
 
-.today-text {
-  background: var(--fill); /* the shaft passes behind the words */
-  font: var(--type-section);
-  letter-spacing: var(--tracking-section);
-}
-
-.today-when {
-  display: contents;
-  font: var(--type-code);
-}
-
-.today-time {
-  grid-column: 1;
-  grid-row: 1;
-}
-
-.today-undone {
-  display: none;
-  grid-column: 4;
-  grid-row: 1;
-  align-items: center;
-  gap: var(--space-2);
-  background: var(--fill);
-  font: var(--type-ui-strong);
-}
-
-.today-item.is-undone .today-time {
-  display: none;
-}
-
-.today-item.is-undone .today-undone {
-  display: inline-flex;
-}
-
-.today-row .avatar {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.today-text {
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.today-body {
-  display: grid;
-  grid-template-rows: 0fr;
-  max-width: 720px;
-  margin-left: 152px;
-  transition: grid-template-rows var(--motion-base) var(--ease);
-}
-
-.today-open:not(.is-undone) .today-body {
-  grid-template-rows: 1fr;
-}
-
-/* The change itself, on paper: what it was, what it is now. */
-.today-body-inner {
-  min-height: 0;
-  overflow: hidden;
-  color: var(--text-primary);
-}
-
-.today-paper {
+.proposal-card-inner {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  margin-top: var(--space-6);
-  padding: var(--space-6);
-  border: var(--line-mark) solid var(--mark);
-  border-radius: var(--radius-m);
-  background: var(--surface-paper);
+  height: 100%;
 }
 
-.today-file {
-  color: var(--text-secondary);
-  font: var(--type-note);
-}
-
-.today-file code {
-  color: var(--accent-text);
-}
-
-.diff-line {
-  padding: var(--space-1) var(--space-3);
-  font: var(--type-code);
-  white-space: pre-wrap;
-  transition: background-color var(--motion-base) var(--ease);
-}
-
-.diff-hunk {
-  color: var(--text-secondary);
-}
-
-.diff-del {
-  background: var(--danger-soft);
-}
-
-.diff-add {
-  background: var(--success-soft);
-}
-
-.diff-same {
-  color: var(--text-secondary);
-}
-
-.today-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-/* "Undo this change" and "Click again to undo it" share one place, so the button keeps its width. */
-.btn[data-undo] {
-  display: inline-grid;
-  place-items: center start; /* the shorter text starts where the longer one does */
-}
-
-[data-undo] > span {
-  grid-area: 1 / 1;
-}
-
-.undo-confirm,
-[data-undo][data-confirm] .undo-label {
-  visibility: hidden;
-}
-
-[data-undo][data-confirm] .undo-confirm {
-  visibility: visible;
-}
-
-.find-stone-4 {
-  right: max(176px, 50% - 512px);
-  bottom: 38px;
-  width: 64px;
-  height: 44px;
-}
-
-.find-stone-5 {
-  right: max(176px, 50% - 544px);
-  bottom: 35px;
-  width: 28px;
-  height: 22px;
-}
-
-/* ======================================================================== you stay in charge */
-
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 608fr) minmax(0, 576fr);
-  align-items: start;
-  column-gap: 9.75%;
-}
-
-.split-text {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-.split .points {
-  margin-top: var(--space-8);
-}
-
-.proposal {
-  grid-column: 1;
-  grid-row: 1;
-  min-height: 496px;
-  padding: var(--space-10) var(--space-12);
-}
-
-/* The stone in the way from the proposal to the memory: it drops when you approve. */
-.stone {
-  position: absolute;
-  z-index: 3;
-  top: calc(50% - 28px);
-  right: -45px;
-  width: 40px;
-  height: 56px;
-}
-
-.proposal[data-state="approved"] .stone {
-  opacity: 0;
-  transform: translateY(72px) rotate(48deg);
-}
-
-/* E. A proposal waiting for your OK, and what each button leaves behind. */
-.proposal-card {
-  transition: opacity var(--motion-fast) var(--ease);
-}
-
-/* The result lies over the card, in the same room: whatever you choose, nothing moves. */
+/* A proposal waiting for your OK, and what each button leaves behind. */
+/* The result takes the room of the buttons, under the proposal: whatever you choose, nothing moves. */
 .proposal-result {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  padding: inherit;
+  align-self: end;
   visibility: hidden;
 }
 
@@ -2202,9 +1708,23 @@ html.js .story.is-fading .passage {
   outline: none;
 }
 
-.proposal:not([data-state="open"]) .proposal-card {
-  opacity: 0;
+.proposal:not([data-state="open"]) :is(.proposal-original, .proposal-foot) {
   visibility: hidden;
+}
+
+.proposal[data-state="discarded"] :is(.proposal-quote, .preview-add) {
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+}
+
+.proposal[data-state="discarded"] .preview-add {
+  background: none;
+}
+
+.proposal[data-state="editing"] .proposal-quote {
+  border-radius: var(--radius-s);
+  outline: 1px solid var(--accent);
+  outline-offset: var(--space-2);
 }
 
 .proposal:not([data-state="open"]) .proposal-result {
@@ -2325,7 +1845,8 @@ html.js .story.is-fading .passage {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-6);
+  margin-top: auto;
+  padding-top: var(--space-6);
 }
 
 .proposal-keys {
@@ -2369,19 +1890,17 @@ kbd {
 }
 
 .outcome-label {
-  color: var(--text-secondary);
-  font: var(--type-label);
+  font: var(--type-ui-strong);
 }
 
 .outcome-row {
   display: grid;
   grid-template-columns: var(--size-icon) minmax(0, 1fr);
   gap: var(--space-3);
-  padding-top: var(--space-4);
 }
 
 .outcome-icon {
-  margin-top: 5px;
+  margin-top: 2px;
   color: var(--text-tertiary);
 }
 
@@ -2396,278 +1915,20 @@ kbd {
 .outcome-text {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
-}
-
-.outcome-line {
-  font: var(--type-body);
-}
-
-.outcome-discarded .outcome-line {
-  color: var(--text-tertiary);
-  text-decoration: line-through;
 }
 
 .outcome-meta {
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   font: var(--type-note);
-}
-
-.outcome-field {
-  display: block;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-m);
-  background: var(--surface-raised);
-  font: var(--type-body);
-}
-
-.outcome-caret {
-  display: inline-block;
-  width: 1px;
-  height: 1.1em;
-  margin-left: 1px;
-  vertical-align: text-bottom;
-  background: var(--text-primary);
-  animation: blink 1s steps(1) infinite;
-}
-
-/* ======================================================================== who it's for */
-
-.reasons {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 592fr));
-  gap: var(--space-16) var(--space-32);
-  margin-top: var(--space-24);
-}
-
-.reason {
-  display: flex;
-  gap: var(--space-6);
-  min-height: 144px;
-}
-
-.reason:nth-child(odd) {
-  flex-direction: row-reverse;
-}
-
-.reason:nth-child(even) {
-  position: relative;
-  top: 72px; /* half a step lower, like branches of the shaft */
-}
-
-.reason-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding-top: var(--space-4);
-}
-
-.reason h3,
-.who-not-title {
-  font: var(--type-section);
-  letter-spacing: var(--tracking-section);
-}
-
-.reason p {
-  color: var(--text-secondary);
-  font: var(--type-body);
-}
-
-.niche {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--space-12);
-  height: var(--space-12);
-  margin: var(--space-2);
-  border: var(--line-mark) solid var(--mark);
-  border-radius: var(--radius-round);
-  background: var(--chamber);
-  color: var(--accent-text);
-}
-
-.who-not {
-  display: grid;
-  grid-template-columns: minmax(0, 560fr) minmax(0, 512fr);
-  column-gap: 9.4%;
-  margin-top: calc(72px + var(--space-24));
-  padding: var(--space-12) var(--space-16);
-  color: var(--text-secondary);
-  font: var(--type-body);
-}
-
-.who-not-title {
-  color: var(--text-primary);
 }
 
 /* ======================================================================== how it works */
 
-/* Room for the shaft to come back to the middle before the rock. */
-.how {
-  padding-bottom: calc(var(--space-32) + var(--space-16) + var(--space-4));
-}
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 388fr));
-  column-gap: 5.64%;
-  margin-top: calc(var(--space-16) + var(--space-12));
-}
-
-.step {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.step:nth-child(2) {
-  margin-top: var(--space-8);
-}
-
-.step:nth-child(3) {
-  margin-top: var(--space-16);
-}
-
-.step-art {
-  display: grid;
-  align-items: center;
-  height: 232px;
-  padding: var(--space-8) clamp(24px, 3.3vw, 48px);
-}
-
-.mini {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-}
-
-.mini-url,
-.mini-label {
-  overflow: hidden;
-  color: var(--text-secondary);
-  font: var(--type-code);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.mini-url {
-  color: var(--text-tertiary);
-}
-
-.mini-url-accent {
-  color: var(--accent-text);
-}
-
-.mini-input {
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--surface-raised);
-  font: var(--type-ui);
-}
-
-.mini-deploy {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  height: var(--size-control);
-  padding: 0 var(--space-4);
-  border-radius: var(--radius-m);
-  background: var(--accent);
-  color: var(--on-accent);
-  font: var(--type-ui-strong);
-}
-
-.mini-checks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.mini-check {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  font: var(--type-body);
-}
-
-.mini-check .icon {
-  color: var(--accent);
-}
-
-.mini-todo,
-.mini-todo .icon {
-  color: var(--text-tertiary);
-}
-
-.term {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-m);
-  background: var(--brand-ink);
-  color: var(--brand-ivory);
-  font: var(--type-code);
-}
-
-.term-line {
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.term-ok {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--terminal-ok);
-}
-
-/* Typing: a block the colour of the field slides off the text, the caret on its edge. */
-.typed {
-  position: relative;
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  vertical-align: bottom;
-}
-
-.typed-cover {
-  position: absolute;
-  inset: 0;
-  background: var(--surface-raised);
-  transform: translateX(101%);
-}
-
-.term .typed-cover {
-  background: var(--brand-ink);
-}
-
-.typed-caret {
-  position: absolute;
-  top: 10%;
-  bottom: 10%;
-  left: 0;
-  width: 2px;
-  background: currentColor;
-}
-
-.step-title {
+.step h3 {
   display: flex;
   align-items: baseline;
   gap: var(--space-3);
-  margin-top: var(--space-6);
-  font: var(--type-section);
-  letter-spacing: var(--tracking-section);
 }
 
 .step-n {
@@ -2676,99 +1937,39 @@ kbd {
   font-variation-settings: "opsz" 26;
 }
 
-.step-text {
-  padding-top: var(--space-3);
-  color: var(--text-secondary);
-  font: var(--type-body);
-}
-
-.resume-note {
+.how-go {
   margin-top: var(--space-12);
-  color: var(--text-secondary);
-  font: var(--type-ui);
-}
-
-.find-stone-6 {
-  bottom: 48px;
-  left: max(178px, 50% - 542px);
-  width: 64px;
-  height: 44px;
-}
-
-.find-stone-7 {
-  bottom: 41px;
-  left: max(248px, 50% - 472px);
-  width: 28px;
-  height: 22px;
 }
 
 /* ======================================================================== down on the rock */
 
+/* Always dark, whatever the theme: the dark colours of the texts, the lines and the accent. */
 .rock {
   --fill: var(--rock);
-  padding-top: var(--space-32);
-  color: var(--on-rock);
-}
-
-main .rock > .veins {
-  fill: var(--on-rock);
-  opacity: 0.2;
-}
-
-.rock .eyebrow {
-  color: var(--shaft);
-}
-
-.rock .section-lede {
-  color: color-mix(in srgb, var(--on-rock) 80%, var(--rock));
-}
-
-.rock :focus-visible {
-  outline-color: var(--shaft);
+  --text-primary: #efe9dc;
+  --text-secondary: #bcb5a7;
+  --line-hairline: rgb(239 233 220 / 0.169);
+  --line-strong: rgb(239 233 220 / 0.24);
+  --accent: #8e99f4;
+  --accent-text: #b7beff;
+  padding-top: var(--gap-section);
+  color: var(--text-primary);
 }
 
 .facts-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 576fr));
-  gap: var(--space-16) 12.2%;
-  margin-top: var(--space-12);
-}
-
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--rock-line);
+  row-gap: var(--space-16);
 }
 
 .fact .icon {
-  color: var(--shaft);
-}
-
-.fact h3 {
-  font: var(--type-section);
-  letter-spacing: var(--tracking-section);
-}
-
-.fact p {
-  color: color-mix(in srgb, var(--on-rock) 80%, var(--rock));
-  font: var(--type-body);
+  color: var(--accent);
 }
 
 .fact a {
   color: inherit;
 }
 
-.faq-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 414fr) minmax(0, 850fr);
-  align-items: start;
-  column-gap: var(--space-12);
-}
-
 .faq {
-  padding: var(--space-10) var(--space-12);
+  grid-column: span 2;
 }
 
 .faq details {
@@ -2784,10 +1985,7 @@ main .rock > .veins {
   font: var(--type-panel);
   list-style: none;
   cursor: pointer;
-}
-
-.faq :focus-visible {
-  outline-color: var(--accent);
+  transition: padding-bottom var(--motion-base) var(--ease);
 }
 
 .faq summary::-webkit-details-marker {
@@ -2847,10 +2045,6 @@ main .rock > .veins {
   padding: calc(var(--space-16) + var(--space-12)) 0 var(--space-32);
 }
 
-.closing .edge-line {
-  display: none;
-}
-
 .closing-motto {
   max-width: 576px;
   margin-top: var(--space-8);
@@ -2864,7 +2058,7 @@ main .rock > .veins {
 
 .closing-note {
   margin-top: var(--space-4);
-  font: var(--type-note);
+  font: var(--type-body);
 }
 
 .closing-star {
@@ -2938,13 +2132,6 @@ main .rock > .veins {
 
 /* ======================================================================== narrower screens */
 
-/* The finds beside the memory need its margins. */
-@media (max-width: 1339px) {
-  .memory-room .find {
-    display: none;
-  }
-}
-
 /* The invitation to star breaks before it reaches the squirrel. */
 @media (max-width: 1279px) {
   .closing-star {
@@ -2953,88 +2140,9 @@ main .rock > .veins {
   }
 }
 
-/* Today's points sit in Claude's layer, on the right of the change (subgrid lines them up). */
-@media (min-width: 1120px) {
-  @supports (grid-template-rows: subgrid) {
-    .inks {
-      grid-template-rows: auto auto auto auto auto auto;
-    }
-
-    .inks-head {
-      grid-row: 1;
-    }
-
-    .inks-today {
-      grid-row: 2;
-    }
-
-    .strata {
-      display: grid;
-      grid-row: 3 / span 3;
-      grid-template-rows: subgrid;
-    }
-
-    .strata-end {
-      grid-row: 6;
-    }
-
-    .inks-points {
-      grid-row: 4;
-      align-self: start;
-      margin-top: 100px;
-      color: var(--on-layer);
-      pointer-events: none;
-    }
-
-    .inks-points .points {
-      width: 392px;
-      margin-left: auto;
-      gap: var(--space-6);
-    }
-
-    .inks-points .icon {
-      color: inherit;
-    }
-
-    .today-body {
-      max-width: min(720px, 100% - 152px - 416px);
-    }
-  }
-}
-
 @media (max-width: 1119px) {
   .bar-nav {
     display: none;
-  }
-
-  /* One column. The shaft weaves behind it: each text has the ground's colour behind it. */
-  .section-head,
-  .split .section-head,
-  .faq-head {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    max-width: var(--column-text);
-  }
-
-  .section-head,
-  .see-controls,
-  .points,
-  .resume-note,
-  .step-title,
-  .step-text,
-  .reason-text,
-  .today-title {
-    background: var(--ground);
-  }
-
-  .rock .section-head,
-  .fact {
-    background: var(--rock);
-  }
-
-  .section-lede {
-    margin-top: 0;
   }
 
   .hero {
@@ -3064,79 +2172,34 @@ main .rock > .veins {
     min-height: 720px;
   }
 
-  .section-head h2 br {
-    display: none;
-  }
-
-  /* The entrances go by, each with its gallery; they all fall into one. */
-  .works-label {
-    z-index: 3; /* the galleries pass behind it */
-    top: 14px;
-    left: 45px;
-    padding: 0 var(--space-1);
-  }
-
+  /* The assistants go by in a strip; their lines follow them (earth.js). */
   .entries {
-    top: 0;
-    left: 0;
     display: flex;
     width: 100%;
-    height: 208px;
-    overflow: hidden;
-    transform: none;
-  }
-
-  .entries::after {
-    content: "";
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: var(--line-gallery);
-    background: var(--shaft);
+    margin-top: var(--space-6);
+    padding: var(--space-2) var(--space-1);
+    overflow: auto hidden;
+    scrollbar-width: none;
   }
 
   .entry-list {
     display: flex;
     flex: none;
-  }
-
-  .entry-copy {
-    display: flex;
+    width: max(100%, 796px); /* the whole width, where they all fit */
   }
 
   .entry[data-entry] {
     order: 0;
-    flex: none;
-    width: 84px;
-    height: 208px;
-    padding-top: 44px;
+    flex: 1 0 76px;
+    min-width: 0;
   }
 
   .entry[data-entry="other"] {
-    width: 128px;
-  }
-
-  .entry::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: calc(50% - var(--line-gallery) / 2);
-    width: var(--line-gallery);
-    background: var(--gallery, var(--text-tertiary));
-  }
-
-  .entry .avatar {
-    position: relative;
-  }
-
-  .entry-label {
-    padding: 0 var(--space-1);
+    flex-basis: 112px;
   }
 
   .memory-room {
-    padding-top: 256px;
+    padding-top: 112px;
   }
 
   .memory-chamber {
@@ -3144,215 +2207,30 @@ main .rock > .veins {
     gap: var(--space-10);
   }
 
-  .diff-grid {
-    grid-template-columns: minmax(0, 1fr);
-    margin-top: var(--space-16);
-  }
-
-  .diff-with {
-    margin-top: var(--space-8);
-  }
-
-  .diff-label {
-    align-self: flex-start;
-    margin-bottom: var(--space-4);
-    padding: 0 var(--space-2) 0 0;
-    background: var(--ground);
-  }
-
-  .diff-with .diff-label {
-    margin-bottom: var(--space-10);
-  }
-
-  .diff-outcome {
-    align-self: flex-start;
-    margin-top: var(--space-4);
-    padding: 0 var(--space-2) 0 0;
-    background: var(--ground);
-  }
-
-  .diff-with .diff-outcome {
-    margin-top: var(--space-8);
-  }
-
-  .see-head {
-    min-height: 0;
-  }
-
-  .see-controls {
-    position: static;
-    width: fit-content;
-    margin-top: var(--space-10);
-    padding-right: var(--space-4);
-  }
-
-  .story {
-    margin-top: var(--space-12);
-  }
-
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .stage > .chamber {
-    min-height: 384px;
-  }
-
-  .passage {
-    justify-self: center;
-    width: var(--line-gallery);
-    height: var(--space-12);
-    transform-origin: top;
-  }
-
-  html.js .story .passage:not(.is-on) {
-    transform: scaleY(0);
-  }
-
-  .points {
-    gap: var(--space-3);
-  }
-
-  .points .icon {
-    color: var(--accent-text);
-  }
-
-  .today-title {
-    width: fit-content;
-    padding-right: var(--space-2);
-  }
-
-  /* The layers lie over the shaft. */
-  .stratum,
-  .strata-end {
-    z-index: 2;
-  }
-
-  .stratum {
-    padding: var(--space-4) 0;
-  }
-
-  .today-row {
-    grid-template-columns: var(--size-avatar) minmax(0, 1fr) auto;
-    justify-content: stretch;
-    gap: var(--space-3);
-  }
-
-  .today-row .avatar {
-    grid-column: 1;
-  }
-
-  .today-text {
-    grid-column: 2;
-    font: var(--type-panel);
-    letter-spacing: 0;
-  }
-
-  .today-time,
-  .today-undone {
-    grid-column: 3;
-  }
-
-  .today-body {
-    max-width: none;
-    margin-left: 0;
-  }
-
-  .today-paper {
-    margin-top: var(--space-4);
-    padding: var(--space-4);
-  }
-
+  .diff-grid,
+  .steps,
   .split,
-  .faq-grid,
-  .who-not {
+  .faq-grid {
     grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-12);
   }
 
-  .split-text,
-  .proposal {
-    grid-column: auto;
-    grid-row: auto;
-  }
-
-  .split .points {
-    margin-top: var(--space-12);
-  }
-
-  .proposal {
-    margin-top: var(--space-16);
-  }
-
-  .stone {
-    top: auto;
-    right: auto;
-    bottom: -62px;
-    left: calc(50% - 20px);
-  }
-
-  .find-stone-4,
-  .find-stone-5,
-  .find-stone-6,
-  .find-stone-7 {
-    display: none;
-  }
-
-  .reasons {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-12);
-    margin-top: var(--space-16);
-  }
-
-  .reason:nth-child(n) {
-    top: 0;
-    flex-direction: row;
-    gap: var(--space-4);
-    min-height: 0;
-  }
-
-  .who-not {
-    row-gap: var(--space-2);
-    margin-top: var(--space-24);
-    padding: var(--space-8) var(--space-6);
-  }
-
-  .section {
-    padding-bottom: var(--space-24);
-  }
-
-  .memory,
-  #decide {
-    padding-bottom: var(--space-32);
-  }
-
-  main .soil {
-    height: 72px;
-  }
-
-  .steps {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-16);
-    margin-top: var(--space-16);
-  }
-
-  .step:nth-child(n) {
-    margin-top: 0;
-  }
-
-  .rock {
-    padding-top: var(--space-24);
+  .step p {
+    max-width: var(--column-text);
   }
 
   .facts-grid {
-    gap: var(--space-16) var(--space-10);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-12);
   }
 
-  #trust {
-    padding-bottom: var(--space-32);
+  .diff-case .window,
+  .proposal {
+    min-height: 0;
   }
 
   .faq {
-    margin-top: var(--space-10);
+    grid-column: auto;
   }
 }
 
@@ -3369,9 +2247,12 @@ main .rock > .veins {
   .memory-chamber {
     gap: var(--space-2);
   }
+}
 
-  .recent {
-    padding-top: 0;
+/* "Dillo a un'AI." on one line. */
+@media (min-width: 386px) and (max-width: 639px) {
+  .hero-title {
+    margin-right: calc(-1 * var(--gutter));
   }
 }
 
@@ -3400,17 +2281,40 @@ main .rock > .veins {
 
   .hero-actions {
     gap: var(--space-3);
-    margin-top: var(--space-16);
+    margin-top: var(--space-8);
+  }
+
+  .hero-note,
+  .footer-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .hero-note {
-    margin-top: var(--space-4);
+    font: var(--type-ui);
+  }
+
+  .hero-note-dot,
+  .footer-links a:not(:last-child)::after {
+    display: none;
+  }
+
+  .hero-note .hero-code,
+  .footer-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .facts li {
+    font: var(--type-ui);
   }
 
   .facts {
     order: 1;
     flex-direction: column;
-    margin-top: var(--space-8);
+    margin-top: var(--space-4);
   }
 
   .squirrel,
@@ -3436,32 +2340,23 @@ main .rock > .veins {
 
   .memory-chamber,
   .window,
-  .stage > .chamber,
   .proposal {
     padding: var(--space-8) var(--space-6) var(--space-6);
-  }
-
-  .diff-case .window {
-    min-height: 424px;
-  }
-
-  .story-steps {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-    margin: var(--space-12) var(--space-2) 0;
   }
 
   .proposal-keys {
     display: none;
   }
 
-  .memory {
-    padding-bottom: var(--space-24);
+  /* Four and a half at a time, so it shows that there are more. */
+  .entry-list {
+    width: calc(9 * clamp(76px, 21.6vw, 96px) + 112px);
   }
 
   /* The buttons side by side, the titles free to break where they need. */
   .hero-actions .btn {
     padding: 0 var(--space-4);
+    font: var(--type-ui-strong);
   }
 
   .closing-title br {
@@ -3481,19 +2376,12 @@ main .rock > .veins {
   .proposal-what {
     grid-column: 2;
     grid-row: 2;
+    white-space: normal;
   }
 
   .proposal-when {
     grid-column: 3;
     grid-row: 1 / span 2;
-  }
-
-  .step-art {
-    padding: var(--space-8);
-  }
-
-  .faq {
-    padding: var(--space-6);
   }
 
   .closing {
@@ -3587,122 +2475,9 @@ main .rock > .veins {
     visibility: visible;
   }
 
-  /* The story's parts appear, the chambers light up, the galleries dig themselves. */
-  html.js .story .cue,
-  html.js .story .stage > .chamber,
-  html.js .story .stage > .chamber > * {
-    transition:
-      opacity var(--motion-base) var(--ease-enter),
-      border-color var(--motion-base) var(--ease-enter);
-  }
-
-  html.js .story .passage.is-on {
-    transition:
-      transform var(--motion-slow) var(--ease-travel),
-      opacity var(--motion-base) var(--ease-enter);
-  }
-
-  html.js .story.no-anim,
-  html.js .story.no-anim * {
-    transition: none !important;
-  }
-
-  /* Claude's change lights up when it opens: first what went, then what came. */
-  html.js [data-inks][data-play] .today-item:not(.today-open) .diff-del,
-  html.js [data-inks][data-play] .today-item:not(.today-open) .diff-add {
-    background-color: transparent;
-  }
-
-  html.js [data-inks] .today-open .diff-del {
-    transition-delay: var(--motion-base);
-  }
-
-  html.js [data-inks] .today-open .diff-add {
-    transition-delay: calc(var(--motion-base) + 150ms);
-  }
-
-  /* You approve: the stone drops and the way is open. It comes back with the proposal. */
-  html.js .stone {
-    transition:
-      transform var(--motion-base) var(--ease),
-      opacity var(--motion-base) var(--ease);
-  }
-
-  html.js .proposal[data-state="approved"] .stone {
-    transition:
-      transform 450ms cubic-bezier(0.5, 0, 0.9, 0.6) var(--motion-fast),
-      opacity var(--motion-fast) var(--ease) 450ms;
-  }
-
+  /* What your choice leaves behind. */
   html.js .proposal:not([data-state="open"]) .outcome {
     animation: rise var(--motion-base) var(--ease-enter) both;
-  }
-
-  /* The three chambers of the setup play once in view, 300 ms apart. */
-  html.js .step-art .typed-cover {
-    transform: none;
-  }
-
-  html.js .step:nth-child(2) .step-art {
-    --delay: 300ms;
-  }
-
-  html.js .step:nth-child(3) .step-art {
-    --delay: 600ms;
-  }
-
-  html.js .art-deploy.is-visible .typed-cover {
-    animation: type 480ms steps(8, end) var(--delay, 0ms) forwards;
-  }
-
-  html.js .art-deploy.is-visible .mini-deploy {
-    animation: press var(--motion-base) var(--ease) calc(var(--delay, 0ms) + 680ms) both;
-  }
-
-  html.js .art-check .mini-check-1,
-  html.js .art-check .mini-check-2 {
-    color: var(--text-tertiary);
-  }
-
-  html.js .art-check .mini-check-1 .icon,
-  html.js .art-check .mini-check-2 .icon {
-    opacity: 0;
-  }
-
-  html.js .art-check.is-visible .mini-check-1,
-  html.js .art-check.is-visible .mini-check-2 {
-    animation: check-label var(--motion-base) var(--ease) both;
-  }
-
-  html.js .art-check.is-visible .mini-check-1 .icon,
-  html.js .art-check.is-visible .mini-check-2 .icon {
-    animation: check-mark var(--motion-base) var(--ease-enter) both;
-  }
-
-  html.js .art-check.is-visible .mini-check-1,
-  html.js .art-check.is-visible .mini-check-1 .icon {
-    animation-delay: calc(var(--delay, 0ms) + 300ms);
-  }
-
-  html.js .art-check.is-visible .mini-check-2,
-  html.js .art-check.is-visible .mini-check-2 .icon {
-    animation-delay: calc(var(--delay, 0ms) + 600ms);
-  }
-
-  html.js .art-term.is-visible .term-line-1 .typed-cover {
-    animation: type 840ms steps(28, end) var(--delay, 0ms) forwards;
-  }
-
-  html.js .art-term.is-visible .term-line-2 .typed-cover {
-    animation: type 660ms steps(22, end) calc(var(--delay, 0ms) + 940ms) forwards;
-  }
-
-  html.js .art-term .term-ok {
-    opacity: 0;
-  }
-
-  html.js .art-term.is-visible .term-ok {
-    animation: rise var(--motion-base) var(--ease-enter) calc(var(--delay, 0ms) + 1750ms) forwards;
   }
 
   /* Night falls (see the end of this file): the moon comes up from behind the squirrel, the stars
@@ -3770,17 +2545,6 @@ main .rock > .veins {
   }
 }
 
-/* On narrow screens the entrances go by, one round in 40 s, and stop under the pointer. */
-@media (max-width: 1119px) and (prefers-reduced-motion: no-preference) {
-  .entry-list {
-    animation: marquee 40s linear infinite;
-  }
-
-  .entries:hover .entry-list {
-    animation-play-state: paused;
-  }
-}
-
 /* Reduced motion: every part in its final state, nothing moves. */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -3788,25 +2552,6 @@ main .rock > .veins {
   *::after {
     animation: none !important;
     transition: none !important;
-  }
-
-  .see-pause {
-    display: none;
-  }
-}
-
-/* ...and the strip of the entrances scrolls by hand. */
-@media (max-width: 1119px) and (prefers-reduced-motion: reduce) {
-  .entries {
-    overflow-x: auto;
-  }
-
-  .entries::after {
-    width: 972px;
-  }
-
-  .entry-copy {
-    display: none;
   }
 }
 
@@ -3841,12 +2586,6 @@ main .rock > .veins {
   }
 }
 
-@keyframes marquee {
-  to {
-    transform: translateX(-100%);
-  }
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -3859,37 +2598,9 @@ main .rock > .veins {
   }
 }
 
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
 
-@keyframes type {
-  from {
-    transform: none;
-  }
 
-  to {
-    transform: translateX(101%);
-  }
-}
 
-@keyframes press {
-  50% {
-    background: color-mix(in srgb, var(--accent) 76%, var(--text-primary));
-  }
-}
-
-@keyframes check-label {
-  from {
-    color: var(--text-tertiary);
-  }
-
-  to {
-    color: var(--text-primary);
-  }
-}
 
 @keyframes check-mark {
   from {
@@ -3978,13 +2689,13 @@ html.is-turning *::after {
 }
 
 /* ======================================================================== install.html
- * A calm redrawing of Cloudflare's form (not a screenshot), in a chamber: the three places to act
+ * A calm redrawing of Cloudflare's form (not a screenshot), in a panel: the three places to act
  * are numbered and ruled in the accent, everything already filled in is muted. The numbers light up
  * one after another when the drawing comes into view (data-reveal in main.js). */
 
 .guide {
   position: relative;
-  padding: var(--space-16) 0 var(--space-32);
+  padding: var(--space-10) 0 var(--space-32);
 }
 
 .guide-grid {
@@ -3992,7 +2703,7 @@ html.is-turning *::after {
   grid-template-columns: repeat(2, minmax(0, 624fr));
   align-items: start;
   column-gap: var(--space-16);
-  margin-top: var(--space-16);
+  margin-top: var(--space-12);
 }
 
 .gform {
@@ -4051,13 +2762,6 @@ html.is-turning *::after {
   color: var(--text-secondary);
 }
 
-.gf-caret {
-  width: 2px;
-  height: var(--size-icon);
-  margin-left: 4px;
-  background: var(--accent);
-}
-
 .gf-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -4088,8 +2792,9 @@ html.is-turning *::after {
   border-radius: var(--radius-m);
 }
 
-.gf-muted > :not(.gf-muted-label) {
-  opacity: 0.5;
+.gf-muted > :not(.gf-muted-label),
+.gf-muted .gf-label {
+  color: var(--text-tertiary);
 }
 
 .gf-muted-label {
@@ -4171,9 +2876,9 @@ html.is-turning *::after {
   align-items: center;
   height: var(--size-control-small);
   padding: 0 var(--space-4);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-m);
-  background: var(--accent);
-  color: var(--on-accent);
+  color: var(--accent-text);
   font: var(--type-ui-strong);
 }
 
@@ -4184,14 +2889,14 @@ html.is-turning *::after {
 }
 
 .guide-steps {
-  margin-top: var(--space-8);
+  margin-top: var(--space-4);
 }
 
 .guide-steps li {
   display: grid;
   grid-template-columns: var(--space-8) minmax(0, 1fr);
   align-items: baseline;
-  padding: var(--space-4) 0 var(--space-6);
+  padding: var(--space-3) 0 var(--space-4);
   border-top: 1px solid var(--line-strong);
 }
 
@@ -4278,6 +2983,10 @@ html.is-turning *::after {
     grid-template-columns: minmax(0, 1fr);
     row-gap: var(--space-12);
     margin-top: var(--space-12);
+  }
+
+  .guide-side {
+    order: -1;
   }
 
   .gf-card {
