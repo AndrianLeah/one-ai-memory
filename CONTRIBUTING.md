@@ -130,7 +130,7 @@ The memory is meant for a few thousand Markdown files (search by meaning is meas
 - the memory cache: one per new commit (including commits made on GitHub), plus one for file dates when the library opens;
 - search by meaning: two per step of its index, which runs once the memory has been unchanged for two minutes (a burst of saves costs one step) or while Settings fills it, and none when it is off;
 - the GitHub App token: about once an hour at most;
-- last use and chats: at most once every 10 minutes per active connection, plus at most two per chat (when it first loads the memory, when it first saves);
+- last use and chats: at most once every 10 minutes per active connection, plus at most two per chat (when it first loads the memory, when it first saves) and one per 10 minutes in which it loads the memory again;
 - the OAuth library: when an assistant connects and when it renews its token (about hourly while in use);
 - tokens for cloud agents: two when one is created, two when one is regenerated, one when one is revoked (plus deletes), and at most one a day per token in use (its 90 days start over);
 - the web interface: two per sign-in, one a day while it is used (the session's 30 days start over), one per settings save, a few during setup.
