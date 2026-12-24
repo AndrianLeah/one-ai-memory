@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 1.0.0 - 2026-12-24
+
+### English
+
 - The web interface has a new look: larger, quieter text, bigger buttons, one main thing to do on each page, and drawings where they help you find your way. Light and dark.
 - Connections is now called Assistants. Addresses and saved links stay the same.
 - Each assistant has its own page: what it may do, which notes it sees, how its last chats went and its latest changes. If some of its chats start without your rules, the page tells you what to do.
