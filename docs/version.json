@@ -1,7 +1,38 @@
 {
   "schema": 1,
-  "latest": "0.11.0",
+  "latest": "1.0.0",
   "releases": [
+    {
+      "version": "1.0.0",
+      "date": "2026-12-24",
+      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v1.0.0",
+      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v1.0.0/one-ai-memory-1.0.0.tar.gz",
+      "sha256": "5845773dd5bd67a58fea7bc025c6f92c86d964a69d76d516413fc84702fcc03d",
+      "security": false,
+      "manual": null,
+      "notes": {
+        "en": [
+          "The web interface has a new look: larger, quieter text, bigger buttons, one main thing to do on each page, and drawings where they help you find your way. Light and dark.",
+          "Connections is now called Assistants. Addresses and saved links stay the same.",
+          "Each assistant has its own page: what it may do, which notes it sees, how its last chats went and its latest changes. If some of its chats start without your rules, the page tells you what to do.",
+          "Settings is rewritten in plain words and starts with what needs you, such as an access to GitHub that is about to end. Technical details are folded at the end.",
+          "Today starts with the proposals waiting for you, then your projects, then the notes to tidy up when you have time.",
+          "A change is shown as before and after, side by side, in Proposals, in Activity and in a note's history.",
+          "Connect an assistant lists Claude, ChatGPT, Gemini, GitHub Copilot and the other apps, each with the places where you use it.",
+          "Updating to 1.0.0 needs nothing from you: your notes, your assistants and your settings stay as they are."
+        ],
+        "it": [
+          "L'interfaccia web ha un aspetto nuovo: testi più grandi e più calmi, pulsanti più grandi, una sola cosa principale da fare in ogni pagina e disegni dove aiutano a orientarsi. Chiara e scura.",
+          "Connessioni ora si chiama Assistenti. Indirizzi e link salvati restano gli stessi.",
+          "Ogni assistente ha la sua pagina: cosa può fare, quali note vede, come sono andate le ultime chat e le sue ultime modifiche. Se alcune chat partono senza le tue regole, la pagina ti dice cosa fare.",
+          "Le Impostazioni sono riscritte in parole semplici e iniziano da ciò che richiede te, come un accesso a GitHub che sta per scadere. I dettagli tecnici sono chiusi in fondo.",
+          "Oggi inizia dalle proposte che aspettano una risposta, poi i progetti, poi le note da sistemare quando hai tempo.",
+          "Una modifica si vede come prima e dopo, fianco a fianco, nelle Proposte, nell'Attività e nella cronologia di una nota.",
+          "Collega un assistente elenca Claude, ChatGPT, Gemini, GitHub Copilot e le altre app, ognuna con i posti in cui la usi.",
+          "Per passare alla 1.0.0 non devi fare nulla: note, assistenti e impostazioni restano come sono."
+        ]
+      }
+    },
     {
       "version": "0.11.0",
       "date": "2026-12-23",
@@ -428,25 +459,6 @@
           "Ricerca per significato: gli assistenti (memory_search) e Ctrl K trovano anche le note scritte con altre parole o in un'altra lingua. Funziona con Workers AI nel tuo account Cloudflare, dentro la sua quota gratuita giornaliera, ed è attiva fin da subito; puoi spegnerla nelle Impostazioni, che allora ne eliminano l'indice.",
           "Le Impostazioni mostrano a che punto è la ricerca per significato: la prima volta prepara l'indice mentre la pagina è aperta, poi segue da sola ogni modifica.",
           "La ricerca per parole ignora le parole che non dicono nulla, come \"il\", \"di\", \"che\" o \"the\", così non decidono più i risultati."
-        ]
-      }
-    },
-    {
-      "version": "0.3.2",
-      "date": "2026-12-04",
-      "url": "https://github.com/AndrianLeah/one-ai-memory/releases/tag/v0.3.2",
-      "bundle": "https://github.com/AndrianLeah/one-ai-memory/releases/download/v0.3.2/one-ai-memory-0.3.2.tar.gz",
-      "sha256": "088ff1c93f86d11e32d57a145c440217a58d4951c74b35862aa8afa5819486ec",
-      "security": false,
-      "manual": null,
-      "notes": {
-        "en": [
-          "The search in the top bar no longer breaks onto two lines in windows narrower than about 1360 pixels: there it shows only its icon and Ctrl K.",
-          "Right after an update, Settings no longer shows a \"Latest version\" older than the one installed: the server reads the version list again as soon as it runs a new version."
-        ],
-        "it": [
-          "La ricerca nella barra in alto non va più a capo nelle finestre più strette di circa 1360 pixel: lì mostra solo l'icona e Ctrl K.",
-          "Subito dopo un aggiornamento, le Impostazioni non mostrano più un'\"Ultima versione\" più vecchia di quella installata: il server rilegge l'elenco delle versioni appena esegue una versione nuova."
         ]
       }
     }
