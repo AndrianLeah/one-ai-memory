@@ -23,6 +23,12 @@ npm run release -- <version> (see "Releasing" in CONTRIBUTING.md).
 
 ### English
 
+### Italiano
+
+## 1.0.1 - 2026-12-24
+
+### English
+
 - An assistant that reads your rules no longer shows "Needs a step" because of its long chats: when a chat comes back to your memory after a pause, it is not counted as a new one that skipped the rules. The count of each assistant's chats starts again with this update.
 
 ### Italiano
